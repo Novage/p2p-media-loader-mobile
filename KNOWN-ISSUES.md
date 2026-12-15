@@ -146,7 +146,8 @@ that describes the behaviour, not here.
   know it, so it logs and counts a registry miss, though the playlists
   agree. The request loads through `upstream`, as it would anyway.
 - **A Gradle deprecation does not fail the build.** Two plugins call
-  `Configuration.setVisible`, which Gradle 9.9 deprecates: detekt
+  `Configuration.setVisible`, which Gradle 9.9 deprecates and Gradle 11
+  removes: detekt
   2.0.0-alpha.6 (`DetektBasePlugin`, `DetektPlugin`) and Spotless 8.9.0
   (`GradleProvisioner`, when it fetches ktfmt). So
   `org.gradle.warning.mode=fail` would fail the build, and Gradle prints a
