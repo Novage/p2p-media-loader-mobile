@@ -35,6 +35,7 @@ def group_of(name):
 
 def parse_stat(line):
     """(tid, name, utime + stime in ticks) of a /proc stat line."""
+    line = line.partition(" schedstat ")[0]
     head, _, rest = line.rpartition(")")
     tid, _, name = head.partition(" (")
     fields = rest.split()
@@ -71,6 +72,10 @@ def parse(path):
         elif section == "threads" and line.strip() and pid is not None:
             tid, name, cpu = parse_stat(line)
             tick["threads"][(pid, tid)] = (name, cpu)
+            # schedstat: ns on a CPU, ns waiting, times run (sample.sh since 2.8a).
+            sched = line.partition(" schedstat ")[2].split()
+            if len(sched) == 3:
+                tick.setdefault("runs", {})[(pid, tid)] = (int(sched[0]), int(sched[2]))
         elif section == "meminfo":
             match = re.match(r"\s*(TOTAL PSS|Native Heap|Java Heap):\s+(\d+)", line)
             if match:
@@ -163,9 +168,22 @@ def main():
         by_thread[name] = by_thread.get(name, 0) + used
     for group, used in sorted(by_group.items(), key=lambda item: -item[1]):
         print(f"  {group:18} {percent(used):5.1f} %")
-    print("Threads with the most CPU:")
+    # How often each thread ran: a wake-up each time, so the per-run cost of
+    # hand-offs between threads shows as many short runs.
+    runs = {}
+    if "runs" in first and "runs" in last:
+        for key, (ns, count) in last["runs"].items():
+            name = last["threads"][key][0]
+            ns0, count0 = first["runs"].get(key, (0, 0))
+            total_ns, total_count = runs.get(name, (0, 0))
+            runs[name] = (total_ns + ns - ns0, total_count + count - count0)
+    print("Threads with the most CPU:" + ("  (runs a second, mean run)" if runs else ""))
     for name, used in sorted(by_thread.items(), key=lambda item: -item[1])[:12]:
-        print(f"  {name:18} {percent(used):5.1f} %")
+        line = f"  {name:18} {percent(used):5.1f} %"
+        if name in runs and runs[name][1] > 0:
+            ns, count = runs[name]
+            line += f"  {count / seconds:7.0f} /s  {ns / count / 1000:6.0f} us"
+        print(line)
 
     pss = [(t["at"], t["TOTAL PSS"] / 1024) for t in window if "TOTAL PSS" in t]
     if pss:

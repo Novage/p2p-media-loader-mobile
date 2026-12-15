@@ -51,7 +51,9 @@ while :; do
   # process or a thread can end between the list and its read: it is left out.
   {
     echo "=== tick $now"
-    "$adb" shell "for p in $pids; do echo '--- process'; cat /proc/\$p/stat 2>/dev/null; echo '--- threads'; for t in /proc/\$p/task/*; do cat \$t/stat 2>/dev/null; done; done; true" | tr -d '\r'
+    # Each thread's line ends with its schedstat: its time on a CPU in ns, its
+    # time waiting for one, and how many times it ran.
+    "$adb" shell "for p in $pids; do echo '--- process'; cat /proc/\$p/stat 2>/dev/null; echo '--- threads'; for t in /proc/\$p/task/*; do l=\$(cat \$t/stat 2>/dev/null) && echo \"\$l schedstat \$(cat \$t/schedstat 2>/dev/null)\"; done; done; true" | tr -d '\r'
     echo "--- meminfo"
     "$adb" shell dumpsys meminfo "$package" | tr -d '\r'
     echo "--- thermal"

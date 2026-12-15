@@ -28,8 +28,10 @@ import java.util.concurrent.atomic.AtomicLong
  * the highest bitrate that the phone's decoders support. With `p2p` false, the app plays with
  * Media3 alone, as the baseline of a measurement (tools/phone-measure/README.md). Every 10 s the
  * app logs the totals since its last start: the bytes that the core loaded over HTTP and P2P, bytes
- * uploaded, and the stalls; and, at the time of the line, the connections that the core holds in
- * all its swarms and the height of the last video frame. A blank extra is the same as no extra.
+ * uploaded, the HTTP chunks and segments that the core loaded, and the stalls; and, at the time of
+ * the line, the connections that the core holds in all its swarms and the height of the last video
+ * frame. With `totals` false, the app does not listen to the core, whose events cost CPU: the
+ * line's counts of the core then stay 0. A blank extra is the same as no extra.
  */
 class MainActivity : Activity() {
     private lateinit var playerView: PlayerView
@@ -137,17 +139,28 @@ class MainActivity : Activity() {
                     }
                 )
             )
+        // The core sends Kotlin only the events that a listener takes: with no listener, a
+        // measurement gives the library's own cost.
+        if (intent.getBooleanExtra("totals", true)) listen(engine, totals)
+        return engine
+    }
+
+    private fun listen(engine: Media3P2PEngine, totals: Totals) {
+        // One HTTP chunk is one read of the body in JS, and one event of the bridge to it.
         engine.addEventListener(CoreEvent.OnChunkDownloaded) {
-            (if (it.downloadSource == DownloadSource.HTTP) totals.http else totals.p2p).addAndGet(
-                it.bytesLength
-            )
+            if (it.downloadSource == DownloadSource.HTTP) {
+                totals.http.addAndGet(it.bytesLength)
+                totals.httpChunks.incrementAndGet()
+            } else totals.p2p.addAndGet(it.bytesLength)
+        }
+        engine.addEventListener(CoreEvent.OnSegmentLoaded) {
+            if (it.downloadSource == DownloadSource.HTTP) totals.httpSegments.incrementAndGet()
         }
         engine.addEventListener(CoreEvent.OnChunkUploaded) {
             totals.uploaded.addAndGet(it.bytesLength)
         }
         engine.addEventListener(CoreEvent.OnPeerConnect) { totals.peers.incrementAndGet() }
         engine.addEventListener(CoreEvent.OnPeerClose) { totals.peers.decrementAndGet() }
-        return engine
     }
 
     override fun onStop() {
@@ -177,6 +190,8 @@ class MainActivity : Activity() {
         val http = AtomicLong()
         val p2p = AtomicLong()
         val uploaded = AtomicLong()
+        val httpChunks = AtomicLong()
+        val httpSegments = AtomicLong()
         val peers = AtomicLong()
         private var stalls = 0
         private var state = Player.STATE_IDLE
@@ -194,6 +209,7 @@ class MainActivity : Activity() {
 
         override fun toString() =
             "totals http ${http.get()} p2p ${p2p.get()} uploaded ${uploaded.get()} " +
+                "chunks ${httpChunks.get()} segments ${httpSegments.get()} " +
                 "peers ${peers.get()} stalls $stalls"
     }
 

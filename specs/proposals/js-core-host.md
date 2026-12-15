@@ -392,7 +392,8 @@ the sample.
 
 - **CPU: passes.** Against Media3 alone over its whole run (54.8 %), the
   library adds 7.6 % of one core with no peer, within the limit of about
-  10 %. With one peer, live, it adds 13.7 %, so sharing costs it 6.1 %, less
+  10 %; without the sample's own listeners it is about 3 % (step 2.8a,
+  below). With one peer, live, it adds 13.7 %, so sharing costs it 6.1 %, less
   than Chrome's 9.8 % for the same traffic (below). The first limit, about
   10 % also with peers, did not allow this. Of the 13.7 %, WebRTC takes
   9.3 % (libdatachannel's `RTC worker` threads 7.8 %, `juice poll` 1.5 %),
@@ -405,9 +406,10 @@ the sample.
   3.1 % in run 2. The rest of the 7.6 % is the path of the bytes after HTTPS:
   Ktor's coroutines that hand the response from OkHttp to the JS `fetch`
   (`DefaultDispatcher` threads, 3.4 %), the JS engine (2.1 %), and the core's
-  events to Kotlin (`p2pml-events`, 1.2 %, partly the sample's own: it
-  listens to every chunk to log its totals). Media3's loader thread, which
-  now reads from the library's data source, used 0.4 %.
+  events to Kotlin (`p2pml-events`, 1.2 %). Media3's loader thread, which now
+  reads from the library's data source, used 0.4 %. Step 2.8a found that the
+  events are all the sample's own, which listens to every chunk to log its
+  totals, and measured the rest again (below).
 - **Chrome as a reference.** Chrome 157 on the same phone played the web demo
   (HLS.js, BBB live at 1080p, the same core, 5.0.0-alpha.9) for 15 minutes in
   a new swarm with no peer, then with the browser peer, on 2.4 GHz Wi-Fi.
@@ -434,6 +436,59 @@ the sample.
 What this does not show yet: a current mid-range phone, peers behind NATs
 or on other networks, long runs, battery drain, and the background check (a
 policy and a playback service first).
+
+**Where the CPU goes with no peer (step 2.8a).** The same phone and release
+sample, BBB live at 1080p, no peer, on 5 GHz Wi-Fi, in three runs of one
+evening, so that they compare: Media3 alone (P3), the library with no
+listener of the core's events (P2, `--ez totals false`), and the library with
+the sample's listeners (P1). The CPU leaves out the first minute and the
+profiled minute. simpleperf recorded 60 s of P2 and P3 with call graphs; R8's
+mapping restored the names, but some classes that R8 merged keep wrong names,
+so the profile below counts packages, not single methods. The sample's code
+could not be compiled ahead of time on this phone (`cmd package compile -m
+speed` failed), so it ran as installed, in ART's JIT and interpreter.
+
+| Run                                          | Window | CPU    | The library adds |
+| -------------------------------------------- | ------ | ------ | ---------------- |
+| P3. Media3 alone                             | 141 s  | 54.5 % | –                |
+| P2. The library, no listener                 | 341 s  | 57.4 % | 2.9 %            |
+| P1. The library, with the sample's listeners | 240 s  | 58.9 % | 4.4 %            |
+
+- **The library's own cost with no peer is about 3 % of one core.** Step 2.8's
+  7.6 % counted the sample's listeners (about 1.5 % here): the core sends
+  Kotlin only the events that a listener takes, and `Media3P2PEngine` listens
+  to none. Step 2.8's runs were also on another network. Two windows of one
+  run differ by 1 to 2 %, so only runs of one day and network compare.
+- **The cost is per chunk.** Ktor's OkHttp engine reads the body one Okio
+  segment at a time, and hands each read to the channel at once
+  (`source.read`, then `flushWriteBuffer`). So a chunk is 7.3 KiB on
+  average: about 313 chunks for a segment of 2.3 MB, 51 a second. Each chunk
+  is a hand-off to `HttpBridge.deliverBody` on another thread, a JNI call, a
+  task for the engine, a read in JS, and, with a listener, a core event.
+- **By thread (P2).** `DefaultDispatcher` 1.7 %, running 165 times a second
+  for 106 µs each; OkHttp's thread 1.4 %, 52 times a second; the engine
+  0.9 %, 29 times a second, so several chunks in one run. Media3 alone has
+  one loader thread: 2.3 %, 22 times a second for about 1 ms each, in large
+  reads.
+- **The profile.** Of `DefaultDispatcher`'s samples, with what they call:
+  kotlinx.coroutines 50 %, the kernel 21 %, waking other threads
+  (`LockSupport` park and unpark) 18 %, reads of OkHttp's buffer 21 %, Ktor
+  11 %, the JNI call to the engine 6 %, and the library's own code 4 %; about
+  22 % ran in ART's interpreter. OkHttp's thread spends 54 % in TLS, and
+  Media3's loader 42 %: HTTPS costs about the same in both paths.
+- **Copies cost little.** At 0.4 to 0.5 MB/s, one copy of the stream costs
+  about 0.04 % of one core. The copy from OkHttp's buffers into Ktor's channel
+  cannot be removed, and it is in Ktor's engine, not in the library.
+
+What could lower it, rated from these numbers (none is applied; together they
+save at most about 2 % of one core, from a cost far below the limit, so no
+design change is planned):
+
+| Change                                                               | Saves at most                                                 | Cost                        |
+| -------------------------------------------------------------------- | ------------------------------------------------------------- | --------------------------- |
+| `deliverBody` collects up to 64 KiB before each `data`               | part of the engine's 0.9 % (fewer JNI calls, tasks, JS reads) | small, in the same design   |
+| OkHttp directly in `fetch` on Android, with no `ByteReadChannel`     | most of `DefaultDispatcher`'s 1.7 %                           | a second HTTP path, for iOS |
+| A baseline profile in the library, so that ART compiles its hot code | part of the interpreted 22 % of `DefaultDispatcher`           | small; kept up to date      |
 
 **CPU and memory, an early measurement (after step 2.4c).** The same phone
 and test, at 1080p, with no player, in runs of 5 to 10 minutes. The CPU is

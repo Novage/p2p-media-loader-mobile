@@ -70,12 +70,40 @@ the main process only.
 - the CPU of all the process's threads, in percent of one core, and by
   thread group: the JS engine (`p2pml-engine`), the library's Kotlin threads,
   WebRTC (libdatachannel and libjuice), Media3, the main thread, and the
-  rest; and the threads with the most CPU;
+  rest; and the threads with the most CPU, with how many times a second each
+  ran and the mean time of a run (from each thread's `schedstat`). Each run
+  of a thread is a wake-up: many short runs show the cost of hand-offs
+  between threads;
 - the total PSS at the start and end, its highest value, and how fast it
   changes after `--settle` seconds (default 120);
 - the thermal status and the battery and HAL temperatures at the start and
   end. The CPU temperatures follow each moment's load; the skin and battery
   temperatures and the status are the values to compare.
+
+## A profile
+
+A profile shows which functions take the time. The release sample is
+profileable; for Kotlin function names, compile its code ahead of time first,
+and reset it after:
+
+```bash
+adb shell cmd package compile -m speed -f com.novage.p2pml.sample
+```
+
+Then, while the sample plays, record 60 s with call graphs, with the
+simpleperf of the NDK (`$ANDROID_HOME/ndk/<version>/simpleperf`):
+
+```bash
+python3 app_profiler.py -p com.novage.p2pml.sample -r "-e cpu-clock -g --duration 60" -o perf.data
+```
+
+```bash
+python3 report.py -i perf.data --sort comm,symbol --percent-limit 0.5
+```
+
+```bash
+adb shell cmd package compile --reset com.novage.p2pml.sample
+```
 
 ## Conditions
 

@@ -85,9 +85,13 @@ adb shell am start -S -n com.novage.p2pml.sample/.MainActivity --es swarm <id> -
 `&` or `?` twice: `--es stream "'<url>'"`.
 
 Every 10 s the sample logs (tag `P2pmlSample`) its totals since its last
-start: the bytes that the core loaded over HTTP and P2P, bytes uploaded, and
-the stalls. At the time of the line, it also logs the connections that the
-core holds in all its swarms, and the height of the last video frame.
+start: the bytes that the core loaded over HTTP and P2P, bytes uploaded, the
+HTTP chunks and segments that the core loaded (`chunks`, `segments`), and the
+stalls. At the time of the line, it also logs the connections that the core
+holds in all its swarms, and the height of the last video frame. The core
+sends events only to listeners, and they cost CPU: with `--ez totals false`,
+the sample does not listen, and the core's counts stay 0. Use it to measure
+the library's own cost.
 
 - A segment that Media3 loads past the core, such as before the core has the
   item, is not in the totals.
