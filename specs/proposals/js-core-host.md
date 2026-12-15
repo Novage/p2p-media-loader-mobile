@@ -263,9 +263,13 @@ it:
 2. **Android:** QuickJS, the native APIs above, and Media3. All checks.
 3. **iOS:** QuickJS, the native APIs above, and AVPlayer. All checks.
 
-If interop fails in step 1, both designs have a problem, and it is solved
-before anything else. If the CPU or thermal checks fail in step 2 or 3, the
-Kotlin core is the alternative to measure.
+In the project's steps, Node is step 1 and Android is step 2, whose parts are
+numbered 2.0 to 2.9. The local HTTP server on Android is a step of its own
+between Android and iOS, because AVPlayer needs it.
+
+If interop fails in Node, both designs have a problem, and it is solved before
+anything else. If the CPU or thermal checks fail on Android or iOS, the Kotlin
+core is the alternative to measure.
 
 ### Results of step 1
 
@@ -304,14 +308,14 @@ one Mac.
   10% pass limit is for the whole library, native threads included, so this
   is not a pass. The check is made on a phone in step 2.
 
-What step 1 does not show, and steps 2 and 3 must: peers on different
+What step 1 does not show, and the Android and iOS steps must: peers on different
 networks and behind NATs, more than two peers, the handling of a closed
 connection by the real binding (node-datachannel has its own JS layer), long
 runs, the cost of moving segment bytes between native code and the engine,
 and a phone's CPU, memory, temperature and background behaviour.
 
-Nothing in step 1 argues for the Kotlin core. Steps 2 and 3 decide on the
-remaining checks.
+Nothing in step 1 argues for the Kotlin core. The Android and iOS steps
+decide on the remaining checks.
 
 ### Results of step 2 so far
 
