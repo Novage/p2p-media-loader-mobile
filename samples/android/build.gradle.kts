@@ -19,6 +19,18 @@ android {
         versionName = "0.1.0"
     }
 
+    buildTypes {
+        // As an app's release: R8 shrinks it with the library's consumer rules, and it is not
+        // debuggable, so ART compiles its code and does not interpret it. The debug key signs it,
+        // so that it installs for a measurement.
+        release {
+            isMinifyEnabled = true
+            isShrinkResources = true
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"))
+            signingConfig = signingConfigs.getByName("debug")
+        }
+    }
+
     lint {
         warningsAsErrors = true
         // The SDK levels are chosen (gradle/libs.versions.toml), a new release

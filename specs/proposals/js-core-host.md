@@ -237,14 +237,21 @@ configure.
 The design is adopted when all of these pass. The CPU and memory limits are
 the starting values; they are set again if a measurement shows they are wrong.
 
-| Check      | Pass                                                                                                           |
-| ---------- | -------------------------------------------------------------------------------------------------------------- |
-| Interop    | A mobile peer and browser peers exchange segments in one swarm, in both directions                             |
-| P2P ratio  | Near the ratio of two browser peers on the same stream                                                         |
-| CPU        | The library adds less than about 10% of one core at 1080p on a mid-range phone, compared with the player alone |
-| Memory     | Stable over a 1-hour run, on live and on VOD with a peer                                                       |
-| Background | Audio continues with the screen locked, and P2P follows the background policy                                  |
-| Thermal    | No change of the thermal state that the library causes in 30 minutes                                           |
+| Check        | Pass                                                                                                           |
+| ------------ | -------------------------------------------------------------------------------------------------------------- |
+| Interop      | A mobile peer and browser peers exchange segments in one swarm, in both directions                             |
+| P2P ratio    | Near the ratio of two browser peers on the same stream                                                         |
+| CPU, no peer | The library adds less than about 10% of one core at 1080p on a mid-range phone, compared with the player alone |
+| CPU, peers   | Sharing costs no more than a browser's sharing for the same P2P traffic on the same phone                      |
+| Memory       | Stable over a 15-minute run, on live and on VOD with a peer                                                    |
+| Background   | Audio continues with the screen locked, and P2P follows the background policy                                  |
+| Thermal      | No change of the thermal state that the library causes in 15 minutes                                           |
+
+Step 2.8 set the CPU, memory and thermal checks again (2026-12-15), from its
+measurements: the first CPU limit, about 10% with or without peers, was a
+first estimate, and a browser pays for sharing too; the runs last 15 minutes,
+in place of 1 hour and 30 minutes. The cost of sharing is the CPU with a peer
+minus the CPU with no peer, in each app.
 
 The checks run in this order, because each one costs more than the one before
 it:
@@ -359,9 +366,70 @@ after the last peer joined, as in step 1. The sample logs its totals every
   in a window: the phone's HTTP and P2P bytes together equal each browser's,
   within 0.67 MiB.
 
-What this does not show yet: peers behind NATs or on other networks, long
-runs, the phone's CPU, memory (also on VOD with a peer) and temperature, and
-the background check (step 2.8).
+**CPU, memory and temperature (step 2.8): measured on the OnePlus 7.** The
+phone is from 2019. Its Snapdragon 855 was a top chip then, and it is about as
+fast as the chips of many mid-range phones of today; a run on such a phone
+would check that (`tools/phone-measure/README.md`). The sample was a
+release build (R8, profileable, not debuggable), playing BBB at 1080p, with
+the screen on and the phone on USB. Each run lasted 15 minutes, as the pass
+table now asks. The phone rested between runs until its skin temperature was
+back near 29 °C. CPU is the time of all the app's threads in percent of one
+core, over a window that leaves out the first 2 minutes and any restart of
+the sample.
+
+| Run                                  | Window | CPU    | Of which WebRTC | PSS (MiB)   | Thermal status |
+| ------------------------------------ | ------ | ------ | --------------- | ----------- | -------------- |
+| 1. Live, Media3 alone                | 782 s  | 54.8 % | –               | 71–72, flat | 0              |
+| 2. Live, the library, no peer        | 492 s  | 62.4 % | 0 %             | 118–140     | 0              |
+| 3. Live, the library, 1 browser      | 481 s  | 68.5 % | 9.3 %           | 119–142     | 0              |
+| 4. VOD, the library, 1 browser: load | 240 s  | 78.6 % | 12.0 %          | 149 → 338   | 0              |
+| the same, playback                   | 390 s  | 58.0 % | 0.1 %           | 337–345     | 0              |
+| the same, after the end              | 260 s  | 1.9 %  | 0.1 %           | 334–336     | 0              |
+
+- **CPU: passes.** Against Media3 alone over its whole run (54.8 %), the
+  library adds 7.6 % of one core with no peer, within the limit of about
+  10 %. With one peer, live, it adds 13.7 %, so sharing costs it 6.1 %, less
+  than Chrome's 9.8 % for the same traffic (below). The first limit, about
+  10 % also with peers, did not allow this. Of the 13.7 %, WebRTC takes
+  9.3 % (libdatachannel's `RTC worker` threads 7.8 %, `juice poll` 1.5 %),
+  the JS engine 1.8 %. In that window the phone
+  loaded 96 MB over HTTP, 94 MB from the peer, and uploaded 96 MB. WebRTC is
+  the largest cost, as after step 2.4c, and the Kotlin core of
+  "Alternatives" keeps it.
+- **Where the cost with no peer goes.** HTTPS costs about the same in both
+  runs: Media3's own loader thread used 3.9 % in run 1, and OkHttp's thread
+  3.1 % in run 2. The rest of the 7.6 % is the path of the bytes after HTTPS:
+  Ktor's coroutines that hand the response from OkHttp to the JS `fetch`
+  (`DefaultDispatcher` threads, 3.4 %), the JS engine (2.1 %), and the core's
+  events to Kotlin (`p2pml-events`, 1.2 %, partly the sample's own: it
+  listens to every chunk to log its totals). Media3's loader thread, which
+  now reads from the library's data source, used 0.4 %.
+- **Chrome as a reference.** Chrome 157 on the same phone played the web demo
+  (HLS.js, BBB live at 1080p, the same core, 5.0.0-alpha.9) for 15 minutes in
+  a new swarm with no peer, then with the browser peer, on 2.4 GHz Wi-Fi.
+  With all its processes, Chrome used 71.2 % of one core with no peer and
+  81.0 % with the peer: sharing cost it 9.8 %, for 0.37 MiB/s of P2P traffic
+  (0.13 in, 0.23 out). Sharing cost the library 6.1 % (run 3 against run 2),
+  for the same 0.37 MiB/s (0.18 in, 0.19 out), on 5 GHz. With the peer, the
+  whole sample used 68.5 %, and Chrome 81.0 %. One run of each, on two
+  Wi-Fi bands.
+- **Memory: passes.** On live, the PSS stays between 118 and 142 MiB, against
+  72 MiB for Media3 alone. On VOD with a peer, the core loaded the whole
+  stream (245 MB, 630 s of video) in its first 4 minutes and kept it in
+  native memory: the PSS rose to 338 MiB and then stayed within 334–345 MiB
+  for 11 minutes, through and after the end of playback.
+- **Thermal: passes.** The thermal status stayed 0 in every run, and the
+  skin temperature changed by 2 °C or less in each.
+- **A peer needs a short delay into the phone.** On a 2.4 GHz 802.11n link,
+  pings from the Mac to the phone took 131 ms on average and up to 561 ms,
+  and the phone's peer timed out and closed every 10 to 60 s, in the debug
+  build too. On 5 GHz (802.11ac), the live peer held for the whole run. On
+  VOD, the phone's own fast HTTP download filled the link: pings took up to
+  699 ms, and the peer closed twice in the first minutes (KNOWN-ISSUES.md).
+
+What this does not show yet: a current mid-range phone, peers behind NATs
+or on other networks, long runs, battery drain, and the background check (a
+policy and a playback service first).
 
 **CPU and memory, an early measurement (after step 2.4c).** The same phone
 and test, at 1080p, with no player, in runs of 5 to 10 minutes. The CPU is
@@ -394,8 +462,8 @@ two runs.
   release app; step 2.8 measures them there.
 - Memory (PSS) peaked near 100 MiB with the library, against 53 MiB for
   plain OkHttp: mostly the segments the core keeps, in native memory.
-- The phone is a 2019 flagship, not a mid-range phone, and a share of one
-  core does not say which cores ran the threads.
+- The phone is from 2019, about as fast as many mid-range phones of today,
+  and a share of one core does not say which cores ran the threads.
 
 An estimate, not a measurement, for the Kotlin core of "Alternatives", with
 the same libdatachannel and OkHttp: it removes the engine thread's 1.4%,

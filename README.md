@@ -44,7 +44,8 @@ open the project in Android Studio, which writes `local.properties`.
 | `samples/android` | A sample app that plays the BBB live stream with Media3, through `media3`                          |
 
 `tools/node-peer` is a Node tool, not a Gradle module: it runs the web core as
-a peer; see its README.
+a peer; see its README. `tools/phone-measure` measures the library's CPU,
+memory and thermal cost on a phone with the sample; see its README.
 
 ```bash
 ./gradlew spotlessApply
@@ -71,9 +72,10 @@ connected device or a running emulator.
 The sample takes optional intent extras: `swarm`, a swarm ID for a test
 swarm that no stranger joins; `stream`, a stream URL in place of BBB live; and
 `highest`, which keeps the player on the rendition with the highest bitrate
-that its decoders support. A rendition is a swarm, so the other peers of a
-test must play the same one. A blank extra is the same as no extra. For
-example, with a new ID:
+that its decoders support; and `p2p`, which plays with Media3 alone when it
+is `false`, the baseline of a measurement. A rendition is a swarm, so the
+other peers of a test must play the same one. A blank extra is the same as no
+extra. For example, with a new ID:
 
 ```bash
 adb shell am start -S -n com.novage.p2pml.sample/.MainActivity --es swarm <id> --ez highest true

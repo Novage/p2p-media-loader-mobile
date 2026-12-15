@@ -25,10 +25,11 @@ import java.util.concurrent.atomic.AtomicLong
  *
  * For a test swarm (README.md, "The sample in a test swarm"), the intent's optional extras set the
  * swarm ID (`swarm`), the stream URL (`stream`), and a fixed rendition (`highest`): the one with
- * the highest bitrate that the phone's decoders support. Every 10 s the app logs the totals since
- * its last start: the bytes that the core loaded over HTTP and P2P, bytes uploaded, and the stalls;
- * and, at the time of the line, the connections that the core holds in all its swarms and the
- * height of the last video frame. A blank extra is the same as no extra.
+ * the highest bitrate that the phone's decoders support. With `p2p` false, the app plays with
+ * Media3 alone, as the baseline of a measurement (tools/phone-measure/README.md). Every 10 s the
+ * app logs the totals since its last start: the bytes that the core loaded over HTTP and P2P, bytes
+ * uploaded, and the stalls; and, at the time of the line, the connections that the core holds in
+ * all its swarms and the height of the last video frame. A blank extra is the same as no extra.
  */
 class MainActivity : Activity() {
     private lateinit var playerView: PlayerView
@@ -64,9 +65,17 @@ class MainActivity : Activity() {
             }
 
             override fun onPlayerError(error: PlaybackException) {
-                // The engine starts a live player that fell out of the window
-                // again (BEHIND_LIVE_WINDOW).
                 Log.w(TAG, "playback error: ${error.errorCodeName}", error)
+                // The engine starts a live player that fell out of the window again. With no
+                // engine (p2p false), the sample does it, as the engine does, so that a
+                // measurement's baseline goes on playing.
+                if (
+                    engine == null &&
+                        error.errorCode == PlaybackException.ERROR_CODE_BEHIND_LIVE_WINDOW
+                ) {
+                    player?.seekToDefaultPosition()
+                    player?.prepare()
+                }
             }
         }
 
@@ -86,6 +95,40 @@ class MainActivity : Activity() {
 
     override fun onStart() {
         super.onStart()
+        // The listeners keep this run's totals: late events of an old engine do not count.
+        val totals = Totals().also { this.totals = it }
+        val builder =
+            ExoPlayer.Builder(this)
+                .setAudioAttributes(AudioAttributes.DEFAULT, /* handleAudioFocus= */ true)
+                .setHandleAudioBecomingNoisy(true)
+        // With p2p false, the same player with no engine: the baseline of a measurement.
+        val player =
+            if (intent.getBooleanExtra("p2p", true))
+                newEngine(totals).also { engine = it }.buildPlayer(this, builder)
+            else builder.build()
+        this.player = player
+        player.addListener(listener)
+        playerView.player = player
+        if (intent.getBooleanExtra("highest", false)) {
+            // A rendition is a swarm: the other peers of a test play the same one, also on a
+            // phone whose screen is smaller than the top rendition. The selector skips a
+            // rendition that the decoders do not support: the line shows the height that plays.
+            player.trackSelectionParameters =
+                player.trackSelectionParameters
+                    .buildUpon()
+                    .clearViewportSizeConstraints()
+                    .setForceHighestSupportedBitrate(true)
+                    .build()
+        }
+        player.setMediaItem(
+            MediaItem.fromUri(intent.getStringExtra("stream")?.ifBlank { null } ?: STREAM_URL)
+        )
+        player.prepare()
+        player.play()
+        handler.postDelayed(logTotals, TOTALS_INTERVAL_MS)
+    }
+
+    private fun newEngine(totals: Totals): Media3P2PEngine {
         val engine =
             Media3P2PEngine(
                 Media3P2PEngineConfig(
@@ -94,9 +137,6 @@ class MainActivity : Activity() {
                     }
                 )
             )
-        this.engine = engine
-        // The listeners keep this run's totals: late events of an old engine do not count.
-        val totals = Totals().also { this.totals = it }
         engine.addEventListener(CoreEvent.OnChunkDownloaded) {
             (if (it.downloadSource == DownloadSource.HTTP) totals.http else totals.p2p).addAndGet(
                 it.bytesLength
@@ -107,38 +147,7 @@ class MainActivity : Activity() {
         }
         engine.addEventListener(CoreEvent.OnPeerConnect) { totals.peers.incrementAndGet() }
         engine.addEventListener(CoreEvent.OnPeerClose) { totals.peers.decrementAndGet() }
-        player =
-            engine
-                .buildPlayer(
-                    this,
-                    ExoPlayer.Builder(this)
-                        .setAudioAttributes(AudioAttributes.DEFAULT, /* handleAudioFocus= */ true)
-                        .setHandleAudioBecomingNoisy(true),
-                )
-                .also {
-                    it.addListener(listener)
-                    playerView.player = it
-                    if (intent.getBooleanExtra("highest", false)) {
-                        // A rendition is a swarm: the other peers of a test play the same one,
-                        // also on a phone whose screen is smaller than the top rendition. The
-                        // selector skips a rendition that the decoders do not support: the line
-                        // shows the height that plays.
-                        it.trackSelectionParameters =
-                            it.trackSelectionParameters
-                                .buildUpon()
-                                .clearViewportSizeConstraints()
-                                .setForceHighestSupportedBitrate(true)
-                                .build()
-                    }
-                    it.setMediaItem(
-                        MediaItem.fromUri(
-                            intent.getStringExtra("stream")?.ifBlank { null } ?: STREAM_URL
-                        )
-                    )
-                    it.prepare()
-                    it.play()
-                }
-        handler.postDelayed(logTotals, TOTALS_INTERVAL_MS)
+        return engine
     }
 
     override fun onStop() {

@@ -183,6 +183,13 @@ that describes the behaviour, not here.
   or TURN over TCP or TLS: the polyfill skips `stuns:`, `turns:` and a TCP
   or TLS transport, and uses the other servers of the list. A browser tries
   every server.
+- **A slow Wi-Fi link into the phone closes its peers.** On a 2.4 GHz link
+  whose delay into the phone reached hundreds of milliseconds, the phone's
+  peer timed out and closed every 10 to 60 s (the core's timeout strikes,
+  once an ICE connection lost). On 5 GHz, a live peer held, but on VOD the
+  phone's own fast HTTP download filled the link, and the peer closed twice.
+  The rules are the web core's; a phone's Wi-Fi meets them more often than a
+  computer. Not fixed: P2P falls back to HTTP, with no stall.
 - **A data channel never fires `error`.** libdatachannel has no error for a
   data channel; a channel that fails closes (`closing`, then `close`).
 - **A WebRTC event is lost when native memory is out.** When
