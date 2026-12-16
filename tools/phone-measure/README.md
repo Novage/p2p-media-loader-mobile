@@ -35,8 +35,10 @@ a run with a peer its own swarm.
 
 ## A run
 
-1. Rest the phone with the sample stopped until its skin temperature is back
-   near the value of the other runs (`adb shell dumpsys thermalservice`, the
+1. Rest the phone with the sample stopped
+   (`adb shell am force-stop com.novage.p2pml.sample`: a locked screen does
+   not stop it) until its skin temperature is back near the value of the
+   other runs (`adb shell dumpsys thermalservice`, the
    `skin` value under "Current temperatures from HAL").
 2. Start the sample, for example:
 
@@ -108,8 +110,8 @@ adb shell cmd package compile --reset com.novage.p2pml.sample
 ## Conditions
 
 Keep every run alike: the same stream and rendition, the screen on, the phone
-on USB (it charges in every run), Wi-Fi, and nobody using the phone. A call,
-the notification shade or another app stops the sample, which plays only in
-the front; its totals line then starts again from zero, and `analyze.py`
-must leave the restart out (`--from` and `--to`). A peer needs a Wi-Fi link
-with a short delay into the phone (KNOWN-ISSUES.md).
+on USB (it charges in every run), Wi-Fi, and nobody using the phone. A call
+or an alarm holds the player, and with the screen off or another app in front
+the player draws no video: the sample plays on, but at another cost, so
+`analyze.py` must leave such a time out (`--from` and `--to`). A peer needs a
+Wi-Fi link with a short delay into the phone (KNOWN-ISSUES.md).

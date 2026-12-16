@@ -75,7 +75,9 @@ swarm that no stranger joins; `stream`, a stream URL in place of BBB live; and
 that its decoders support; and `p2p`, which plays with Media3 alone when it
 is `false`, the baseline of a measurement. A rendition is a swarm, so the
 other peers of a test must play the same one. A blank extra is the same as no
-extra. For example, with a new ID:
+extra. The extras apply when the sample's playback service starts: `-S`
+stops a sample that runs, so that a new start gets them. For example, with a
+new ID:
 
 ```bash
 adb shell am start -S -n com.novage.p2pml.sample/.MainActivity --es swarm <id> --ez highest true
@@ -84,22 +86,29 @@ adb shell am start -S -n com.novage.p2pml.sample/.MainActivity --es swarm <id> -
 `adb shell` gives the command to the device's shell, so quote a URL that has
 `&` or `?` twice: `--es stream "'<url>'"`.
 
-Every 10 s the sample logs (tag `P2pmlSample`) its totals since its last
-start: the bytes that the core loaded over HTTP and P2P, bytes uploaded, the
-HTTP chunks and segments that the core loaded (`chunks`, `segments`), and the
-stalls. At the time of the line, it also logs the connections that the core
-holds in all its swarms, and the height of the last video frame. The core
-sends events only to listeners, and they cost CPU: with `--ez totals false`,
-the sample does not listen, and the core's counts stay 0. Use it to measure
-the library's own cost.
+The sample plays in a playback service (a media session, with its
+notification), so playback goes on with the screen locked or with another app
+in front, and the activity only shows the player. A swipe of the sample out
+of the recent apps stops it. Every 10 s the service logs
+(tag `P2pmlSample`) its totals since it started: the bytes that the core
+loaded over HTTP and P2P, bytes uploaded, the HTTP chunks and segments that
+the core loaded (`chunks`, `segments`), and the stalls. At the time of the
+line, it also logs the connections that the core holds in all its swarms,
+whether the player plays (`playing`), and the height of the last video frame.
+A gap of more than 10 s between two lines is a time when Android froze the
+app or let its CPU sleep. The core sends events only to listeners, and they
+cost CPU: with `--ez totals false`, the sample does not listen, and the
+core's counts stay 0. Use it to measure the library's own cost.
 
 - A segment that Media3 loads past the core, such as before the core has the
   item, is not in the totals.
 - A playback error is not a stall: it has a line of its own,
   `playback error`. A seek is a stall, so do not seek during a window.
+- Buffering while another app's audio holds the player, such as a call or an
+  alarm, is not a stall: the viewer sees no stall then.
 - The difference of two lines gives the totals of a time window. The totals
-  start again when the sample comes back to the front, so a window must not
-  include a stop.
+  start again when the service starts again, so a window must not include a
+  new start.
 
 ## License
 

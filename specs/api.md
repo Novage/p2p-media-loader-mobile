@@ -301,6 +301,14 @@ engine.close()
   the player idle; the core stays for the recovery, until the app prepares
   the player again. A stop, a clear of the items and a release of the player
   take it out, also after an error (KNOWN-ISSUES.md).
+- **Background:** the engine does nothing of its own when the app goes to
+  the background ([scope.md](scope.md), "In the background"). For playback
+  with the screen locked or with another app in front, the app keeps the
+  player in a `MediaSessionService`, as Media3's guide says, and sets
+  `setWakeMode(C.WAKE_MODE_NETWORK)` on the builder that it gives to
+  `buildPlayer`: the wake mode holds the CPU and Wi-Fi while the player
+  plays, which the core's threads need as the player's loads do. The sample
+  app does both.
 - **Live placement:** a live player plays where the core's `liveDelayFor`
   places it, as the web adapters place theirs: as deep in the live window as
   the window allows, so that the segments between the player and the live

@@ -120,6 +120,16 @@ that describes the behaviour, not here.
   and the player can ask for the next segment first, on its loading thread.
   Near the core's urgent threshold, the core then reads that request as
   urgent and loads it over HTTP.
+- **A live player that another app's audio holds changes its state.** While
+  an alarm of the phone's clock app held the audio focus, for about 4
+  minutes, the sample's live player (`playWhenReady` true, not playing) went
+  from ready to buffering every 20 to 30 s, 12 times, with the peer held and
+  the loads going on (OnePlus 7, step 2.8b). The cause is not proven. The
+  likely one: the engine's re-sync of a player that falls behind the live
+  edge (`PlayerWatch`) checks only `playWhenReady`, which stays true while
+  the audio focus holds playback, so the position stops and each pass of the
+  live window moves the player back to its placement, with a new forward
+  buffer that nobody watches.
 - **A date that the engine cannot read breaks the core's timeline.** An
   `EXT-X-PROGRAM-DATE-TIME` with an offset such as `+01` or `+1:00`, or a
   lowercase `z`, is valid ISO 8601, and Media3 reads it. The `Date` of

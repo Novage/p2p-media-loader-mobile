@@ -117,6 +117,36 @@ These play as they would without the library:
   phone, so the integration gives the receiver the original URL;
 - key and licence requests.
 
+## In the background
+
+The library follows the player, not the app's place on the screen:
+
+- **While the player plays,** P2P works as in the foreground, downloads and
+  uploads, also with the screen locked or with another app in front, as a
+  browser tab that plays in the background does. The app keeps the player,
+  and so the library, running, as any app that plays in the background must
+  (for Media3, see [api.md](api.md), "Media3").
+- **While the player is paused,** the library does what it does in the
+  foreground: the core keeps its swarm and stays a full peer. It loads its
+  share of the swarm's segments and uploads them, as a paused browser tab
+  does, so a paused app costs battery and data in the background as it does
+  in the foreground. The library has no state of its own for the background,
+  and holds no wake lock: a platform that lets the CPU of a paused app sleep
+  stops the core as a freeze does (below).
+- **When the platform stops a paused player,** such as the system UI of
+  Android 12 on the test phone, which stopped a media session that stayed
+  paused for 10 minutes, the engine leaves the swarm, as at any stop ([api.md](api.md), "Media3"). The core's
+  traffic ends, and the platform can then freeze or end the app.
+- **When the platform freezes or ends a paused app** that is still in its
+  swarm, the core stops with the app, and its peers and the tracker see their
+  connections time out. When the app plays again, the core goes on: it
+  connects to the tracker and to peers again, and loads over HTTP until it
+  has peers. A platform that does neither leaves a paused app a full peer
+  until the app stops the player.
+
+A policy for uploads, such as none on a mobile network, is not part of this
+policy.
+
 ## Outside the scope
 
 - DASH on iOS.

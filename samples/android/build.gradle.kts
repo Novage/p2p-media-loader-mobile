@@ -66,4 +66,5 @@ dependencies {
     implementation(project(":media3"))
     implementation(libs.media3.exoplayer)
     implementation(libs.media3.ui)
+    implementation(libs.media3.session)
 }

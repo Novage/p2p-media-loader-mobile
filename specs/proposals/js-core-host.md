@@ -434,8 +434,8 @@ the sample.
   699 ms, and the peer closed twice in the first minutes (KNOWN-ISSUES.md).
 
 What this does not show yet: a current mid-range phone, peers behind NATs
-or on other networks, long runs, battery drain, and the background check (a
-policy and a playback service first).
+or on other networks, long runs, and battery drain. The background check is
+step 2.8b, below.
 
 **Where the CPU goes with no peer (step 2.8a).** The same phone and release
 sample, BBB live at 1080p, no peer, on 5 GHz Wi-Fi, in three runs of one
@@ -531,6 +531,50 @@ library takes over.
   by 0.6 °C or less in each run. No peer stalled, and the phone had no
   playback error.
 - One run of each, on one network.
+
+**Background (step 2.8b): passed.** The policy is in
+[scope.md](../scope.md), "In the background": while the player plays, P2P
+works as in the foreground; while it is paused, the library does nothing of
+its own. The sample app now plays in a `MediaSessionService`, with Media3's
+`WAKE_MODE_NETWORK`, as [api.md](../api.md) asks of an app. The same OnePlus 7
+(Android 12) played BBB live at 1080p with the release sample, in a new swarm
+with one browser peer, the web demo in Chromium on the Mac. The sample's
+10-second log showed whether the player played, its stalls, its peers and its
+P2P bytes; a gap in the log would show a frozen app.
+
+| Case                                                     | Network, power       | Result                                                                                                                       |
+| -------------------------------------------------------- | -------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
+| 1a. Playing, the screen locked by hand                   | 5 GHz, on battery    | 10 minutes (19.5 in all) with no gap and no stall; the peer held; 93 MB down and 143 MB up over P2P                          |
+| 1b. Playing in the background, locked by the timeout     | 5 GHz, on battery    | 7.5 minutes with no gap and no stall, then the phone's clock app took the audio for 4 minutes; the player played on after it |
+| 2a. Paused, locked by hand, then played after 14 minutes | 2.4 GHz, charging    | See below                                                                                                                    |
+| 2b. Paused, locked by the timeout, the same              | 2.4 GHz, charging    | The same as 2a, minute for minute                                                                                            |
+| 3a. Playing, in forced deep Doze for 5 minutes           | 2.4 GHz, Doze forced | No gap, no stall; the peer held; P2P in both directions                                                                      |
+| 3b. Paused, in forced deep Doze for 5 minutes            | 2.4 GHz, Doze forced | No gap: the core kept its traffic, since the foreground service is exempt from Doze's network limits                         |
+
+- **A paused app stays a full peer.** For the 10 minutes after the pause,
+  the core kept its swarm and its traffic, as the web core's design says:
+  120 MB over HTTP, 106 MB from the peer and 120 MB up to it (2a). A paused
+  peer keeps its share of the swarm's HTTP loads, and prefetch goes on while
+  paused. In a first paused run, the same as 2a but on battery, that cost 9 %
+  of the battery in 10 minutes. The policy keeps this (decided 2026-12-16),
+  so a paused app costs what a paused browser tab costs.
+- **Android ends a long pause.** After 10 minutes of pause, the system UI's
+  media timeout stopped the session; the engine left the swarm, as at any
+  stop; with no traffic, the vendor's freezer (OplusHans) froze the app, and
+  a minute later Android stopped the idle service. While the core had
+  traffic, the freezer kept away from the app ("cannot transition ...
+  importance=traffic"). A play after that is a new start: the player started
+  4 s after the screen came on, and the core had its peer within 10 s.
+- **Doze does not stop a playing app.** The foreground service keeps its
+  network in Doze, and Media3's wake lock keeps the CPU on.
+- **CPU with the screen off:** 58 % of one core (locked, in front) and 48 %
+  (in the background), with WebRTC at 6 %, the JS engine at 1.7 % and the
+  library's Kotlin at 1.2–1.7 %. Media3 still decodes the video with the
+  screen off.
+- **Battery:** 95 % to 36 % in 61 minutes of 1080p with a full share, on
+  this phone's battery from 2019, with no baseline run.
+- One run of each case, one phone. Android versions and vendors differ in
+  their media timeouts and freezers; a newer phone is not checked.
 
 **CPU and memory, an early measurement (after step 2.4c).** The same phone
 and test, at 1080p, with no player, in runs of 5 to 10 minutes. The CPU is
