@@ -22,10 +22,10 @@ import com.novage.p2pml.core.PlaybackState
  * buffer grows: Media3's own controls also read it on a timer.
  *
  * Once a second, when the app plays, and when another app's audio lets the player go on, it also
- * moves a live player that is to play and falls too far behind the live edge, such as after a
- * long pause, back to its [placement], as HLS.js does at its maximum latency. Media3 plays a plain
- * HLS stream at speed 1 and would stay behind. A live player that fails because its next segment
- * left the window starts again at its default position: its place, when the core placed it.
+ * moves a live player that is to play and falls too far behind the live edge, such as after a long
+ * pause, back to its [placement], as HLS.js does at its maximum latency. Media3 plays a plain HLS
+ * stream at speed 1 and would stay behind. A live player that fails because its next segment left
+ * the window starts again at its default position: its place, when the core placed it.
  */
 @OptIn(UnstableApi::class)
 internal class PlayerWatch(
@@ -184,10 +184,10 @@ internal class PlayerWatch(
             behind > maxOf(placement.maxLiveLatency, window)
 
         /**
-         * Whether a player is to play now: the app plays it ([playWhenReady]), and nothing holds
-         * it back ([suppression]), such as another app's audio. An alarm that holds the audio
-         * keeps `playWhenReady`, and the position stands still, as in a pause: a move back then
-         * would only load a new forward buffer.
+         * Whether a player is to play now: the app plays it ([playWhenReady]), and nothing holds it
+         * back ([suppression]), such as another app's audio. An alarm that holds the audio keeps
+         * `playWhenReady`, and the position stands still, as in a pause: a move back then would
+         * only load a new forward buffer.
          */
         fun isToPlay(playWhenReady: Boolean, suppression: Int): Boolean =
             playWhenReady && suppression == Player.PLAYBACK_SUPPRESSION_REASON_NONE
