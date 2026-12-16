@@ -490,6 +490,48 @@ design change is planned):
 | OkHttp directly in `fetch` on Android, with no `ByteReadChannel`     | most of `DefaultDispatcher`'s 1.7 %                           | a second HTTP path, for iOS |
 | A baseline profile in the library, so that ART compiles its hot code | part of the interpreted 22 % of `DefaultDispatcher`           | small; kept up to date      |
 
+**With a peer (step 2.8a, a second evening).** Three runs of 10 minutes on
+the same phone, one after another, on a home Wi-Fi network at 2.4 GHz
+(−74 dBm), with the Mac on the same network: Media3 alone (Q1), the library
+with no peer (Q2), and the library with one browser peer, the web demo in
+Chromium on the Mac (Q3). Q2 and Q3 had no listener of the core's events.
+Both peers played BBB live pinned to 1080p, in a new swarm; each window is
+480 s, from minute 2.
+
+The totals of the whole process cannot show the library's cost here: Media3's
+decoding and playback threads, which do the same work in all three runs, used
+50.6 %, 45.5 % and 44.0 % of one core, a spread larger than the library's
+cost. So the cost below is the sum of the library's own threads, plus Media3's
+loader thread, minus that loader in Q1, where it does the HTTPS work that the
+library takes over.
+
+| % of one core                                         | Q1   | Q2   | Q3   |
+| ----------------------------------------------------- | ---- | ---- | ---- |
+| The library's HTTP path (`DefaultDispatcher`, OkHttp) | –    | 6.4  | 2.9  |
+| The JS engine                                         | –    | 1.3  | 1.4  |
+| WebRTC (`RTC worker`, `juice poll`, SCTP)             | –    | 0.4  | 9.8  |
+| Media3's loader (HTTPS)                               | 3.3  | 0.4  | 0.3  |
+| **The library's own cost**                            | –    | 5.2  | 11.1 |
+| The whole process, for reference                      | 60.7 | 60.5 | 64.6 |
+
+- **With one peer, the library costs about 11 % of one core,** for a full
+  share: in the window the phone got 92.2 MiB from the browser, gave it
+  83.8 MiB, and loaded about 84 MiB over HTTP, about 0.37 MiB/s of P2P
+  traffic. WebRTC takes 9.8 % of it.
+- **Sharing costs about 6 %** (14.4 % of the library's threads and loader in
+  Q3, against 8.5 % in Q2), as in step 2.8 (6.1 %), and less than Chrome's
+  9.8 % for the same traffic: the limit for peers passes. With a peer, the
+  HTTP path costs less, because half the data comes from the peer.
+- **With no peer, the library costs about 5 % here,** against about 3 % on
+  5 GHz the evening before: its HTTP path cost twice as much (6.4 % against
+  3.1 %). The Wi-Fi link changes the cost of the HTTP path, most likely
+  through the size of the pieces in which the bytes arrive.
+- Memory (PSS): 76–77 MiB for Media3 alone, 115–138 MiB with no peer,
+  128–147 MiB with the peer. The thermal status stayed 0, and the skin warmed
+  by 0.6 °C or less in each run. No peer stalled, and the phone had no
+  playback error.
+- One run of each, on one network.
+
 **CPU and memory, an early measurement (after step 2.4c).** The same phone
 and test, at 1080p, with no player, in runs of 5 to 10 minutes. The CPU is
 the time of all the process's threads, read from `/proc`, in percent of one
