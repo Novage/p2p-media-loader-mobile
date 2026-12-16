@@ -2,11 +2,13 @@ package com.novage.p2pml.media3
 
 import androidx.annotation.OptIn
 import androidx.media3.common.C
+import androidx.media3.common.Player
 import androidx.media3.common.Timeline
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.common.util.Util
 import androidx.media3.exoplayer.hls.playlist.HlsMediaPlaylist
 import com.novage.p2pml.media3.PlacedTimeline.Companion.startOfSegment
+import com.novage.p2pml.media3.PlayerWatch.Companion.isToPlay
 import com.novage.p2pml.media3.PlayerWatch.Companion.isTooFarBehind
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -113,6 +115,16 @@ class PlacedTimelineTest {
         // In a wide (DVR) window, only past the window.
         assertFalse(isTooFarBehind(DVR_S, DVR_S, PLACEMENT))
         assertTrue(isTooFarBehind(DVR_S + 0.1, DVR_S, PLACEMENT))
+    }
+
+    @Test
+    fun onlyAPlayerThatIsToPlayGoesBack() {
+        assertTrue(isToPlay(true, Player.PLAYBACK_SUPPRESSION_REASON_NONE))
+        assertFalse(isToPlay(false, Player.PLAYBACK_SUPPRESSION_REASON_NONE), "paused")
+        assertFalse(
+            isToPlay(true, Player.PLAYBACK_SUPPRESSION_REASON_TRANSIENT_AUDIO_FOCUS_LOSS),
+            "another app's audio, such as an alarm, holds it",
+        )
     }
 
     private companion object {

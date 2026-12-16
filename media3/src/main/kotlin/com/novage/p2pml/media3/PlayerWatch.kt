@@ -21,11 +21,11 @@ import com.novage.p2pml.core.PlaybackState
  * items. Media3 gives the player's state on its application thread only, and has no event when the
  * buffer grows: Media3's own controls also read it on a timer.
  *
- * Once a second, and when the app plays, it also moves a live player that falls too far behind the
- * live edge, such as after a long pause, back to its [placement], as HLS.js does at its maximum
- * latency. Media3 plays a plain HLS stream at speed 1 and would stay behind. A live player that
- * fails because its next segment left the window starts again at its default position: its place,
- * when the core placed it.
+ * Once a second, when the app plays, and when another app's audio lets the player go on, it also
+ * moves a live player that is to play and falls too far behind the live edge, such as after a
+ * long pause, back to its [placement], as HLS.js does at its maximum latency. Media3 plays a plain
+ * HLS stream at speed 1 and would stay behind. A live player that fails because its next segment
+ * left the window starts again at its default position: its place, when the core placed it.
  */
 @OptIn(UnstableApi::class)
 internal class PlayerWatch(
@@ -83,6 +83,16 @@ internal class PlayerWatch(
                 reason: Int,
             ) {
                 if (playWhenReady) moveBackWhenBehind()
+            }
+
+            // When another app's audio, such as an alarm, lets the player go on: the position
+            // stood still while the live window moved on.
+            override fun onPlaybackSuppressionReasonChanged(
+                eventTime: AnalyticsListener.EventTime,
+                playbackSuppressionReason: Int,
+            ) {
+                if (playbackSuppressionReason == Player.PLAYBACK_SUPPRESSION_REASON_NONE)
+                    moveBackWhenBehind()
             }
 
             override fun onPlayerError(
@@ -143,7 +153,12 @@ internal class PlayerWatch(
 
     private fun moveBackWhenBehind() {
         val placement = placement()
-        if (placement == null || !player.playWhenReady || !player.isCurrentMediaItemLive) return
+        if (
+            placement == null ||
+                !isToPlay(player.playWhenReady, player.playbackSuppressionReason) ||
+                !player.isCurrentMediaItemLive
+        )
+            return
         // The duration of the current window, in ms.
         val windowMs = player.contentDuration
         if (windowMs == C.TIME_UNSET) return
@@ -167,6 +182,15 @@ internal class PlayerWatch(
          */
         fun isTooFarBehind(behind: Double, window: Double, placement: LiveDelay): Boolean =
             behind > maxOf(placement.maxLiveLatency, window)
+
+        /**
+         * Whether a player is to play now: the app plays it ([playWhenReady]), and nothing holds
+         * it back ([suppression]), such as another app's audio. An alarm that holds the audio
+         * keeps `playWhenReady`, and the position stands still, as in a pause: a move back then
+         * would only load a new forward buffer.
+         */
+        fun isToPlay(playWhenReady: Boolean, suppression: Int): Boolean =
+            playWhenReady && suppression == Player.PLAYBACK_SUPPRESSION_REASON_NONE
 
         private const val REPORT_INTERVAL_MS = 1000L
         private val STATE_EVENTS =

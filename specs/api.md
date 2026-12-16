@@ -330,13 +330,15 @@ engine.close()
 - **Re-sync:** a live player that falls more than the core's
   `maxLiveLatencyFor` behind the live edge, or more than the window where the
   window is wider (DVR), such as after a long pause, goes back to its
-  placement (`seekToDefaultPosition`) while it is to play, as the HLS.js
+  placement (`seekToDefaultPosition`) while it is to play (`playWhenReady`,
+  and no other app's audio, such as an alarm, holds it), as the HLS.js
   adapter re-syncs HLS.js. Media3 plays a plain HLS stream at speed 1, and
   would stay behind. Where the app's target offset or `EXT-X-START` owns the
   delay, the re-sync still applies: its threshold is never less than the
   window, so it moves only a player that has left the window, to Media3's
   default position, which keeps the app's offset. The check also runs at once
-  when the app plays, before the player loads from where it stopped. A live
+  when the app plays, or when another app's audio lets the player go on,
+  before the player loads from where it stopped. A live
   player that falls out of the window, such as after a stall at its
   placement, fails with
   `ERROR_CODE_BEHIND_LIVE_WINDOW`; the engine then starts it again at its
