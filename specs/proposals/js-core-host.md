@@ -576,11 +576,11 @@ P2P bytes; a gap in the log would show a frozen app.
 - One run of each case, one phone. Android versions and vendors differ in
   their media timeouts and freezers; a newer phone is not checked.
 
-**DASH (step 2.9): passed, with one defect of the web core.** The engine
+**DASH (step 2.9): passed, with two defects of the web core.** The engine
 loads the web core's combined bundle (HLS and DASH), with xmldom from the
 core's lockfile for `DOMParser`, and `Media3P2PEngine` makes a DASH source
 for a DASH item ([api.md](../api.md), "Media3"). The same OnePlus 7
-(Android 12) ran the checks on 2026-12-18 and 2026-12-19, with the release
+(Android 12) ran the checks from 2026-12-18 to 2026-12-20, with the release
 sample, each run in a new test swarm.
 
 - **Device tests:** the full `:media3:connectedAndroidTest`, 56 tests. Two
@@ -630,6 +630,51 @@ sample, each run in a new test swarm.
   the window. The browser had no stall, but its page played at about 60 %
   of real time, as a page out of view does, so the browser's playback is
   not a result.
+- **Three peers, CPU and memory:** the sample and two dash.js pages (one in
+  an iframe of the other, so that both stay in view) played bbb_30fps from
+  its start, pinned to 720p, for 573 s. No peer stalled, and both pages
+  played in real time. The phone loaded 208 MB over HTTP and 107 MB from
+  the pages, and uploaded 187 MB. From 60 s to 300 s, the whole app used
+  66.4 % of one core (Media3 36.4 %, WebRTC 10.7 %, the engine 6.2 %, the
+  library's Kotlin 5.8 %), against 52.3 % for Media3 alone (`p2p=false`) in
+  the same window: the library adds 14.1 % with two peers, as it adds
+  13.7 % for HLS live with one peer. The window holds the phone's fast load
+  ahead and its uploads to both pages. The core keeps the loaded VOD for
+  sharing, so the memory (PSS) rose from 197 to 426 MiB, against a flat
+  90 MiB for Media3 alone, as for HLS VOD above. The thermal status stayed 0.
+- **Copies at a VOD start:** in that run, the origin served 434 MB, 1.39
+  copies of the stream. The same run with the HLS VOD of BBB, the sample
+  and two HLS.js pages at 720p, gave 1.47 copies in 5 minutes. When all
+  peers start a VOD at the same time, each loads some of the first segments
+  from the origin, and the phone reads the whole VOD ahead within one to
+  six minutes. So this is the same for HLS and DASH, and not a defect of
+  the DASH path. The 1.000 of step 2.7 was live, measured from a minute
+  after the last peer joined.
+- **The cost of a live MPD (the second defect):** the core processes the
+  whole MPD again on the engine thread at each refresh (every 2 s here) and
+  makes a URL for each segment of the window; QuickJS has no JIT. With no
+  peer and the sample's listeners off, over 240 s:
+
+| Live MPD (livesim2, 2 s segments)         | MPD size | Segments of a stream | Engine thread | PSS (MiB) |
+| ----------------------------------------- | -------- | -------------------- | ------------- | --------- |
+| testpic_2s (a 60 s window)                | 2 KB     | 30                   | 3.0 %         | 82        |
+| tsbd_3600 (`$Number$`, a 1 h window)      | 2 KB     | 1800                 | 13.2 %        | 91        |
+| segtimeline_1/tsbd_3600 (SegmentTimeline) | 30 KB    | 1801                 | 9.7 %         | 94        |
+| periods_60/tsbd_3600 (61 periods, 1 h)    | 82 KB    | 1800                 | 93-94 %       | up to 177 |
+
+xmldom is not the cost: in Node, it parses each MPD in 3 ms or less,
+while the core's processing of the 61 periods takes 181 ms. Playback did
+not stall even at 94 %, because Media3 loads on its own threads, but the
+core then has no time left for its other work. The web core's
+[Novage/p2p-media-loader#593](https://github.com/Novage/p2p-media-loader/pull/593)
+stops listing a period that has ended past its end: with local bundles
+of the core from the same base, the 61 periods cost 92.4 % before it and
+21.8 % after it, with no stall. A later patch that copies fewer
+attributes gave no change that two 5-minute runs can show (21.8 % with
+and without it). The rest, about 10 % for a 1 h window, needs the core to
+process only what changed since the last MPD; KNOWN-ISSUES.md has the
+entry.
+
 - **Runs that do not count:** a first run at 2160p (about 15 Mbit/s) on a
   weak Wi-Fi link (-77 dBm, 65 Mbit/s) lost the phone's peer and stalled,
   as in "A slow Wi-Fi link into the phone closes its peers" in
@@ -638,8 +683,7 @@ sample, each run in a new test swarm.
 - One run of each check, one phone. Three fixes have no test: the skip of
   a local (`file://`) index, the order of the hand-over (MPDs before
   indexes), and the check that keeps an index only while its MPD names it.
-  Not checked: DRM, low-latency DASH, multi-period VOD, and the CPU cost of
-  xmldom on large live MPDs.
+  Not checked: DRM, low-latency DASH and multi-period VOD.
 
 **CPU and memory, an early measurement (after step 2.4c).** The same phone
 and test, at 1080p, with no player, in runs of 5 to 10 minutes. The CPU is
