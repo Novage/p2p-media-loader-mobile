@@ -92,23 +92,31 @@ endfunction()
 
 # The JS polyfills, in the order the engine evaluates them.
 set(POLYFILLS webidl.js dom_exception.js events.js encoding.js base64.js url.js fetch.js websocket.js
-  webrtc.js player.js)
+  webrtc.js dom_parser.js player.js)
 list(TRANSFORM POLYFILLS PREPEND ${CMAKE_CURRENT_SOURCE_DIR}/src/polyfills/)
 embed_js(${CMAKE_BINARY_DIR}/polyfills.c p2pml_polyfills ${POLYFILLS})
 
-# The web core's bundle, the module p2p-media-loader-core (src/modules.c): from
-# the npm package that package.json pins. Gradle installs it (:native:npmCi)
-# before it runs CMake; Android Studio's sync runs CMake without that task.
+# The web core's bundle of HLS and DASH, the module p2p-media-loader-core
+# (src/modules.c), and the files of xmldom that DOMParser loads
+# (src/polyfills/dom_parser.js), as published: from the npm packages that
+# package.json pins, at the sha512 of package-lock.json.
+# Gradle installs them (:native:npmCi) before it runs CMake; Android Studio's
+# sync runs CMake without that task.
 set(CORE_BUNDLE
-  ${CMAKE_CURRENT_SOURCE_DIR}/node_modules/p2p-media-loader-core/dist/p2p-media-loader-core-hls.es.js)
-if(NOT EXISTS ${CORE_BUNDLE})
-  message(FATAL_ERROR "${CORE_BUNDLE} is missing: run ./gradlew :native:npmCi")
-endif()
+  ${CMAKE_CURRENT_SOURCE_DIR}/node_modules/p2p-media-loader-core/dist/p2p-media-loader-core.es.js)
+set(XMLDOM conventions.js dom.js dom-parser.js entities.js sax.js)
+list(TRANSFORM XMLDOM PREPEND ${CMAKE_CURRENT_SOURCE_DIR}/node_modules/@xmldom/xmldom/lib/)
+foreach(path IN ITEMS ${CORE_BUNDLE} ${XMLDOM})
+  if(NOT EXISTS ${path})
+    message(FATAL_ERROR "${path} is missing: run ./gradlew :native:npmCi")
+  endif()
+endforeach()
 embed_js(${CMAKE_BINARY_DIR}/core_bundle.c p2pml_core_bundle ${CORE_BUNDLE})
+embed_js(${CMAKE_BINARY_DIR}/xmldom.c p2pml_xmldom ${XMLDOM})
 
 set(ENGINE_SOURCES src/engine.c src/encoding.c src/url.c src/modules.c src/channel.c src/http.c src/websocket.c src/rtc.c
   src/player.c
-  ${CMAKE_BINARY_DIR}/polyfills.c ${CMAKE_BINARY_DIR}/core_bundle.c)
+  ${CMAKE_BINARY_DIR}/polyfills.c ${CMAKE_BINARY_DIR}/core_bundle.c ${CMAKE_BINARY_DIR}/xmldom.c)
 
 # Ada as released: C++20, without exceptions, RTTI and
 # URLPattern (so no std::regex). Our C calls only its C API, ada_c.h.

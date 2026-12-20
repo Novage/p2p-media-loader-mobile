@@ -90,7 +90,7 @@ public class Core internal constructor(config: CoreConfig, newEngine: () -> JsEn
         }
     // With no engine, a session that takes no call: each call fails at once, as after a close.
     private val session: CoreSession =
-        engine?.player ?: CoreSession({ _, _, _, notTaken -> notTaken() })
+        engine?.player ?: CoreSession({ _, _, _, _, notTaken -> notTaken() })
 
     // The listeners of the core's events; JS forwards the events that they listen to.
     private val events =
@@ -217,6 +217,40 @@ public class Core internal constructor(config: CoreConfig, newEngine: () -> JsEn
         session.query("manifest", listOf(url, requestedUrl, data))?.let {
             JSONObject(it).toProcessedManifest()
         }
+
+    /**
+     * Gives the core the response to a DASH `SegmentBase` index request ([isSegmentIndex]): the
+     * media file [url], the [byteRange] that the request had, if one, and the response's [data],
+     * which can be wider than the index, as the JS core's `processSegmentIndex`. The stream that
+     * waits for the index gets its segments.
+     *
+     * @return what the presentation is after the index, with the placement of a live player, as
+     *   [processManifest] gives; null when no stream waits for an index there, with no core, and
+     *   after [close].
+     * @throws InterruptedIOException when the waiting thread is interrupted.
+     */
+    @Throws(InterruptedIOException::class)
+    public fun processSegmentIndex(
+        url: String,
+        byteRange: ByteRange?,
+        data: ByteArray,
+    ): ProcessedManifest? =
+        session.query("segmentIndex", listOf(url, byteRange?.text()), data)?.let {
+            JSONObject(it).toProcessedManifest()
+        }
+
+    /**
+     * Whether request [url], with its [byteRange] if it has one, is for the external segment index
+     * of a stream that the core registered, as the JS core's `isSegmentIndex`: a DASH `SegmentBase`
+     * index, which the player loads and gives to [processSegmentIndex]. A range that holds the
+     * index counts. False with no core, and after [close].
+     *
+     * @throws InterruptedIOException when the waiting thread is interrupted.
+     */
+    @JvmOverloads
+    @Throws(InterruptedIOException::class)
+    public fun isSegmentIndex(url: String, byteRange: ByteRange? = null): Boolean =
+        session.query("isIndex", listOf(url, byteRange?.text())) == "true"
 
     /**
      * Whether the core loads segment [url], with its [byteRange] if it has one.

@@ -89,12 +89,14 @@ class PlaybackService : MediaSessionService() {
         if (settings.highest) {
             // A rendition is a swarm: the other peers of a test play the same one, also on a
             // phone whose screen is smaller than the top rendition. The selector skips a
-            // rendition that the decoders do not support: the line shows the height that plays.
+            // rendition that the decoders do not support, or that is higher than maxHeight: the
+            // line shows the height that plays.
             player.trackSelectionParameters =
                 player.trackSelectionParameters
                     .buildUpon()
                     .clearViewportSizeConstraints()
                     .setForceHighestSupportedBitrate(true)
+                    .setMaxVideoSize(Int.MAX_VALUE, settings.maxHeight ?: Int.MAX_VALUE)
                     .build()
         }
         player.setMediaItem(MediaItem.fromUri(settings.stream ?: STREAM_URL))
@@ -179,11 +181,11 @@ class PlaybackService : MediaSessionService() {
     /**
      * The sample's optional intent extras, for a test swarm (README.md, "The sample in a test
      * swarm"): the swarm ID (`swarm`), the stream URL (`stream`), and a fixed rendition
-     * (`highest`): the one with the highest bitrate that the phone's decoders support. With `p2p`
-     * false, the sample plays with Media3 alone, as the baseline of a measurement
-     * (tools/phone-measure/README.md). With `totals` false, the sample does not listen to the core,
-     * whose events cost CPU: the line's counts of the core then stay 0. A blank extra is the same
-     * as no extra.
+     * (`highest`): the one with the highest bitrate that the phone's decoders support, and no
+     * higher than `maxHeight` when it is set. With `p2p` false, the sample plays with Media3 alone,
+     * as the baseline of a measurement (tools/phone-measure/README.md). With `totals` false, the
+     * sample does not listen to the core, whose events cost CPU: the line's counts of the core then
+     * stay 0. A blank extra is the same as no extra.
      */
     class Settings(intent: Intent) {
         // For the notification's intent. getExtras gives a copy.
@@ -191,6 +193,7 @@ class PlaybackService : MediaSessionService() {
         val swarm = intent.getStringExtra("swarm")?.ifBlank { null }
         val stream = intent.getStringExtra("stream")?.ifBlank { null }
         val highest = intent.getBooleanExtra("highest", false)
+        val maxHeight = intent.getIntExtra("maxHeight", 0).takeIf { it > 0 }
         val p2p = intent.getBooleanExtra("p2p", true)
         val totals = intent.getBooleanExtra("totals", true)
     }

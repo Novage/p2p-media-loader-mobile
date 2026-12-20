@@ -37,7 +37,8 @@ uses the core:
   `applyDynamicConfig(config)`, `setManifestResponseUrl(url)`,
   `processManifest(url, requestedUrl, data)`, `getStreams()`,
   `getStream(runtimeId)`, `hasSegment(url, byteRange)`,
-  `isSegmentLoadable(url, byteRange)`, `loadSegment(url, byteRange)`,
+  `isSegmentLoadable(url, byteRange)`, `isSegmentIndex(url, byteRange)`,
+  `processSegmentIndex(url, byteRange, data)`, `loadSegment(url, byteRange)`,
   `abortSegmentLoading(url, byteRange)`, `updatePlayback(state)`,
   `addEventListener(event, listener)`, `removeEventListener(event, listener)`
   and `destroy()`. A player integration calls it as a web adapter calls the JS
@@ -48,8 +49,13 @@ uses the core:
   does not play). With no report, the core takes an empty buffer, and every
   request is urgent.
 
-The JS core's calls that `Core` does not have, the DASH segment index, are
-in KNOWN-ISSUES.md.
+For DASH `SegmentBase` representations, whose segments are in a `sidx`
+index and not in the MPD, the integration gives the core the index too, as
+the dash.js adapter does: `isSegmentIndex` says whether a request is the
+index of a representation that the core knows, and `processSegmentIndex`
+takes its bytes (the index, or data that starts at a box and holds it) and
+gives the same answer as `processManifest`. With no core, they give false
+and null.
 
 ## The settings
 
@@ -174,7 +180,8 @@ The function setting `customSegmentStorageFactory` is not in the API
   `maxLiveLatency`, the JS core's `playerBufferFor` and `maxLiveLatencyFor`
   of that placement. JS exports these rules as functions for the adapters;
   here the core computes them, so that its rules have one source.
-- **`manifestParsers`** is not a setting: the core has the HLS parser.
+- **`manifestParsers`** is not a setting: the core has the HLS and DASH
+  parsers.
 - **`applyDynamicConfig`** sends only the set fields: a `null` field is not
   sent, and the core keeps its value. To go back to a default, set the
   default's value. Two settings have no default value: in JS, when
@@ -221,7 +228,7 @@ meanings (the events are its core's, as HlsJsP2PEngine's), and
 `close()`, which ends its core. `buildPlayer(context, builder, upstream)` is its counterpart
 of `getConfigForHlsJs()` and `bindHls()` together: one call, so that an app
 cannot set up a part of it only. On the app's `ExoPlayer.Builder` it sets the
-media source factory, of HLS sources that play through the core, the
+media source factory, of HLS and DASH sources that play through the core, the
 bandwidth meter and the load control; then it builds the player and watches
 it for the core.
 `upstream` (default: `DefaultDataSource`) loads what the core does not. An
@@ -248,8 +255,26 @@ engine.close()
   such as an init segment or an LL-HLS part, loads through `upstream`. A
   segment that the core loads does not go through `upstream`: a cache or a
   URL signer in `upstream` does not see it (KNOWN-ISSUES.md).
+- **DASH:** an item whose URL or MIME type is DASH gets a DASH source, any
+  other one an HLS source. The MPD loads as a playlist does, and the core
+  gets it. The source keeps one MPD, the latest, as an MPD describes the
+  whole presentation and its URL can change at each refresh (a `Location`
+  with a token). Media3 loads the time of the MPD's `UTCTiming` through the
+  same data source: a text that is not an MPD, by the core's own rule (an
+  `MPD` element in its first 2 KB), is not kept and does not go to the
+  core. Media3 loads a `SegmentBase` representation's index (its
+  `indexRange`) through the data source of the segments, with no data type
+  in the request, often with the init segment in one request. The engine
+  takes the index requests from Media3's own parsed MPD: such a request
+  loads through `upstream`, whole, and its bytes go to Media3 and, when the
+  source has the core, to `processSegmentIndex`. The source keeps them, as
+  it keeps its MPD, for the hand-over (below): Media3 loads an index once.
+  At each new MPD, the source drops the indexes that the MPD no longer
+  names, such as those of a period that left a live window.
+  Media3 1.11 does not follow `PatchLocation`, so the engine has no step of
+  the web adapters' `stripPatchLocation`: Media3 always loads the whole MPD.
 - **Other requests,** such as keys and steering manifests, go to `upstream`
-  untouched: the engine handles playlists and segments only.
+  untouched: the engine handles playlists, MPDs, indexes and segments only.
 - **The item that plays has the core:** the core serves the engine's source
   of the player's current item, as the HLS.js engine readies its core for
   the source that it plays. Media3 prepares sources ahead of their items:
@@ -315,14 +340,18 @@ engine.close()
   edge are left to peers. The engine takes the placement of the main
   stream's playlist (`ProcessedManifest.liveDelay`), and gives it to Media3
   in the source's timeline: the window's target live offset, and its default
-  position, where the player starts, at the start of its segment. A media
-  item with a target offset of the app's own, and a playlist with
-  `EXT-X-START`, keep Media3's placement.
+  position, where the player starts, at the start of its segment (for DASH,
+  a segment of the first video representation, of the period at the
+  position), never the window's first segment. A media item with a target
+  offset of the app's own, a playlist with `EXT-X-START`, and an MPD with a
+  `ServiceDescription` latency target keep Media3's placement. A live
+  `SegmentBase` stream has its placement from its index (KNOWN-ISSUES.md).
 - **Forward buffer:** the load control (a `DefaultLoadControl`) stops the
   loads of a live player that the engine placed at the core's
   `playerBufferFor`, a segment short of the delay, as the web adapters hold
   their players' buffers. The limit is measured from the engine's delay, so
-  where the app's target offset or `EXT-X-START` keeps Media3's placement,
+  where the app's target offset, `EXT-X-START` or the MPD's latency target
+  keeps Media3's placement,
   the buffer is Media3's too (the web library's
   `specs/player-adapters.md`, "Settings an adapter writes", rule 1). On VOD,
   and for a stream that ended, the buffer is Media3's: the core treats the
@@ -333,7 +362,8 @@ engine.close()
   placement (`seekToDefaultPosition`) while it is to play (`playWhenReady`,
   and no other app's audio, such as an alarm, holds it), as the HLS.js
   adapter re-syncs HLS.js. Media3 plays a plain HLS stream at speed 1, and
-  would stay behind. Where the app's target offset or `EXT-X-START` owns the
+  would stay behind. Where the app's target offset, `EXT-X-START` or the
+  MPD's latency target owns the
   delay, the re-sync still applies: its threshold is never less than the
   window, so it moves only a player that has left the window, to Media3's
   default position, which keeps the app's offset. The check also runs at once

@@ -39,11 +39,11 @@ internal class JsEngine(userAgent: String, internal val log: JsLog = JsLog.logca
     /** The player bridge: the core of this engine's player. */
     val player =
         CoreSession(
-            port = { name, id, texts, notTaken ->
+            port = { name, id, texts, data, notTaken ->
                 // Encoded on the caller's thread, not the engine's.
                 val bytes = Array(texts.size) { texts[it]?.encodeToByteArray() }
                 val posted = post {
-                    if (!NativeEngine.playerEvent(handle, name, id, bytes)) {
+                    if (!NativeEngine.playerEvent(handle, name, id, bytes, data)) {
                         notTaken()
                     }
                 }

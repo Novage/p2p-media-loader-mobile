@@ -66,6 +66,7 @@ disagree, AGENTS.md is right.
 | libdatachannel, libjuice, usrsctp, plog, Mbed TLS     | `native/cmake/deps.cmake` (URL and sha256 of each)                                 | `gh api repos/paullouisageneau/libdatachannel/releases`; `gh api repos/Mbed-TLS/mbedtls/releases` (each asset has a `digest`)                              |
 | WPT URL test data                                     | `native/test/third_party/wpt-url/update.mjs` (`COMMIT`)                            | <https://github.com/web-platform-tests/wpt/tree/master/url>                                                                                                |
 | The web core of the library (`p2p-media-loader-core`) | `native/package.json` (exact version), `native/package-lock.json` (sha512)         | `npm view p2p-media-loader-core versions`; the web repository's tags and CHANGELOG.md                                                                      |
+| xmldom of `DOMParser` (`@xmldom/xmldom`)              | `native/package.json` (exact version), `native/package-lock.json` (sha512)         | `npm view @xmldom/xmldom versions`; its GitHub releases and CHANGELOG.md                                                                                   |
 | Node of CI                                            | `.github/workflows/build.yml` (`node-version`)                                     | the lowest Node that `README.md` names                                                                                                                     |
 | Ktor, kotlinx-coroutines, OkHttp (fetch, WebSocket)   | catalog `ktor`, `kotlinx-coroutines`, `okhttp`                                     | `gh api repos/ktorio/ktor/releases/latest`; Maven Central for kotlinx-coroutines and OkHttp                                                                |
 | node-peer packages, Prettier                          | `tools/node-peer/package.json`, `package-lock.json`                                | `npm view <package> version`                                                                                                                               |
@@ -102,6 +103,12 @@ These move together; check each pair before you change one:
   published build.
 - **Spotless and ktfmt:** a new ktfmt formats in a different way; commit its
   output on its own.
+- **Media3 and its DASH parser:** the engine has no step for `PatchLocation`
+  because Media3 1.11's `DashManifestParser` does not read it
+  (specs/api.md, "Media3"). Read the release notes of a new Media3 for
+  `PatchLocation` and MPD patches: when Media3 follows them, the engine must
+  give the core whole MPDs, as the web adapters do with
+  `stripPatchLocation`.
 
 Then:
 
@@ -324,6 +331,11 @@ p2p-media-loader-core@<version>`. Check that the lockfile's `integrity`
 3. Update the version that `specs/engine.md` names, and the same version in
    `tools/node-peer`, so that the measurements run the core that the library
    embeds.
+   The engine's xmldom keeps its own pin: when the new core's mpd-parser
+   asks for an xmldom range that the pin does not satisfy, npm puts a second
+   copy under `node_modules/mpd-parser/`, which the build does not use. Its
+   `DOMParser` must still give the DOM that the core's parser reads: the JS
+   and host tests parse MPDs through it.
 4. Run the build. The tests check the stream identity against the web
    repository's golden vectors
    (`packages/p2p-media-loader-core/test/stream-identity.test.ts`):
@@ -336,6 +348,25 @@ p2p-media-loader-core@<version>`. Check that the lockfile's `integrity`
    (`tools/node-peer/README.md`, "A phone in the swarm").
 6. The web peers of a mixed-swarm test must run a core with the same stream
    identity.
+
+## xmldom
+
+The engine's `DOMParser` is `@xmldom/xmldom`, which `native/package.json`
+pins exactly, apart from the core (specs/engine.md, "Globals"). The build
+embeds the files of its `lib/` that `native/CMakeLists.txt` lists (`XMLDOM`).
+
+1. Read its CHANGELOG.md from the old version to the new one. Take the
+   security fixes of the pinned line (0.8) at each update round. A new line
+   (0.9 parses more strictly and reports errors in another way) is a decision
+   of its own: ask the user.
+2. In `native/`: `npm install --save-exact --ignore-scripts
+@xmldom/xmldom@<version>`. Check the lockfile's `integrity` against
+   `npm view @xmldom/xmldom@<version> dist.integrity`.
+3. Check that the files in `XMLDOM` are still the ones that
+   `lib/dom-parser.js` requires, directly and through the others: the build
+   fails on a missing file, and the polyfill's `require` on a new one.
+4. Run the build: `native/test/js/dom_parser_test.js` and the MPD tests of
+   `player_test.js` and `CoreTest.kt` parse through it.
 
 ## tools/node-peer
 

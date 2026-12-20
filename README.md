@@ -39,7 +39,7 @@ open the project in Android Studio, which writes `local.properties`.
 | Gradle module     | What it is                                                                                         |
 | ----------------- | -------------------------------------------------------------------------------------------------- |
 | `core`            | The public `Core`, and the Kotlin side of the engine that runs the web core (Kotlin Multiplatform) |
-| `media3`          | `Media3P2PEngine`: Media3 plays HLS through the core (specs/api.md, "Media3")                      |
+| `media3`          | `Media3P2PEngine`: Media3 plays HLS and DASH through the core (specs/api.md, "Media3")             |
 | `native`          | QuickJS, the JS engine in C, and the web core's bundle                                             |
 | `samples/android` | A sample app that plays the BBB live stream with Media3, through `media3`                          |
 
@@ -70,10 +70,11 @@ connected device or a running emulator.
 ### The sample in a test swarm
 
 The sample takes optional intent extras: `swarm`, a swarm ID for a test
-swarm that no stranger joins; `stream`, a stream URL in place of BBB live; and
-`highest`, which keeps the player on the rendition with the highest bitrate
-that its decoders support; and `p2p`, which plays with Media3 alone when it
-is `false`, the baseline of a measurement. A rendition is a swarm, so the
+swarm that no stranger joins; `stream`, an HLS or DASH stream URL in place of
+BBB live; `highest`, which keeps the player on the rendition with the highest
+bitrate that its decoders support; `maxHeight`, an integer (`--ei`), which
+keeps `highest` at or below that height; and `p2p`, which plays with Media3
+alone when it is `false`, the baseline of a measurement. A rendition is a swarm, so the
 other peers of a test must play the same one. A blank extra is the same as no
 extra. The extras apply when the sample's playback service starts: `-S`
 stops a sample that runs, so that a new start gets them. For example, with a

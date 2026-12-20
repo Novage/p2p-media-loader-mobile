@@ -3,6 +3,7 @@ package com.novage.p2pml.core
 import com.novage.p2pml.engine.JsEngine
 import java.io.InterruptedIOException
 import java.lang.reflect.Proxy
+import java.nio.ByteBuffer
 import java.util.concurrent.CompletableFuture
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.ExecutionException
@@ -644,6 +645,34 @@ class CoreTest {
         assertEquals(LIVE_PLACEMENT, live.liveDelay)
     }
 
+    @Test
+    fun anMpdGivesItsStreamsAndALiveOneItsPlacement() {
+        val live = assertNotNull(core.processManifest(url("/live.mpd"), data = LIVE_MPD))
+        val stream = live.streams.single()
+        assertEquals(StreamType.MAIN, stream.type)
+        assertEquals(true, stream.isLive)
+        assertEquals(LIVE_SPAN, stream.end - stream.start, "its bounds")
+        // The core's rules for 10 segments of 4 s, as for HLS.
+        assertEquals(LIVE_PLACEMENT, live.liveDelay)
+        assertTrue(core.isSegmentLoadable(url("/v-36.m4s")), "a segment of it")
+    }
+
+    @Test
+    fun aSegmentBaseIndexGivesItsSegmentsToTheCore() {
+        val vod = assertNotNull(core.processManifest(url("/vod.mpd"), data = SEGMENT_BASE_MPD))
+        assertEquals(0, vod.streams.single().segmentCount, "no segments before the index")
+        val video = url("/video.mp4")
+        assertTrue(core.isSegmentIndex(video, INDEX_RANGE), "the index")
+        // Media3 loads the init segment and the index in one request.
+        assertTrue(core.isSegmentIndex(video, INIT_AND_INDEX), "with the init segment")
+        assertFalse(core.isSegmentIndex(video, ByteRange(0, INDEX_START - 1)), "the init segment")
+        assertFalse(core.isSegmentLoadable(video, FIRST_SUBSEGMENT), "before the index")
+        val indexed = assertNotNull(core.processSegmentIndex(video, INIT_AND_INDEX, initAndIndex()))
+        assertEquals(2, indexed.streams.single().segmentCount)
+        assertEquals(null, indexed.liveDelay, "VOD")
+        assertTrue(core.isSegmentLoadable(video, FIRST_SUBSEGMENT), "after the index")
+    }
+
     // A valid date that the engine's Date cannot read gives the stream bounds as NaN: they cost the
     // placement, not the manifest.
     @Test
@@ -768,6 +797,8 @@ class CoreTest {
         core.updatePlayback(PlaybackState(1.0, 1.0))
         assertEquals(null, core.processManifest(url("/media.m3u8"), data = MEDIA))
         assertFalse(core.isSegmentLoadable(url("/seg0.ts")))
+        assertFalse(core.isSegmentIndex(url("/video.mp4"), INDEX_RANGE))
+        assertEquals(null, core.processSegmentIndex(url("/video.mp4"), INDEX_RANGE, initAndIndex()))
         assertIs<CoreRequestError>(loadInBackground("/seg0.ts").second.failure())
         assertEquals(emptyList(), core.getStreams())
         assertEquals(null, core.getStream(url("/media.m3u8")))
@@ -797,6 +828,11 @@ class CoreTest {
         fallback.removeEventListener(CoreEvent.OnStreamAdded, listener)
         assertEquals(null, fallback.processManifest(url("/media.m3u8"), data = MEDIA))
         assertFalse(fallback.isSegmentLoadable(url("/seg0.ts")))
+        assertFalse(fallback.isSegmentIndex(url("/video.mp4"), INDEX_RANGE))
+        assertEquals(
+            null,
+            fallback.processSegmentIndex(url("/video.mp4"), INDEX_RANGE, initAndIndex()),
+        )
         assertFailsWith<CoreRequestError> { fallback.loadSegment(url("/seg0.ts")) }
         assertEquals(emptyList(), fallback.getStreams())
         assertEquals(null, fallback.getStream(url("/media.m3u8")))
@@ -870,6 +906,62 @@ class CoreTest {
                 "#EXTINF:4.0,\nseg1.ts",
                 "#EXT-X-DISCONTINUITY\n#EXT-X-CUE-OUT:30\n#EXTINF:4.0,\nseg1.ts",
             )
+
+        // DASH: an MPD of one SegmentBase representation, whose index (a sidx box of two 4 s
+        // segments of 1000 bytes, 56 bytes) follows its init segment in video.mp4.
+        const val INDEX_START = 100L
+        const val SIDX_BYTES = 56
+        // The sidx's timescale, and each subsegment's size, length (4 s) and stream access point.
+        const val TIMESCALE = 1000
+        const val SUBSEGMENT_BYTES = 1000
+        const val SUBSEGMENT_TICKS = 4000
+        const val SAP = 0x90000000.toInt()
+        val INDEX_RANGE = ByteRange(INDEX_START, INDEX_START + SIDX_BYTES - 1)
+        val INIT_AND_INDEX = ByteRange(0, INDEX_RANGE.end)
+        val FIRST_SUBSEGMENT = ByteRange(INDEX_RANGE.end + 1, INDEX_RANGE.end + SUBSEGMENT_BYTES)
+        val SEGMENT_BASE_MPD =
+            """
+            <?xml version="1.0" encoding="UTF-8"?>
+            <MPD xmlns="urn:mpeg:dash:schema:mpd:2011" type="static" mediaPresentationDuration="PT8S" minBufferTime="PT2S">
+              <Period><AdaptationSet mimeType="video/mp4">
+                <Representation id="v" bandwidth="1000000" codecs="avc1.4d401f" width="1280" height="720">
+                  <BaseURL>video.mp4</BaseURL>
+                  <SegmentBase indexRange="100-155"><Initialization range="0-99"/></SegmentBase>
+                </Representation>
+              </AdaptationSet></Period>
+            </MPD>
+            """
+                .trimIndent()
+        // A live MPD of 10 segments of 4 s in a timeline.
+        val LIVE_MPD =
+            """
+            <?xml version="1.0" encoding="UTF-8"?>
+            <MPD xmlns="urn:mpeg:dash:schema:mpd:2011" type="dynamic" minBufferTime="PT2S">
+              <Period id="0" start="PT0S"><AdaptationSet mimeType="video/mp4">
+                <Representation id="v" bandwidth="1000000" codecs="avc1.4d401f" width="1280" height="720">
+                  <SegmentTemplate media="v-${'$'}Time${'$'}.m4s" initialization="v-init.mp4" timescale="1">
+                    <SegmentTimeline><S t="0" d="4" r="9"/></SegmentTimeline>
+                  </SegmentTemplate>
+                </Representation>
+              </AdaptationSet></Period>
+            </MPD>
+            """
+                .trimIndent()
+
+        /**
+         * The bytes of [INIT_AND_INDEX]: the init segment, here one free box, and a version 0 sidx
+         * box of two segments of 1000 bytes and 4 s that start right after it.
+         */
+        fun initAndIndex(): ByteArray {
+            val bytes = ByteBuffer.allocate(INIT_AND_INDEX.end.toInt() + 1)
+            bytes.putInt(INDEX_START.toInt()).put("free".toByteArray())
+            bytes.position(INDEX_START.toInt())
+            bytes.putInt(SIDX_BYTES).put("sidx".toByteArray()).putInt(0)
+            // reference_ID, timescale, earliest presentation time, first offset, reference count.
+            bytes.putInt(1).putInt(TIMESCALE).putInt(0).putInt(0).putShort(0).putShort(2)
+            repeat(2) { bytes.putInt(SUBSEGMENT_BYTES).putInt(SUBSEGMENT_TICKS).putInt(SAP) }
+            return bytes.array()
+        }
 
         // No prefetch: the core loads only the segments that the tests ask for. No tracker: the
         // tests need no network.

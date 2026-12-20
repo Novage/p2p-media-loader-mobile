@@ -7,24 +7,25 @@ the rules for the code that calls it.
 
 ## Where the code is
 
-| Part                                     | Code                                                                                    |
-| ---------------------------------------- | --------------------------------------------------------------------------------------- |
-| QuickJS, Bellard's release as released   | `native/cmake/deps.cmake` (the downloaded sources)                                      |
-| The engine: the loop, globals, eval      | `native/src/engine.h`, `native/src/engine.c`                                            |
-| The polyfills: JS, and their C helpers   | `native/src/polyfills/*.js`, `native/src/encoding.c`, `native/src/engine.c`             |
-| URL parsing: Ada (C++), and its C glue   | `native/cmake/deps.cmake` (the downloaded sources), `native/src/url.c`                  |
-| The web core's bundle, as a module       | `native/package.json` (the npm package), `native/src/modules.c`                         |
-| The channels of the network's items      | `native/src/channel.h`, `native/src/channel.c`                                          |
-| fetch: the requests, and their events    | `native/src/http.h`, `native/src/http.c`, `native/src/polyfills/fetch.js`               |
-| WebSocket: the sockets, and their events | `native/src/websocket.h`, `native/src/websocket.c`, `native/src/polyfills/websocket.js` |
-| The network clients, over Ktor           | `core/src/commonMain/…/http/HttpBridge.kt`, `WsBridge.kt`                               |
-| WebRTC's library, libdatachannel         | `native/cmake/deps.cmake` (the downloaded sources), `native/test/rtc_test.c`            |
-| WebRTC: the peers, over libdatachannel   | `native/src/rtc.h`, `native/src/rtc.c`, `native/src/polyfills/webrtc.js`                |
-| The player bridge: the core of a player  | `native/src/player.h`, `native/src/player.c`, `native/src/polyfills/player.js`          |
-| The player bridge for Kotlin             | `core/src/androidMain/…/player/CoreSession.kt`                                          |
-| The public Core and its settings         | `core/src/androidMain/…/core/Core.kt`, `CoreConfig.kt` (see [api.md](api.md))           |
-| The JNI glue, nothing else               | `native/src/jni.c`                                                                      |
-| The engine for Kotlin                    | `core/src/androidMain/…/engine/JsEngine.kt`                                             |
+| Part                                     | Code                                                                                       |
+| ---------------------------------------- | ------------------------------------------------------------------------------------------ |
+| QuickJS, Bellard's release as released   | `native/cmake/deps.cmake` (the downloaded sources)                                         |
+| The engine: the loop, globals, eval      | `native/src/engine.h`, `native/src/engine.c`                                               |
+| The polyfills: JS, and their C helpers   | `native/src/polyfills/*.js`, `native/src/encoding.c`, `native/src/engine.c`                |
+| URL parsing: Ada (C++), and its C glue   | `native/cmake/deps.cmake` (the downloaded sources), `native/src/url.c`                     |
+| The web core's bundle, as a module       | `native/package.json` (the npm package), `native/src/modules.c`                            |
+| DOMParser: xmldom, as CommonJS files     | `native/package.json` (the npm package), `native/src/modules.c`, `polyfills/dom_parser.js` |
+| The channels of the network's items      | `native/src/channel.h`, `native/src/channel.c`                                             |
+| fetch: the requests, and their events    | `native/src/http.h`, `native/src/http.c`, `native/src/polyfills/fetch.js`                  |
+| WebSocket: the sockets, and their events | `native/src/websocket.h`, `native/src/websocket.c`, `native/src/polyfills/websocket.js`    |
+| The network clients, over Ktor           | `core/src/commonMain/…/http/HttpBridge.kt`, `WsBridge.kt`                                  |
+| WebRTC's library, libdatachannel         | `native/cmake/deps.cmake` (the downloaded sources), `native/test/rtc_test.c`               |
+| WebRTC: the peers, over libdatachannel   | `native/src/rtc.h`, `native/src/rtc.c`, `native/src/polyfills/webrtc.js`                   |
+| The player bridge: the core of a player  | `native/src/player.h`, `native/src/player.c`, `native/src/polyfills/player.js`             |
+| The player bridge for Kotlin             | `core/src/androidMain/…/player/CoreSession.kt`                                             |
+| The public Core and its settings         | `core/src/androidMain/…/core/Core.kt`, `CoreConfig.kt` (see [api.md](api.md))              |
+| The JNI glue, nothing else               | `native/src/jni.c`                                                                         |
+| The engine for Kotlin                    | `core/src/androidMain/…/engine/JsEngine.kt`                                                |
 
 The engine is plain C, so that iOS calls the same code through cinterop, and
 native libraries such as libdatachannel call it with no JNI. The C code,
@@ -237,6 +238,23 @@ does not have. They are in C or in the built-in JS polyfills (see
   - Not there, as the core does not use them: `RTCIceCandidate`,
     `addIceCandidate`, `getStats`, `connectionState`, `negotiationneeded`,
     renegotiation and ICE restart.
+- **`DOMParser`**, for the core's DASH parser, which reads `DOMParser` from
+  `window` once, when the bundle loads.
+  `new DOMParser().parseFromString(text, type)` gives the document of
+  `@xmldom/xmldom`'s `DOMParser` (the DOM that the core walks: elements,
+  attributes, child nodes, text). `native/package.json` pins xmldom's version
+  exactly, apart from the core, and `native/package-lock.json` pins its
+  tarball's sha512. The core's DASH parser (mpd-parser) depends on xmldom
+  too, but the bundle does not import it: a core update does not change the
+  engine's xmldom. The build embeds its `lib/*.js` files as published
+  (`p2pml_xmldom` in `native/CMakeLists.txt`), with no copy in the
+  repository. The polyfill loads them at the first `parseFromString`, so an
+  engine that parses no MPD never compiles them. A file loads through the
+  native `commonJs(name)`, which compiles the embedded file as Node's wrapper
+  does, `(function (exports, require, module) {` + source + `\n})`, under its
+  file name, so that a stack trace names the file and its lines; an unknown
+  name throws a `ReferenceError`. The polyfill's `require` takes `./name` and
+  keeps each file's exports, as Node does.
 
 ## Polyfills
 
@@ -398,10 +416,11 @@ playback state.
 - **The events,** from Kotlin to JS: `CoreSession` (Kotlin, any thread)
   posts each one as a task, and on the engine thread `playerEvent` (JNI)
   gives it to the glue's listener as `(id, name, ...texts)`, as a channel
-  does (`p2pml_listener_call`). A range is `"start-end"`, inclusive, or
-  none.
+  does (`p2pml_listener_call`). An event can also have bytes, after its
+  texts: they reach JS as a `Uint8Array`, copied once from the Kotlin
+  `ByteArray`. A range is `"start-end"`, inclusive, or none.
   - `start(config)` imports the core and makes it, once, with the JSON
-    object `config` as its settings and the HLS parser. QuickJS loads the
+    object `config` as its settings and the HLS and DASH parsers. QuickJS loads the
     module in the Promise jobs of this event's task, which run before the
     next task: the next event finds the core. A function of the platform's
     in the settings (`swarmId`, `streamIdBuilder`, `segmentFilter`,
@@ -416,6 +435,11 @@ playback state.
     (specs/api.md), or `null`. The core ignores a manifest that it cannot
     parse (only its debug log shows it), which costs P2P only; an exception
     from `processManifest` is reported, and the answer is `null`.
+  - `segmentIndex(id, url, range, data)` is `processSegmentIndex`, with the
+    bytes of a DASH `SegmentBase` index (the `sidx` box, or data that starts
+    at a box and holds it, such as the init segment and the index of one
+    request): a query, with the same answer as `manifest`.
+    `isIndex(id, url, range)` is `isSegmentIndex`: a query.
   - `loadable(id, url, range)`, `config(id)`, `streams(id)`,
     `stream(id, runtimeId)` and `hasSegment(id, url, range)` are
     `isSegmentLoadable`, `getConfig`, `getStreams`, `getStream` and
@@ -444,7 +468,7 @@ playback state.
   through the natives and the client of `p2pml_engine_run` (`PlayerSink` in
   Kotlin):
   - `playerValue(id, json)`: a query's value; with no core, `false` for
-    `loadable` and `hasSegment`, and `null` for the others;
+    `loadable`, `hasSegment` and `isIndex`, and `null` for the others;
   - `playerData(id, bytes, bandwidth, main)`: the whole segment, copied once
     from its `ArrayBuffer` into a Kotlin `ByteArray` (`loadSegment` gives the
     segment at its end, not in parts), the bandwidth the core measured, and
@@ -498,8 +522,8 @@ playback state.
 ## Modules
 
 JS can import one module, `p2p-media-loader-core`: the web core's bundle with
-its HLS parser (`dist/p2p-media-loader-core-hls.es.js`), as the npm package
-publishes it. QuickJS resolves a name as its default does (a name that
+its HLS and DASH parsers (`dist/p2p-media-loader-core.es.js`), as the npm
+package publishes it. Its DASH parser needs `DOMParser` (see "Globals"). QuickJS resolves a name as its default does (a name that
 starts with `.` is relative to the file of the importer); any name that does
 not resolve to `p2p-media-loader-core` fails with a `ReferenceError`.
 
@@ -511,7 +535,8 @@ not resolve to `p2p-media-loader-core` fails with a `ReferenceError`.
   the native build tasks depend on), and `native/CMakeLists.txt` builds the
   bundle into `libp2pml.so` (`embed_js`). It is the bundle as published, not
   minified, so that stack traces in the log are readable; the minified one is
-  half the size (190 KB against 370 KB), if the size matters more.
+  half the size, if the size matters more. The bundle is 467 KB (370 KB for
+  the HLS-only one), and xmldom's files 162 KB more.
 - **The load:** the first import compiles and runs the bundle; QuickJS keeps
   the module, so a later import gives the same namespace. The engine does not
   load it at start: an engine that never imports it costs nothing, and the

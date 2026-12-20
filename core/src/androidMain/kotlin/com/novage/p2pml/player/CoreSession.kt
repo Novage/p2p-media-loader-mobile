@@ -24,10 +24,16 @@ internal sealed interface Answer {
 internal fun interface PlayerPort {
     /**
      * From any thread: gives event [name] of call [id] to the bridge later, on the engine thread,
-     * with its [texts]; null is none. [notTaken] runs when JS did not take it: there, or at once on
-     * this thread when the engine is closed.
+     * with its [texts], null for none, and then [data] as bytes when it is not null. [notTaken]
+     * runs when JS did not take it: there, or at once on this thread when the engine is closed.
      */
-    fun send(name: String, id: Int, texts: List<String?>, notTaken: () -> Unit)
+    fun send(
+        name: String,
+        id: Int,
+        texts: List<String?>,
+        data: ByteArray?,
+        notTaken: () -> Unit,
+    )
 }
 
 /**
@@ -47,17 +53,18 @@ internal class CoreSession(
 
     /** An event with no answer. */
     fun send(name: String, texts: List<String?> = emptyList()) {
-        port.send(name, 0, texts) {}
+        port.send(name, 0, texts, null) {}
     }
 
     /**
-     * Query [name] (such as `loadable` or `config`): its JSON, or null when it is JSON null or it
-     * failed (not taken, or the engine closed).
+     * Query [name] (such as `loadable` or `config`), with [data] as bytes after [texts] when it is
+     * not null: its JSON, or null when it is JSON null or it failed (not taken, or the engine
+     * closed).
      *
      * @throws InterruptedIOException when the waiting thread is interrupted.
      */
-    fun query(name: String, texts: List<String?> = emptyList()): String? =
-        (call(name, texts).await() as? Answer.Value)?.json?.takeIf { it != "null" }
+    fun query(name: String, texts: List<String?> = emptyList(), data: ByteArray? = null): String? =
+        (call(name, texts, data).await() as? Answer.Value)?.json?.takeIf { it != "null" }
 
     /**
      * Starts a call that has an answer; [Call.await] waits for it.
@@ -65,14 +72,14 @@ internal class CoreSession(
      * @throws IllegalStateException on the engine thread, such as from a function of the core's
      *   settings.
      */
-    fun call(name: String, texts: List<String?>): Call {
+    fun call(name: String, texts: List<String?>, data: ByteArray? = null): Call {
         check(!onEngineThread()) {
             "A call to the core cannot wait on the core's thread, such as in a function of its settings"
         }
         val id = lastId.incrementAndGet()
         val call = Call(id)
         calls[id] = call.answer
-        port.send(name, id, texts) { answer(id, closedFailure()) }
+        port.send(name, id, texts, data) { answer(id, closedFailure()) }
         return call
     }
 
@@ -96,7 +103,7 @@ internal class CoreSession(
 
     /** Any thread: the answer of async call [id], as JSON. Nothing once the engine is closed. */
     fun answerCall(id: Int, json: String) {
-        port.send("answer", id, listOf(json)) {}
+        port.send("answer", id, listOf(json), null) {}
     }
 
     /** The bridge's answer to call [id], on the engine thread. */

@@ -576,6 +576,71 @@ P2P bytes; a gap in the log would show a frozen app.
 - One run of each case, one phone. Android versions and vendors differ in
   their media timeouts and freezers; a newer phone is not checked.
 
+**DASH (step 2.9): passed, with one defect of the web core.** The engine
+loads the web core's combined bundle (HLS and DASH), with xmldom from the
+core's lockfile for `DOMParser`, and `Media3P2PEngine` makes a DASH source
+for a DASH item ([api.md](../api.md), "Media3"). The same OnePlus 7
+(Android 12) ran the checks on 2026-12-18 and 2026-12-19, with the release
+sample, each run in a new test swarm.
+
+- **Device tests:** the full `:media3:connectedAndroidTest`, 56 tests. Two
+  failures were defects of new tests, not of the library; both were fixed
+  and passed again. Each new rule was broken once in the source, and its
+  test failed.
+- **Playback, with no peer:**
+
+| Stream (livesim2 streams: a 60 s window, 2 s segments) | Time  | Height | Segments through the core        | Behind live | Stalls, errors |
+| ------------------------------------------------------ | ----- | ------ | -------------------------------- | ----------- | -------------- |
+| bbb_30fps (SegmentTemplate VOD)                        | 60 s  | 1080   | 50                               | -           | 0, none        |
+| angel-one (SegmentBase VOD)                            | 60 s  | 576    | 15, the whole 60 s clip, in 17 s | -           | 0, none        |
+| livesim2 testpic_2s (live, `$Number$`)                 | 90 s  | 360    | 140                              | 59.3 s      | 0, none        |
+| livesim2 segtimeline_1 (live, SegmentTimeline)         | 180 s | 360    | 230                              | 61.2 s      | 0, none        |
+| livesim2 periods_60 (live, a new period each minute)   | 180 s | 360    | 184                              | 7.7 s       | 0, none        |
+
+- **Live placement:** the time behind live is read from the clock in the
+  test picture. On one period, it is the core's target, one segment inside
+  the window (58 s), plus the snap to the start of a segment; a
+  SegmentTimeline window ends at the last segment that the MPD lists, which
+  can be one MPD refresh (2 s) behind. The web demo's dash.js was 61 s
+  behind on testpic_2s.
+- **The defect: a multi-period live stream plays too near the live edge.**
+  The core measures the window of a Representation that spans periods from
+  the latest period's start, so its target falls to about 4 s at each new
+  period and grows to 58 s until the next one; the engine places the player
+  by it. The engine passes the target on correctly. The fix is in the web
+  core
+  ([Novage/p2p-media-loader#592](https://github.com/Novage/p2p-media-loader/pull/592)),
+  and KNOWN-ISSUES.md has the entry until a core release with it is
+  embedded.
+- **The mixed swarm with one rendition:** the sample and the web demo's
+  dash.js in Chromium on the Mac played livesim2 testpic_2s (one video and
+  one audio rendition). After about 2.5 minutes, the phone had 2.44 MB over
+  HTTP, 2.12 MB from the browser and 1.51 MB up to it, with no stall and no
+  playback error. The browser counted the same bytes the other way.
+- **The mixed swarm with many renditions:** the same two peers played
+  bbb_30fps from its start, pinned to 720p on both (the sample's `highest`
+  and `maxHeight` extras, the demo's quality menu). In a window of 480 s,
+  the phone had 2 peers all the time and no stall; it loaded 42.8 MB over
+  HTTP, 72.3 MB from the browser and 157.4 MB up to it, and the browser
+  counted the same bytes the other way. Over the whole run the copies of
+  each segment from the origin were 1.04 (306.5 MB over HTTP, about 295 MB
+  for each peer), against 1.000 for HLS live in step 2.7. The copies of the
+  window alone are not a measure here: the phone's core read about 160 MB
+  ahead in its first minute, so the two peers needed different parts in
+  the window. The browser had no stall, but its page played at about 60 %
+  of real time, as a page out of view does, so the browser's playback is
+  not a result.
+- **Runs that do not count:** a first run at 2160p (about 15 Mbit/s) on a
+  weak Wi-Fi link (-77 dBm, 65 Mbit/s) lost the phone's peer and stalled,
+  as in "A slow Wi-Fi link into the phone closes its peers" in
+  KNOWN-ISSUES.md, with the browser's page out of view; a second run at
+  720p stopped when the Mac's internet connection failed.
+- One run of each check, one phone. Three fixes have no test: the skip of
+  a local (`file://`) index, the order of the hand-over (MPDs before
+  indexes), and the check that keeps an index only while its MPD names it.
+  Not checked: DRM, low-latency DASH, multi-period VOD, and the CPU cost of
+  xmldom on large live MPDs.
+
 **CPU and memory, an early measurement (after step 2.4c).** The same phone
 and test, at 1080p, with no player, in runs of 5 to 10 minutes. The CPU is
 the time of all the process's threads, read from `/proc`, in percent of one

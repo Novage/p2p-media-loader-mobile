@@ -15,6 +15,7 @@ import androidx.media3.datasource.ResolvingDataSource
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.analytics.AnalyticsListener
 import androidx.media3.exoplayer.analytics.PlayerId
+import androidx.media3.exoplayer.dash.manifest.DashManifest
 import androidx.media3.exoplayer.drm.DefaultDrmSessionManagerProvider
 import androidx.media3.exoplayer.source.LoadEventInfo
 import androidx.media3.exoplayer.source.MediaLoadData
@@ -31,6 +32,7 @@ import com.novage.p2pml.core.LiveDelay
 import com.novage.p2pml.core.PlaybackState
 import com.novage.p2pml.core.ProcessedManifest
 import com.novage.p2pml.core.ProcessedStream
+import com.novage.p2pml.core.Segment
 import com.novage.p2pml.core.SegmentFilter
 import com.novage.p2pml.core.StreamType
 import java.lang.reflect.Method
@@ -81,6 +83,7 @@ class Media3P2PEngineDeviceTest {
                             "/a/media.m3u8",
                             "/b/media.m3u8" -> MockResponse.Builder().body(MEDIA).build()
                             "/c/master.m3u8" -> MockResponse.Builder().body(MASTER).build()
+                            "/d/vod.mpd" -> MockResponse.Builder().body(TEMPLATE_MPD).build()
                             "/c/media.m3u8" -> MockResponse.Builder().body(LIVE_MEDIA).build()
                             // Live, and its refreshes cannot be read (nor its segments found): a
                             // player error.
@@ -203,6 +206,32 @@ class Media3P2PEngineDeviceTest {
         } finally {
             // Its failure must not hide the test's.
             runCatching { onLooper { prepared.forEach { it.releaseSource(caller) } } }
+        }
+    }
+
+    @Test
+    fun aDashItemGetsADashSourceWhoseMpdReachesTheCore() {
+        val factory = engine.mediaSourceFactory(DefaultHttpDataSource.Factory())
+        assertEquals(
+            listOf(C.CONTENT_TYPE_DASH, C.CONTENT_TYPE_HLS),
+            factory.supportedTypes.toList(),
+        )
+        val item = MediaItem.fromUri(url("/d/vod.mpd"))
+        val source = factory.createMediaSource(item)
+        val manifest = AtomicReference<Any?>()
+        val caller = MediaSource.MediaSourceCaller { _, timeline ->
+            manifest.set(timeline.getWindow(0, Timeline.Window()).manifest)
+        }
+        val meter = DefaultBandwidthMeter.Builder(context).build()
+        onLooper { source.prepareSource(caller, PlayerId.UNSET, meter) }
+        try {
+            // An HLS source would give the MPD to the core too, but makes no timeline of it.
+            awaitUntil("a DASH timeline") { manifest.get() is DashManifest }
+            engine.serveItem(item)
+            awaitLoadable(url("/d/seg-1.m4s"))
+            assertTrue(core.isSegmentLoadable(url("/d/seg-2.m4s")))
+        } finally {
+            runCatching { onLooper { source.releaseSource(caller) } }
         }
     }
 
@@ -478,6 +507,89 @@ class Media3P2PEngineDeviceTest {
         }
     }
 
+    // Needs the internet: a DASH live stream of SegmentTemplate representations, which the core
+    // places as an HLS one.
+    @Test
+    fun exoPlayerPlaysADashLiveStreamThroughTheCore() {
+        val segments = ConcurrentLinkedQueue<String>()
+        val ready = CompletableFuture<Unit>()
+        val error = AtomicReference<PlaybackException>()
+        val player = startPlayer(MediaItem.fromUri(DASH_LIVE_URL), ready, error, segments)
+        try {
+            ready.get(TIMEOUT_SECONDS * 2, TimeUnit.SECONDS)
+            checkThePlacement(player)
+            Thread.sleep(TimeUnit.SECONDS.toMillis(DASH_PLAY_SECONDS))
+            assertNull(error.get(), "no player error but BEHIND_LIVE_WINDOW")
+            assertLoaded(segments)
+        } finally {
+            onLooper { player.release() }
+        }
+    }
+
+    // Needs the internet: a DASH VOD stream of SegmentBase representations (AVC and AAC), whose
+    // segments come from their sidx indexes.
+    @Test
+    fun exoPlayerPlaysADashSegmentBaseStreamThroughTheCore() {
+        val segments = ConcurrentLinkedQueue<String>()
+        val loaded = ConcurrentLinkedQueue<Segment>()
+        engine.addEventListener(CoreEvent.OnSegmentLoaded) { loaded += it.segment }
+        val ready = CompletableFuture<Unit>()
+        val error = AtomicReference<PlaybackException>()
+        val item = MediaItem.fromUri(SEGMENT_BASE_URL)
+        val player = startPlayer(item, ready, error, segments)
+        try {
+            ready.get(TIMEOUT_SECONDS * 2, TimeUnit.SECONDS)
+            awaitUntil("a segment from the core") { loaded.isNotEmpty() }
+            awaitUntil("$MIN_SEGMENTS media loads") { segments.size >= MIN_SEGMENTS }
+            assertNull(error.get(), "no player error")
+            assertLoaded(segments)
+            // Media3 loads each index once: when the item gets the core again, the core has the
+            // segments from the index that the source kept.
+            val segment = loaded.first()
+            engine.serveItem(null)
+            assertFalse(core.isSegmentLoadable(segment.url, segment.byteRange), "out of the swarm")
+            engine.serveItem(item)
+            awaitUntil("the kept index") { core.isSegmentLoadable(segment.url, segment.byteRange) }
+        } finally {
+            onLooper { player.release() }
+        }
+    }
+
+    // A player of the engine that plays [item]: [ready] and [error] as readiness gives them, and
+    // the URI of each media load that completes in [segments].
+    private fun startPlayer(
+        item: MediaItem,
+        ready: CompletableFuture<Unit>,
+        error: AtomicReference<PlaybackException>,
+        segments: ConcurrentLinkedQueue<String>,
+    ): ExoPlayer = onLooper {
+        engine
+            .buildPlayer(
+                context,
+                ExoPlayer.Builder(context).setLooper(looper.looper),
+                DefaultHttpDataSource.Factory(),
+            )
+            .apply {
+                addListener(readiness(ready, error, AtomicInteger()))
+                addAnalyticsListener(mediaLoads(segments))
+                setMediaItem(item)
+                prepare()
+                play()
+            }
+    }
+
+    // Records the URI of each media load that completes.
+    private fun mediaLoads(segments: ConcurrentLinkedQueue<String>) =
+        object : AnalyticsListener {
+            override fun onLoadCompleted(
+                eventTime: AnalyticsListener.EventTime,
+                loadEventInfo: LoadEventInfo,
+                mediaLoadData: MediaLoadData,
+            ) {
+                if (mediaLoadData.dataType == C.DATA_TYPE_MEDIA) segments += "${loadEventInfo.uri}"
+            }
+        }
+
     @Test
     fun aLiveMainPlaylistPlacesThePlayerAndAnEndedOneDoesNot() {
         fun manifest(type: StreamType, isLive: Boolean, liveDelay: LiveDelay?) =
@@ -689,6 +801,24 @@ class Media3P2PEngineDeviceTest {
         const val AWAY_MS = 5_000L
         val AUDIO_PLACEMENT = LiveDelay(10.0, 2.0, 8.0, 14.0)
         const val STREAM_URL = "https://live.novage.workers.dev/bbb/live.m3u8"
+        // livesim2 allows 10000 requests from an address each day.
+        const val DASH_LIVE_URL = "https://livesim2.dashif.org/livesim2/testpic_2s/Manifest.mpd"
+        const val SEGMENT_BASE_URL =
+            "https://dash.akamaized.net/dash264/TestCases/1a/netflix/exMPD_BIP_TC1.mpd"
+        const val DASH_PLAY_SECONDS = 10L
+        // Two video segments of 4 s, seg-1.m4s and seg-2.m4s.
+        val TEMPLATE_MPD =
+            """
+            <?xml version="1.0" encoding="UTF-8"?>
+            <MPD xmlns="urn:mpeg:dash:schema:mpd:2011" type="static" mediaPresentationDuration="PT8S" minBufferTime="PT2S">
+              <Period><AdaptationSet mimeType="video/mp4">
+                <Representation id="v" bandwidth="1000000" codecs="avc1.4d401f" width="1280" height="720">
+                  <SegmentTemplate media="seg-${'$'}Number${'$'}.m4s" initialization="init.mp4" duration="4" timescale="1" startNumber="1"/>
+                </Representation>
+              </AdaptationSet></Period>
+            </MPD>
+            """
+                .trimIndent()
         // 10 segments of 4 s, with no end: the core places it.
         val LIVE_MEDIA =
             "#EXTM3U\n#EXT-X-VERSION:3\n#EXT-X-TARGETDURATION:4\n#EXT-X-MEDIA-SEQUENCE:0\n" +

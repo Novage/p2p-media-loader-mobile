@@ -41,6 +41,52 @@ const LIVE_MEDIA = [
   "",
 ].join("\n");
 
+// DASH: an MPD of one SegmentBase representation, whose index (a sidx box
+// of two 4 s segments of 1000 bytes) is at bytes 100-155 of video.mp4, after
+// its init segment; and a live MPD of 10 segments of 4 s in a timeline.
+const DASH = "https://example.com/dash/";
+const SEGMENT_BASE_MPD = `<?xml version="1.0" encoding="UTF-8"?>
+<MPD xmlns="urn:mpeg:dash:schema:mpd:2011" type="static" mediaPresentationDuration="PT8S" minBufferTime="PT2S">
+  <Period>
+    <AdaptationSet mimeType="video/mp4">
+      <Representation id="v" bandwidth="1000000" codecs="avc1.4d401f" width="1280" height="720">
+        <BaseURL>video.mp4</BaseURL>
+        <SegmentBase indexRange="100-155"><Initialization range="0-99"/></SegmentBase>
+      </Representation>
+    </AdaptationSet>
+  </Period>
+</MPD>`;
+const LIVE_MPD = `<?xml version="1.0" encoding="UTF-8"?>
+<MPD xmlns="urn:mpeg:dash:schema:mpd:2011" type="dynamic" minBufferTime="PT2S">
+  <Period id="0" start="PT0S">
+    <AdaptationSet mimeType="video/mp4">
+      <Representation id="v" bandwidth="1000000" codecs="avc1.4d401f" width="1280" height="720">
+        <SegmentTemplate media="v-$Time$.m4s" initialization="v-init.mp4" timescale="1">
+          <SegmentTimeline><S t="0" d="4" r="9"/></SegmentTimeline>
+        </SegmentTemplate>
+      </Representation>
+    </AdaptationSet>
+  </Period>
+</MPD>`;
+
+// A version 0 sidx box of two segments of 1000 bytes and 4 s, which start
+// right after it: 56 bytes.
+const sidx = () => {
+  const bytes = new Uint8Array(56);
+  const view = new DataView(bytes.buffer);
+  view.setUint32(0, 56);
+  bytes.set([0x73, 0x69, 0x64, 0x78], 4); // "sidx"
+  view.setUint32(12, 1); // reference_ID
+  view.setUint32(16, 1000); // timescale
+  view.setUint16(30, 2); // reference_count
+  for (let i = 0; i < 2; i++) {
+    view.setUint32(32 + i * 12, 1000);
+    view.setUint32(36 + i * 12, 4000);
+    view.setUint32(40 + i * 12, 0x90000000);
+  }
+  return bytes;
+};
+
 // The bridge has one core: the tests run one after another.
 let previous = Promise.resolve();
 const inOrder = (body) => {
@@ -161,6 +207,16 @@ test("before start, nothing is loadable and a load fails", () =>
       MEDIA,
     );
     assertEquals(manifest, null, "manifest");
+    assertEquals(
+      await query("isIndex", DASH + "video.mp4", "100-155"),
+      false,
+      "isIndex",
+    );
+    assertEquals(
+      await query("segmentIndex", DASH + "video.mp4", "100-155", sidx()),
+      null,
+      "segmentIndex",
+    );
     fakePlayer.send("load", 1, BASE + "seg0.m4s");
     assertEquals((await answerTo(1)).kind, "fail", "load");
   }));
@@ -391,6 +447,59 @@ test("a manifest gives the core's streams, and a live one its placement", () =>
     assertEquals(
       JSON.stringify(live.liveDelay),
       '{"delay":36,"segment":4,"playerBuffer":32,"maxLiveLatency":44}',
+    );
+    fakePlayer.send("destroy", 0);
+  }));
+
+test("an MPD gives the core's streams, and a live one its placement", () =>
+  inOrder(async () => {
+    const live = await query(
+      "manifest",
+      DASH + "live.mpd",
+      undefined,
+      LIVE_MPD,
+    );
+    assertEquals(live.streams.length, 1, "one stream");
+    assertEquals(live.streams[0].type, "main", "its type");
+    assertEquals(live.streams[0].isLive, true, "live");
+    assertEquals(live.streams[0].segmentCount, 10, "its segments");
+    assertEquals(
+      JSON.stringify(live.liveDelay),
+      '{"delay":36,"segment":4,"playerBuffer":32,"maxLiveLatency":44}',
+    );
+    assertEquals(await query("loadable", DASH + "v-36.m4s"), true, "a segment");
+    fakePlayer.send("destroy", 0);
+  }));
+
+test("a SegmentBase index gives its segments to the core", () =>
+  inOrder(async () => {
+    const video = DASH + "video.mp4";
+    const vod = await query(
+      "manifest",
+      DASH + "vod.mpd",
+      undefined,
+      SEGMENT_BASE_MPD,
+    );
+    assertEquals(vod.streams[0].segmentCount, 0, "no segments before it");
+    assertEquals(await query("isIndex", video, "100-155"), true, "the index");
+    // Media3 loads the init and the index in one request.
+    assertEquals(await query("isIndex", video, "0-155"), true, "with the init");
+    assertEquals(await query("isIndex", video, "0-99"), false, "the init");
+    assertEquals(await query("loadable", video, "156-1155"), false, "before");
+    // The init segment is boxes, which the core reads past: here one free
+    // box of 100 bytes.
+    const data = new Uint8Array(156);
+    new DataView(data.buffer).setUint32(0, 100);
+    data.set([0x66, 0x72, 0x65, 0x65], 4); // "free"
+    data.set(sidx(), 100);
+    const indexed = await query("segmentIndex", video, "0-155", data);
+    assertEquals(indexed.streams[0].segmentCount, 2, "its segments");
+    assertEquals(indexed.liveDelay, null, "VOD");
+    assertEquals(await query("loadable", video, "156-1155"), true, "segment 1");
+    assertEquals(
+      await query("loadable", video, "1156-2155"),
+      true,
+      "segment 2",
     );
     fakePlayer.send("destroy", 0);
   }));

@@ -7,10 +7,12 @@ import androidx.media3.common.Timeline
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.common.util.Util
 import androidx.media3.exoplayer.source.SinglePeriodTimeline
+import com.novage.p2pml.core.ByteRange
 import com.novage.p2pml.core.CoreConfig
 import com.novage.p2pml.core.LiveDelay
 import com.novage.p2pml.core.ProcessedManifest
 import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.ConcurrentLinkedQueue
 import java.util.concurrent.TimeUnit
 import kotlin.test.assertTrue
 
@@ -25,11 +27,14 @@ internal const val LIVE_URL = "https://example.com/live.m3u8"
 internal const val LIVE_WINDOW_US = 40_000_000L
 internal const val MEDIA3_OFFSET_US = 12_000_000L
 
-// A live window of 40 s, which Media3 placed 12 s behind its edge.
+// A live window of 40 s, [positionInPeriodUs] into its period, which Media3 placed 12 s behind its
+// edge, with [manifest] as its manifest.
 @OptIn(UnstableApi::class)
 internal fun liveTimeline(
     item: MediaItem = MediaItem.fromUri(LIVE_URL),
     windowStartTimeMs: Long = C.TIME_UNSET,
+    manifest: Any? = null,
+    positionInPeriodUs: Long = 0,
 ): Timeline =
     SinglePeriodTimeline(
         C.TIME_UNSET,
@@ -37,12 +42,12 @@ internal fun liveTimeline(
         C.TIME_UNSET,
         C.TIME_UNSET,
         LIVE_WINDOW_US,
-        0,
+        positionInPeriodUs,
         LIVE_WINDOW_US - MEDIA3_OFFSET_US,
         true,
         true,
         false,
-        null,
+        manifest,
         item,
         MediaItem.LiveConfiguration.Builder()
             .setTargetOffsetMs(Util.usToMs(MEDIA3_OFFSET_US))
@@ -70,15 +75,27 @@ internal fun testConfig() =
     }
 
 // The link of a test's data sources: their media source has the core while [isServed]; it keeps
-// the playlists that it gets.
+// the playlists, the indexes and the core's answers that it gets, and takes [indexes] as the index
+// requests of its DASH manifest.
 internal class TestLink(@Volatile override var isServed: Boolean = true) : SourceLink {
     val kept = ConcurrentHashMap<String, Playlist>()
+    val keptIndexes = ConcurrentLinkedQueue<SegmentIndex>()
+    val manifests = ConcurrentLinkedQueue<ProcessedManifest>()
+    @Volatile var indexes: List<IndexRequest> = emptyList()
 
     override fun keep(key: String, playlist: Playlist) {
         kept[key] = playlist
     }
 
-    override fun onManifest(manifest: ProcessedManifest) = Unit
+    override fun isIndex(url: String, range: ByteRange) = indexes.any { it.isIn(url, range) }
+
+    override fun keep(index: SegmentIndex) {
+        keptIndexes += index
+    }
+
+    override fun onManifest(manifest: ProcessedManifest) {
+        manifests += manifest
+    }
 }
 
 // Waits until [condition] is true, for TIMEOUT_SECONDS at most.

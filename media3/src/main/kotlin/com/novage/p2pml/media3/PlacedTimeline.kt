@@ -6,6 +6,7 @@ import androidx.media3.common.MediaItem
 import androidx.media3.common.Timeline
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.common.util.Util
+import androidx.media3.exoplayer.dash.manifest.DashManifest
 import androidx.media3.exoplayer.hls.HlsManifest
 import androidx.media3.exoplayer.hls.playlist.HlsMediaPlaylist
 import androidx.media3.exoplayer.source.ForwardingTimeline
@@ -15,11 +16,12 @@ import com.novage.p2pml.core.LiveDelay
  * A live timeline with the core's placement, as the web adapters place their players: the window's
  * target live offset is [placement]'s delay, and its default position, where the player starts and
  * where `seekToDefaultPosition` goes, is that far behind the live edge, at the start of its
- * segment, as Media3 places its own.
+ * segment, as Media3 places its own: an HLS segment, or for DASH a segment of the first video
+ * representation.
  *
  * A window keeps Media3's placement when the app gave the item a target offset of its own, as the
- * HLS.js adapter leaves an app's live sync alone, and when the playlist gives its start
- * (`EXT-X-START`).
+ * HLS.js adapter leaves an app's live sync alone, and when the stream's author gives one: an HLS
+ * playlist's start (`EXT-X-START`), a DASH manifest's latency target (`ServiceDescription`).
  */
 @OptIn(UnstableApi::class)
 internal class PlacedTimeline(timeline: Timeline, private val placement: LiveDelay) :
@@ -43,8 +45,7 @@ internal class PlacedTimeline(timeline: Timeline, private val placement: LiveDel
         super.getWindow(windowIndex, window, defaultPositionProjectionUs)
         val live = window.liveConfiguration
         if (live != null && ownsDelay(window)) {
-            val playlist = (window.manifest as? HlsManifest)?.mediaPlaylist
-            place(window, live, playlist, defaultPositionProjectionUs, edgeMs[windowIndex])
+            place(window, live, defaultPositionProjectionUs, edgeMs[windowIndex])
         }
         return window
     }
@@ -52,20 +53,35 @@ internal class PlacedTimeline(timeline: Timeline, private val placement: LiveDel
     private fun place(
         window: Window,
         live: MediaItem.LiveConfiguration,
-        playlist: HlsMediaPlaylist?,
         defaultPositionProjectionUs: Long,
         edgeMs: Long,
     ) {
         val delayUs = (placement.delay * C.MICROS_PER_SECOND).toLong()
         val delayedUs = (window.durationUs - delayUs).coerceIn(0, window.durationUs)
-        val startUs = startOfSegment(playlist?.segments.orEmpty(), delayedUs)
-        // Projected as SinglePeriodTimeline projects its own default position.
-        val projectedUs = startUs + defaultPositionProjectionUs
+        val manifest = window.manifest
         window.defaultPositionUs =
-            when {
-                !window.isDynamic || defaultPositionProjectionUs == 0L -> startUs
-                projectedUs > window.durationUs -> C.TIME_UNSET
-                else -> projectedUs
+            if (manifest is DashManifest) {
+                // Projected before the snap, as DashTimeline projects its own default position.
+                // DashTimeline snaps only a moving window; the engine snaps each window that it
+                // places, as for HLS.
+                val projectedUs =
+                    delayedUs + if (window.isDynamic) defaultPositionProjectionUs else 0
+                if (projectedUs > window.durationUs) C.TIME_UNSET
+                else startOfDashSegment(manifest, window, projectedUs)
+            } else {
+                val startUs =
+                    if (manifest is HlsManifest) {
+                        startOfSegment(manifest.mediaPlaylist.segments, delayedUs)
+                    } else {
+                        delayedUs
+                    }
+                // Projected as SinglePeriodTimeline projects its own default position.
+                val projectedUs = startUs + defaultPositionProjectionUs
+                when {
+                    !window.isDynamic || defaultPositionProjectionUs == 0L -> startUs
+                    projectedUs > window.durationUs -> C.TIME_UNSET
+                    else -> projectedUs
+                }
             }
         window.liveConfiguration =
             live.buildUpon().setTargetOffsetMs(Util.usToMs(delayUs) + edgeMs).build()
@@ -74,15 +90,21 @@ internal class PlacedTimeline(timeline: Timeline, private val placement: LiveDel
     internal companion object {
         /**
          * Whether the engine places live [window], and so owns its delay: not where the app gave
-         * the item a target offset of its own, or the playlist gives its start (`EXT-X-START`).
+         * the item a target offset of its own, or the stream's author gives one, an HLS playlist
+         * its start (`EXT-X-START`) or a DASH manifest its latency target (`ServiceDescription`).
          */
-        fun ownsDelay(window: Window): Boolean =
-            window.liveConfiguration != null &&
+        fun ownsDelay(window: Window): Boolean {
+            val authors =
+                when (val manifest = window.manifest) {
+                    is HlsManifest -> manifest.mediaPlaylist.startOffsetUs
+                    is DashManifest -> manifest.serviceDescription?.targetOffsetMs
+                    else -> null
+                }
+            return window.liveConfiguration != null &&
                 window.durationUs != C.TIME_UNSET &&
                 window.mediaItem.liveConfiguration.targetOffsetMs == C.TIME_UNSET &&
-                (window.manifest as? HlsManifest)?.mediaPlaylist?.startOffsetUs.let {
-                    it == null || it == C.TIME_UNSET
-                }
+                (authors == null || authors == C.TIME_UNSET)
+        }
 
         /**
          * The start of the segment of [positionUs], as Media3 starts a live HLS window, but never
@@ -94,6 +116,36 @@ internal class PlacedTimeline(timeline: Timeline, private val placement: LiveDel
             if (segments.isEmpty()) return positionUs
             val index = Util.binarySearchFloor(segments, positionUs, true, true)
             return segments[index.coerceAtLeast(minOf(1, segments.lastIndex))].relativeStartTimeUs
+        }
+
+        /**
+         * The start of the DASH segment of [positionUs] in [window], as Media3 starts a moving live
+         * DASH window: a segment of the first representation of the period's first video adaptation
+         * set, or [positionUs] when it has none, in the window. As for HLS, never the segment at
+         * the window's start, which the window loses first, while the window has a later one.
+         */
+        fun startOfDashSegment(manifest: DashManifest, window: Window, positionUs: Long): Long {
+            var periodIndex = 0
+            var inPeriodUs = window.positionInFirstPeriodUs + positionUs
+            var periodUs = manifest.getPeriodDurationUs(periodIndex)
+            while (periodIndex < manifest.periodCount - 1 && inPeriodUs >= periodUs) {
+                inPeriodUs -= periodUs
+                periodIndex++
+                periodUs = manifest.getPeriodDurationUs(periodIndex)
+            }
+            val period = manifest.getPeriod(periodIndex)
+            val video = period.getAdaptationSetIndex(C.TRACK_TYPE_VIDEO)
+            val index =
+                if (video == C.INDEX_UNSET) null
+                else period.adaptationSets[video].representations[0].index
+            if (index == null || index.getSegmentCount(periodUs) == 0L) return positionUs
+            val segment = index.getSegmentNum(inPeriodUs, periodUs)
+            val startUs = positionUs + index.getTimeUs(segment) - inPeriodUs
+            val nextUs = startUs + index.getDurationUs(segment, periodUs)
+            val snappedUs = if (startUs <= 0 && nextUs < window.durationUs) nextUs else startUs
+            // In the window: a segment that starts before it can end after it, and in a timeline
+            // with gaps, the segment of a position can be out of it.
+            return snappedUs.coerceIn(0, window.durationUs)
         }
     }
 }

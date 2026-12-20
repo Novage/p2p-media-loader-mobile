@@ -51,9 +51,12 @@ struct p2pml_player_client {
 
 // Engine thread, in a task: gives event `name` to the bridge's listener, as
 // listener(id, name, ...texts), with up to P2PML_CHANNEL_MAX_ARGS texts: each
-// a P2PML_ARG_STRING, or a P2PML_ARG_UNDEFINED for none. The texts stay the
-// caller's. False when JS did not take it: no listener, an exception (after
-// its report), out of memory, or once the engine is closed.
+// a P2PML_ARG_STRING, a P2PML_ARG_UNDEFINED for none, or P2PML_ARG_BYTES (a
+// Uint8Array). The strings stay the caller's. A bytes pointer must be
+// malloc'ed: the call takes it once it makes its ArrayBuffer, and sets it to
+// NULL in `texts`; the caller frees the pointers that stay set. False when JS
+// did not take it: no listener, an exception (after its report), out of
+// memory, or once the engine is closed.
 bool p2pml_player_event(p2pml_engine *engine, const char *name, int32_t id, size_t text_count,
                         p2pml_arg *texts);
 

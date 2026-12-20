@@ -7,10 +7,14 @@ import androidx.media3.common.MediaItem
 import androidx.media3.common.Timeline
 import androidx.media3.common.util.ExperimentalApi
 import androidx.media3.common.util.UnstableApi
+import androidx.media3.common.util.Util
 import androidx.media3.datasource.DataSource
 import androidx.media3.datasource.DefaultDataSource
 import androidx.media3.exoplayer.DefaultLoadControl
 import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.exoplayer.dash.DashMediaSource
+import androidx.media3.exoplayer.dash.DefaultDashChunkSource
+import androidx.media3.exoplayer.dash.manifest.DashManifest
 import androidx.media3.exoplayer.drm.DefaultDrmSessionManagerProvider
 import androidx.media3.exoplayer.drm.DrmSessionManagerProvider
 import androidx.media3.exoplayer.hls.HlsMediaSource
@@ -22,6 +26,7 @@ import androidx.media3.exoplayer.upstream.LoadErrorHandlingPolicy
 import androidx.media3.exoplayer.util.ReleasableExecutor
 import androidx.media3.extractor.text.SubtitleParser
 import com.google.common.base.Supplier
+import com.novage.p2pml.core.ByteRange
 import com.novage.p2pml.core.Core
 import com.novage.p2pml.core.CoreConfig
 import com.novage.p2pml.core.CoreEvent
@@ -57,10 +62,10 @@ constructor(
 )
 
 /**
- * Plays HLS in Media3 through the P2P Media Loader core, as the web library's `HlsJsP2PEngine`
- * plays it in HLS.js (specs/api.md, "Media3"). [buildPlayer] makes the player: the core gets every
- * playlist of the source that it serves, loads the segments it knows, and gets the player's
- * playback state; everything else goes to the given data sources.
+ * Plays HLS and DASH in Media3 through the P2P Media Loader core, as the web library's
+ * `HlsJsP2PEngine` plays HLS in HLS.js (specs/api.md, "Media3"). [buildPlayer] makes the player:
+ * the core gets every playlist or MPD of the source that it serves, loads the segments it knows,
+ * and gets the player's playback state; everything else goes to the given data sources.
  *
  * The engine serves one player. The core serves the source of the player's current item: a source
  * that Media3 prepares ahead, as the next item of a playlist or a preload, loads over HTTP until
@@ -110,8 +115,8 @@ internal constructor(
 
     /**
      * Builds the player that plays through the core, as the web library's `HlsJsP2PEngine` with
-     * HLS.js. On [builder], it sets the media source factory, of HLS sources placed in a live
-     * window by the core, the bandwidth meter, which takes the core's bandwidth for the core's
+     * HLS.js. On [builder], it sets the media source factory, of HLS and DASH sources placed in a
+     * live window by the core, the bandwidth meter, which takes the core's bandwidth for the core's
      * segments, and the load control, which holds a live player's forward buffer to the core's
      * rule; settings of these three on [builder] do not stay. Then it watches the player for the
      * core: its playback state, a stop, which takes the core out of its swarm, and a live player
@@ -232,28 +237,45 @@ internal constructor(
 
     /**
      * Makes the engine's sources, each with data sources of its own, which know whether their
-     * source has the core. It keeps the values of its setters for each source's HLS factory; its
-     * setters give this factory back, so that a chained setter keeps the sources of the engine.
+     * source has the core. It keeps the values of its setters for each source's HLS or DASH
+     * factory; its setters give this factory back, so that a chained setter keeps the sources of
+     * the engine.
      */
     @OptIn(UnstableApi::class, ExperimentalApi::class)
     private inner class CoreSourceFactory(private val upstream: DataSource.Factory) :
         MediaSource.Factory {
         // The last value of each setter, by its name.
         private val settings = LinkedHashMap<String, (MediaSource.Factory) -> Unit>()
-        // One for all the sources, as one HLS factory has: items of the same DRM configuration
-        // share their session manager. A provider that the app sets replaces it.
+        // One for all the sources, as one HLS or DASH factory has: items of the same DRM
+        // configuration share their session manager. A provider that the app sets replaces it.
         private val drm = DefaultDrmSessionManagerProvider()
 
         override fun createMediaSource(mediaItem: MediaItem): MediaSource {
             val link = Link()
-            val factory =
-                HlsMediaSource.Factory(P2pHlsDataSourceFactory(core, upstream, link))
-                    .setDrmSessionManagerProvider(drm)
+            val factory = factoryOf(mediaItem, link).setDrmSessionManagerProvider(drm)
             for (setting in settings.values) setting(factory)
             return CoreSource(link, factory.createMediaSource(mediaItem))
         }
 
-        override fun getSupportedTypes(): IntArray = intArrayOf(C.CONTENT_TYPE_HLS)
+        // By the item's content type, as Media3's DefaultMediaSourceFactory picks: DASH, or else
+        // HLS, whose factory fails for an item of another type, as the engine's sources did before.
+        private fun factoryOf(item: MediaItem, link: Link): MediaSource.Factory {
+            val type =
+                item.localConfiguration?.let {
+                    Util.inferContentTypeForUriAndMimeType(it.uri, it.mimeType)
+                }
+            if (type != C.CONTENT_TYPE_DASH) {
+                return HlsMediaSource.Factory(P2pHlsDataSourceFactory(core, upstream, link))
+            }
+            val manifests = DataSource.Factory {
+                ManifestDataSource(core, upstream.createDataSource(), link, isDash = true)
+            }
+            val chunks = P2pDashChunkDataSourceFactory(core, upstream, link)
+            return DashMediaSource.Factory(DefaultDashChunkSource.Factory(chunks), manifests)
+        }
+
+        override fun getSupportedTypes(): IntArray =
+            intArrayOf(C.CONTENT_TYPE_DASH, C.CONTENT_TYPE_HLS)
 
         private fun keep(name: String, setting: (MediaSource.Factory) -> Unit) = apply {
             settings[name] = setting
@@ -296,11 +318,19 @@ internal constructor(
             }
     }
 
-    /** What the data sources of one source know of it: whether it has the core, its playlists. */
+    /**
+     * What the data sources of one source know of it: whether it has the core, its playlists, and
+     * for DASH its `SegmentBase` indexes.
+     */
     private inner class Link : SourceLink {
-        // The latest text of each playlist, by the URL that the player asked for (`keep`'s key), in
-        // the order of their first load: a master before its media playlists.
+        // The latest text of each playlist, by `keep`'s key (the URL that the player asked for, or
+        // one key for a DASH source's MPD), in the order of their first load: a master before its
+        // media playlists.
         private val playlists = LinkedHashMap<String, Playlist>()
+        // The index responses, by URL and range. Under the lock of playlists.
+        private val indexes = LinkedHashMap<Pair<String, ByteRange>, SegmentIndex>()
+        // The index requests of the source's DASH manifest, as Media3 parsed it: see indexesOf.
+        @Volatile private var indexRequests: List<IndexRequest> = emptyList()
 
         // Where the core places a live player of this source: see placementAfter.
         @Volatile var placement: LiveDelay? = null
@@ -308,10 +338,15 @@ internal constructor(
         override val isServed: Boolean
             get() = served?.link === this
 
-        /** Forgets the playlists: the source loads them again when Media3 prepares it again. */
+        /**
+         * Forgets the playlists and the indexes: the source loads them again when Media3 prepares
+         * it again.
+         */
         fun clear() {
             synchronized(playlists) {
                 playlists.clear()
+                indexes.clear()
+                indexRequests = emptyList()
                 placement = null
             }
         }
@@ -320,26 +355,62 @@ internal constructor(
             synchronized(playlists) { playlists[key] = playlist }
         }
 
+        /** Takes the index requests of the source's DASH [manifest], and drops the old indexes. */
+        @OptIn(UnstableApi::class)
+        fun onDashManifest(manifest: DashManifest) {
+            val requests = indexesOf(manifest)
+            synchronized(playlists) {
+                indexRequests = requests
+                retainIndexesOf(indexes, requests)
+            }
+        }
+
+        override fun isIndex(url: String, range: ByteRange): Boolean = indexRequests.any {
+            it.isIn(url, range)
+        }
+
+        override fun keep(index: SegmentIndex) {
+            synchronized(playlists) {
+                // Not an index that a new manifest dropped while it loaded.
+                if (isIndex(index.url, index.range)) indexes[index.url to index.range] = index
+            }
+        }
+
         // The core's answers, which come only while the source is served. A late one of an item
         // that played places only that item's source.
         override fun onManifest(manifest: ProcessedManifest) {
             synchronized(playlists) { placement = placementAfter(placement, manifest) }
         }
 
-        /** Gives the core the playlists that the source has, while it has the core. */
+        /**
+         * Gives the core the playlists that the source has, then its indexes, while it has the
+         * core.
+         */
         fun handOver() {
-            for (playlist in synchronized(playlists) { playlists.values.toList() }) {
-                if (!isServed) return
+            val manifests =
+                synchronized(playlists) { playlists.values.map { { core.processManifest(it) } } }
+            if (!give(manifests)) return
+            // Read after the playlists: an index that the source kept while they went to the core
+            // could reach the core before its MPD, which then had no stream for it.
+            give(
+                synchronized(playlists) { indexes.values.map { { core.processSegmentIndex(it) } } }
+            )
+        }
+
+        // Gives the core each of [calls] while the source has it. False when the hand-over ends.
+        private fun give(calls: List<() -> ProcessedManifest?>): Boolean = calls.all { call ->
+            isServed &&
                 try {
-                    core.processManifest(playlist)?.let(::onManifest)
+                    call()?.let(::onManifest)
+                    true
                 } catch (_: InterruptedIOException) {
                     // The engine closes.
-                    return
+                    false
                 } catch (@Suppress("TooGenericExceptionCaught") _: Exception) {
-                    // A defect of the core's answer costs P2P for this playlist: a thread of the
-                    // library does not end the app. On a loading thread, Media3 handles it.
+                    // A defect of the core's answer costs P2P for this playlist: a thread of
+                    // the library does not end the app. On a loading thread, Media3 handles it.
+                    true
                 }
-            }
         }
     }
 
@@ -381,8 +452,13 @@ internal constructor(
             }
         }
 
-        // The core places each timeline of the source's live main playlist.
+        // The core places each timeline of the source's live main playlist. A DASH manifest names
+        // the source's index requests.
         override fun onChildSourceInfoRefreshed(newTimeline: Timeline) {
+            if (!newTimeline.isEmpty) {
+                val manifest = newTimeline.getWindow(0, Timeline.Window()).manifest
+                if (manifest is DashManifest) link.onDashManifest(manifest)
+            }
             val placed = link.placement
             refreshSourceInfo(placed?.let { PlacedTimeline(newTimeline, it) } ?: newTimeline)
         }

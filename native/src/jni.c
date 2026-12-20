@@ -699,13 +699,16 @@ JNIEXPORT jboolean JNICALL Java_com_novage_p2pml_engine_NativeEngine_wsClose(
 
 // Engine thread, in a task: gives event `name` (ASCII) of call `id` (a query or
 // a load; 0 for an event with no answer) to the player bridge, with its texts,
-// UTF-8 bytes or null for none. False when JS did not take it, also with too
-// many texts, and with an OutOfMemoryError when a copy fails.
+// UTF-8 bytes or null for none, and then `data` as a Uint8Array when it is not
+// null. False when JS did not take it, also with too many arguments, and with
+// an OutOfMemoryError when a copy fails.
 JNIEXPORT jboolean JNICALL Java_com_novage_p2pml_engine_NativeEngine_playerEvent(
-    JNIEnv *env, jclass type, jlong handle, jstring name, jint id, jobjectArray texts) {
+    JNIEnv *env, jclass type, jlong handle, jstring name, jint id, jobjectArray texts,
+    jbyteArray data) {
   (void)type;
   jsize count = (*env)->GetArrayLength(env, texts);
-  if (count > P2PML_CHANNEL_MAX_ARGS) {
+  jsize total = count + (data != NULL ? 1 : 0);
+  if (total > P2PML_CHANNEL_MAX_ARGS) {
     return false;
   }
   char *copies[P2PML_CHANNEL_MAX_ARGS] = {NULL};
@@ -723,13 +726,24 @@ JNIEXPORT jboolean JNICALL Java_com_novage_p2pml_engine_NativeEngine_playerEvent
     }
     (*env)->DeleteLocalRef(env, text);
   }
+  if (copied && data != NULL) {
+    jsize length = 0;
+    copies[count] = copy_bytes(env, data, &length);
+    copied = copies[count] != NULL;
+    args[count] =
+        (p2pml_arg){.type = P2PML_ARG_BYTES, .pointer = copies[count], .length = (size_t)length};
+  }
   const char *chars = copied ? (*env)->GetStringUTFChars(env, name, NULL) : NULL;
   bool given =
-      chars != NULL && p2pml_player_event(engine_of(handle), chars, id, (size_t)count, args);
+      chars != NULL && p2pml_player_event(engine_of(handle), chars, id, (size_t)total, args);
   if (chars != NULL) {
     (*env)->ReleaseStringUTFChars(env, name, chars);
   }
-  for (jsize i = 0; i < count; i++) {
+  if (copied && data != NULL) {
+    // NULL once JS has the bytes: its ArrayBuffer frees them.
+    copies[count] = (char *)args[count].pointer;
+  }
+  for (jsize i = 0; i < total; i++) {
     free(copies[i]);
   }
   return given;

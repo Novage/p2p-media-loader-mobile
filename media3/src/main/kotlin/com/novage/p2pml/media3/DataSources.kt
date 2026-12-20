@@ -8,6 +8,7 @@ import androidx.media3.datasource.DataSource
 import androidx.media3.datasource.DataSourceUtil
 import androidx.media3.datasource.DataSpec
 import androidx.media3.datasource.TransferListener
+import androidx.media3.exoplayer.dash.manifest.DashManifest
 import androidx.media3.exoplayer.hls.HlsDataSourceFactory
 import com.novage.p2pml.core.ByteRange
 import com.novage.p2pml.core.Core
@@ -22,6 +23,40 @@ internal class Playlist(val url: String, val requestedUrl: String?, val text: St
 internal fun Core.processManifest(playlist: Playlist): ProcessedManifest? =
     processManifest(playlist.url, playlist.requestedUrl, playlist.text)
 
+/** The response to a DASH `SegmentBase` index request: its URL, its range, its bytes. */
+internal class SegmentIndex(val url: String, val range: ByteRange, val data: ByteArray)
+
+/** Gives [index] to the core: see [Core.processSegmentIndex]. */
+internal fun Core.processSegmentIndex(index: SegmentIndex): ProcessedManifest? =
+    processSegmentIndex(index.url, index.range, index.data)
+
+/** A `SegmentBase` index that a DASH manifest names: its media file, and its place in it. */
+internal class IndexRequest(
+    private val url: String,
+    private val start: Long,
+    private val length: Long,
+) {
+    /** Whether request [url] of [range] holds this index, whose length Media3 always knows. */
+    fun isIn(url: String, range: ByteRange): Boolean =
+        url == this.url && range.start <= start && range.end >= start + length - 1
+}
+
+/**
+ * The indexes that Media3 loads for [manifest]: the index of each `SegmentBase` representation that
+ * has one, at each of its base URLs, of which Media3 picks one.
+ */
+@OptIn(UnstableApi::class)
+internal fun indexesOf(manifest: DashManifest): List<IndexRequest> =
+    (0 until manifest.periodCount)
+        .flatMap { manifest.getPeriod(it).adaptationSets }
+        .flatMap { it.representations }
+        .flatMap { representation ->
+            val index = representation.indexUri ?: return@flatMap emptyList()
+            representation.baseUrls.map {
+                IndexRequest(index.resolveUriString(it.url), index.start, index.length)
+            }
+        }
+
 /**
  * What the data sources of one media source know of it (`Media3P2PEngine`'s sources): whether it
  * has the core, which only then gets its playlists and loads its segments, and where its playlists
@@ -31,12 +66,22 @@ internal interface SourceLink {
     val isServed: Boolean
 
     /**
-     * Keeps [playlist], which the player asked for as [key] (with no blocking reload parameters),
-     * for the source's hand-over.
+     * Keeps [playlist] as [key] for the source's hand-over: the URL that the player asked for (with
+     * no blocking reload parameters), or one key for a DASH source's MPD, which replaces the last.
      */
     fun keep(key: String, playlist: Playlist)
 
-    /** What the core made of a playlist of the source. */
+    /**
+     * Whether request [url] of [range] is for a `SegmentBase` index of the source's DASH manifest,
+     * as Media3 parsed it: a range that holds the index counts, as Media3 loads the init segment
+     * and the index in one request. False for an HLS source.
+     */
+    fun isIndex(url: String, range: ByteRange): Boolean
+
+    /** Keeps [index] for the source's hand-over: Media3 loads an index once for each period. */
+    fun keep(index: SegmentIndex)
+
+    /** What the core made of a playlist or an index of the source. */
     fun onManifest(manifest: ProcessedManifest)
 }
 
@@ -60,20 +105,40 @@ internal class P2pHlsDataSourceFactory(
 }
 
 /**
+ * The data sources of one DASH source's chunks: see [DashChunkDataSource]. Its manifests go through
+ * [ManifestDataSource].
+ */
+@OptIn(UnstableApi::class)
+internal class P2pDashChunkDataSourceFactory(
+    private val core: Core,
+    private val upstream: DataSource.Factory,
+    private val link: SourceLink,
+) : DataSource.Factory {
+    override fun createDataSource(): DataSource {
+        val segments = SegmentDataSource(core, upstream.createDataSource(), link)
+        return DashChunkDataSource(core, upstream.createDataSource(), link, segments)
+    }
+}
+
+/**
  * Loads a playlist through [upstream], keeps it in its source ([link]), and gives it to the core
  * when the source has it, as HLS.js's engine does: with its URL after redirects, which its URIs
  * resolve against, and the URL that the player asked for. The link gets what the core made of it.
  * Media3 reports no transfer of a playlist to its bandwidth meter, so neither does this.
+ *
+ * For a DASH source ([isDash]), the source keeps one MPD, the latest: an MPD describes the whole
+ * presentation, and its URL can change at each refresh (a `Location` with a token). Media3 also
+ * loads the time of the MPD's `UTCTiming` through this data source; a text that is not an MPD is
+ * not kept, and the core does not get it.
  */
 @OptIn(UnstableApi::class)
 internal class ManifestDataSource(
     private val core: Core,
     private val upstream: DataSource,
     private val link: SourceLink,
+    private val isDash: Boolean = false,
 ) : DataSource {
-    private var data: ByteArrayInputStream? = null
-    private var uri: Uri? = null
-    private var headers: Map<String, List<String>> = emptyMap()
+    private var response: Response? = null
 
     override fun addTransferListener(transferListener: TransferListener) {
         upstream.addTransferListener(transferListener)
@@ -81,42 +146,39 @@ internal class ManifestDataSource(
 
     override fun open(dataSpec: DataSpec): Long {
         val request = dataSpec.withoutDeltaUpdate()
-        val bytes =
-            try {
-                upstream.open(request)
-                uri = upstream.uri ?: request.uri
-                headers = upstream.responseHeaders
-                DataSourceUtil.readToEnd(upstream)
-            } finally {
-                // As Media3's own playlist loads: an error of the close does not fail the load.
-                DataSourceUtil.closeQuietly(upstream)
-            }
+        val response = readWhole(upstream, request)
+        val uri = response.uri
         val url = uri.toString()
         val asked = request.uri.toString()
-        val playlist = Playlist(url, asked.takeIf { it != url }, String(bytes, Charsets.UTF_8))
+        val text = String(response.bytes, Charsets.UTF_8)
+        val playlist = Playlist(url, asked.takeIf { it != url }, text)
         // Media3 interrupts the thread of a load that it cancels, as at a source's release. The
         // core loads over HTTP only, so a local playlist (a file, an asset) is not for it.
-        if (!Thread.currentThread().isInterrupted && uri?.scheme?.lowercase() in HTTP_SCHEMES) {
+        val isManifest = !isDash || isMpd(text)
+        if (
+            !Thread.currentThread().isInterrupted &&
+                uri.scheme?.lowercase() in HTTP_SCHEMES &&
+                isManifest
+        ) {
             // Kept before the check: a hand-over that starts after the check has it. Each blocking
             // reload of LL-HLS asks for a new `_HLS_msn` and `_HLS_part`: one key keeps the latest.
-            link.keep(request.uri.without(BLOCKING_RELOAD).toString(), playlist)
+            val key = if (isDash) DASH_KEY else request.uri.without(BLOCKING_RELOAD).toString()
+            link.keep(key, playlist)
             if (link.isServed) core.processManifest(playlist)?.let(link::onManifest)
         }
-        data = ByteArrayInputStream(bytes)
-        return bytes.size.toLong()
+        this.response = response
+        return response.bytes.size.toLong()
     }
 
     override fun read(buffer: ByteArray, offset: Int, length: Int): Int =
-        checkNotNull(data).readAsDataSource(buffer, offset, length)
+        checkNotNull(response).data.readAsDataSource(buffer, offset, length)
 
-    override fun getUri(): Uri? = uri
+    override fun getUri(): Uri? = response?.uri
 
-    override fun getResponseHeaders(): Map<String, List<String>> = headers
+    override fun getResponseHeaders(): Map<String, List<String>> = response?.headers.orEmpty()
 
     override fun close() {
-        data = null
-        uri = null
-        headers = emptyMap()
+        response = null
     }
 }
 
@@ -155,9 +217,7 @@ internal class SegmentDataSource(
 
     override fun open(dataSpec: DataSpec): Long {
         val url = dataSpec.uri.toString()
-        val range =
-            if (dataSpec.length == C.LENGTH_UNSET.toLong()) null
-            else ByteRange(dataSpec.position, dataSpec.position + dataSpec.length - 1)
+        val range = dataSpec.byteRange()
         // Media3 resumes a segment (a position with no length) only after a read fails. Only
         // upstream can fail in a read: the core gives the whole segment in open.
         val resumed = range == null && dataSpec.position != 0L
@@ -230,7 +290,109 @@ internal class SegmentDataSource(
     }
 }
 
+/**
+ * The data source of a DASH source's chunks. A `SegmentBase` index request ([SourceLink.isIndex])
+ * loads whole through [upstream]; the source keeps it, the core gets it when the source has the
+ * core, as the web adapters give it, and Media3 gets the same bytes. Every other request goes to
+ * [segments]: the media segments that the core knows through the core, the rest, such as the init
+ * segments, through upstream.
+ */
+@OptIn(UnstableApi::class)
+internal class DashChunkDataSource(
+    private val core: Core,
+    private val upstream: DataSource,
+    private val link: SourceLink,
+    private val segments: DataSource,
+) : DataSource {
+    // The open index, from memory; null when the request went to segments.
+    private var response: Response? = null
+
+    override fun addTransferListener(transferListener: TransferListener) {
+        upstream.addTransferListener(transferListener)
+        segments.addTransferListener(transferListener)
+    }
+
+    override fun open(dataSpec: DataSpec): Long {
+        val url = dataSpec.uri.toString()
+        val range = dataSpec.byteRange()
+        // As a playlist, a local index (a file, an asset) is not for the core.
+        val local = dataSpec.uri.scheme?.lowercase() !in HTTP_SCHEMES
+        if (range == null || local || !link.isIndex(url, range)) return segments.open(dataSpec)
+        val response = readWhole(upstream, dataSpec)
+        // As a playlist: kept before the check, and not after the source's release.
+        if (!Thread.currentThread().isInterrupted) {
+            val index = SegmentIndex(url, range, response.bytes)
+            link.keep(index)
+            if (link.isServed) core.processSegmentIndex(index)?.let(link::onManifest)
+        }
+        this.response = response
+        return response.bytes.size.toLong()
+    }
+
+    override fun read(buffer: ByteArray, offset: Int, length: Int): Int =
+        response?.data?.readAsDataSource(buffer, offset, length)
+            ?: segments.read(buffer, offset, length)
+
+    override fun getUri(): Uri? = response?.uri ?: segments.uri
+
+    override fun getResponseHeaders(): Map<String, List<String>> =
+        response?.headers ?: segments.responseHeaders
+
+    override fun close() {
+        if (response == null) segments.close()
+        response = null
+    }
+}
+
+/**
+ * A whole response: its URI after redirects, its headers, its bytes, and the stream that a data
+ * source reads them from.
+ */
+private class Response(val uri: Uri, val headers: Map<String, List<String>>, val bytes: ByteArray) {
+    val data = ByteArrayInputStream(bytes)
+}
+
+/**
+ * Reads the response to [request] whole from [upstream], and closes it. As Media3's own manifest
+ * loads, an error of the close does not fail the load.
+ */
+@OptIn(UnstableApi::class)
+private fun readWhole(upstream: DataSource, request: DataSpec): Response =
+    try {
+        upstream.open(request)
+        // Before the close, after which a data source can give the URI that was asked for.
+        val uri = upstream.uri ?: request.uri
+        Response(uri, upstream.responseHeaders, DataSourceUtil.readToEnd(upstream))
+    } finally {
+        DataSourceUtil.closeQuietly(upstream)
+    }
+
+/** The request's byte range, or null for a request with no length. */
+@OptIn(UnstableApi::class)
+internal fun DataSpec.byteRange(): ByteRange? =
+    if (length == C.LENGTH_UNSET.toLong()) null else ByteRange(position, position + length - 1)
+
 private val HTTP_SCHEMES = setOf("http", "https")
+
+// The key of a DASH source's one kept MPD.
+private const val DASH_KEY = "mpd"
+
+/** Whether [text] is an MPD, by the core's own rule: an `MPD` element in its first 2 KB. */
+private fun isMpd(text: String): Boolean = MPD_ELEMENT.containsMatchIn(text.take(MPD_SNIFF_CHARS))
+
+private val MPD_ELEMENT = Regex("<MPD[\\s>]")
+private const val MPD_SNIFF_CHARS = 2048
+
+/**
+ * Keeps in [indexes], by URL and range, the indexes that one of [requests] holds: an index of a
+ * representation or a period that left the source's DASH manifest is not for the core again.
+ */
+internal fun retainIndexesOf(
+    indexes: MutableMap<Pair<String, ByteRange>, SegmentIndex>,
+    requests: List<IndexRequest>,
+) {
+    indexes.keys.retainAll { (url, range) -> requests.any { it.isIn(url, range) } }
+}
 
 // The query parameters of an LL-HLS blocking reload.
 private val BLOCKING_RELOAD = setOf("_HLS_msn", "_HLS_part")

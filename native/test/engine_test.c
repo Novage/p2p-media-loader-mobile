@@ -11,6 +11,7 @@
 
 #include "engine.h"
 #include "http.h"
+#include "modules.h"
 #include "player.h"
 #include "polyfills.h"
 #include "websocket.h"
@@ -666,7 +667,8 @@ static void run_player_event(p2pml_engine *engine, void *data) {
 }
 
 // fakePlayer.send(name, id, ...texts): posts a player event as a task, as the
-// platform does from its threads; a text is a string or undefined.
+// platform does from its threads; a text is a string, a Uint8Array (bytes, as
+// the platform's data argument) or undefined.
 static JSValue fake_player_send(JSContext *context, JSValueConst this_value, int argc,
                                 JSValueConst *argv) {
   (void)this_value;
@@ -681,6 +683,16 @@ static JSValue fake_player_send(JSContext *context, JSValueConst this_value, int
   for (size_t i = 0; i < event->count; i++) {
     event->texts[i] = (p2pml_arg){.type = P2PML_ARG_UNDEFINED};
     if (JS_IsUndefined(argv[2 + i])) {
+      continue;
+    }
+    if (!JS_IsString(argv[2 + i])) {
+      size_t size = 0;
+      const uint8_t *bytes = typed_array_bytes(context, argv[2 + i], &size);
+      // One byte more, so that no copy is of length 0.
+      uint8_t *copy = malloc(size + 1);
+      CHECK(copy != NULL);
+      memcpy(copy, bytes, size);
+      event->texts[i] = (p2pml_arg){.type = P2PML_ARG_BYTES, .pointer = copy, .length = size};
       continue;
     }
     size_t length = 0;
@@ -742,6 +754,8 @@ static void add_test_globals(p2pml_engine *engine, void *data) {
   JS_SetPropertyStr(context, fake_player, "answers", JS_NewArray(context));
   JS_SetPropertyStr(context, fake_player, "coreEvents", JS_NewArray(context));
   JS_SetPropertyStr(context, global, "fakePlayer", fake_player);
+  // The polyfills' natives.commonJs, to test it.
+  CHECK(p2pml_add_common_js(context, global));
   JS_FreeValue(context, global);
 }
 

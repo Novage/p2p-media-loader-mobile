@@ -1,9 +1,10 @@
 {
   "name": "p2pml-native",
   "private": true,
-  "description": "The web core that libp2pml.so embeds (see specs/engine.md, \"Modules\")",
+  "description": "The web core and the xmldom of its DOMParser, which libp2pml.so embeds (see specs/engine.md, \"Modules\" and \"Globals\")",
   "license": "Apache-2.0",
   "dependencies": {
+    "@xmldom/xmldom": "0.8.15",
     "p2p-media-loader-core": "5.0.0-alpha.9"
   }
 }

@@ -95,10 +95,17 @@ internal object NativeEngine {
     /**
      * Engine thread only, in a task: gives event [name] of call [id] (a query or a load; 0 for an
      * event with no answer) to the player bridge (native/src/player.h), with its [texts], UTF-8 or
-     * null for none. False when JS did not take it. Throws [OutOfMemoryError].
+     * null for none, and then [data] as a Uint8Array when it is not null. False when JS did not
+     * take it. Throws [OutOfMemoryError].
      */
     @JvmStatic
-    external fun playerEvent(engine: Long, name: String, id: Int, texts: Array<ByteArray?>): Boolean
+    external fun playerEvent(
+        engine: Long,
+        name: String,
+        id: Int,
+        texts: Array<ByteArray?>,
+        data: ByteArray?,
+    ): Boolean
 
     /** Takes the engine's lines on the engine thread. [level] is a [JsLog.Level]'s ordinal. */
     fun interface LogSink {

@@ -19,6 +19,9 @@
 //   is null, or the processed streams with liveDelay: where the core's
 //   liveDelayFor places a live player, with playerBufferFor and
 //   maxLiveLatencyFor of that placement, or null;
+// - segmentIndex(id, url, range, data) and isIndex(id, url, range):
+//   processSegmentIndex, with `data` (a Uint8Array) the response to a DASH
+//   SegmentBase index request, answered as manifest; and isSegmentIndex;
 // - streams(id), stream(id, runtimeId) and hasSegment(id, url, range):
 //   getStreams, getStream and hasSegment, answered at once in the same way;
 //   with no core, null, null and false;
@@ -233,6 +236,34 @@
     };
   };
 
+  // Answers call `id` with what `process` made of a manifest or an index:
+  // null, or its streams with the core's placement of a live player.
+  const answerProcessed = (id, process) => {
+    let answer = null;
+    try {
+      const processed = process();
+      if (processed !== undefined) {
+        const target = rules.liveDelayFor(processed);
+        answer = {
+          streams: processed.streams,
+          liveDelay:
+            target === undefined
+              ? null
+              : {
+                  delay: target.delay,
+                  segment: target.segment,
+                  playerBuffer: rules.playerBufferFor(target),
+                  maxLiveLatency: rules.maxLiveLatencyFor(target),
+                },
+        };
+      }
+    } catch (error) {
+      // A manifest that the core cannot read costs P2P, not playback.
+      reportError(error);
+    }
+    playerValue(id, JSON.stringify(answer));
+  };
+
   const events = {
     __proto__: null,
 
@@ -247,6 +278,7 @@
           ({
             Core,
             hlsManifestParser,
+            dashManifestParser,
             debug,
             liveDelayFor,
             playerBufferFor,
@@ -266,7 +298,7 @@
             }
             core = new Core({
               ...JSON.parse(config, withFunctions),
-              manifestParsers: [hlsManifestParser],
+              manifestParsers: [hlsManifestParser, dashManifestParser],
             });
             rules = { liveDelayFor, playerBufferFor, maxLiveLatencyFor };
             // The events that the platform listened to before the core.
@@ -279,29 +311,21 @@
     },
 
     manifest(id, url, requestedUrl, data) {
-      let answer = null;
-      try {
-        const processed = core?.processManifest({ url, requestedUrl, data });
-        if (processed !== undefined) {
-          const target = rules.liveDelayFor(processed);
-          answer = {
-            streams: processed.streams,
-            liveDelay:
-              target === undefined
-                ? null
-                : {
-                    delay: target.delay,
-                    segment: target.segment,
-                    playerBuffer: rules.playerBufferFor(target),
-                    maxLiveLatency: rules.maxLiveLatencyFor(target),
-                  },
-          };
-        }
-      } catch (error) {
-        // A manifest that the core cannot read costs P2P, not playback.
-        reportError(error);
-      }
-      playerValue(id, JSON.stringify(answer));
+      answerProcessed(id, () =>
+        core?.processManifest({ url, requestedUrl, data }),
+      );
+    },
+
+    segmentIndex(id, url, range, data) {
+      answerProcessed(id, () =>
+        core?.processSegmentIndex({ url, byteRange: rangeOf(range), data }),
+      );
+    },
+
+    isIndex(id, url, range) {
+      const index =
+        core !== undefined && core.isSegmentIndex(url, rangeOf(range));
+      playerValue(id, JSON.stringify(index));
     },
 
     loadable(id, url, range) {

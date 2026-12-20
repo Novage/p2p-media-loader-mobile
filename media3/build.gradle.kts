@@ -57,6 +57,7 @@ tasks.named("detekt") { enabled = false }
 dependencies {
     api(project(":core"))
     api(libs.media3.exoplayer.hls)
+    api(libs.media3.exoplayer.dash)
 
     // With JUnit: outside a KMP module, the Kotlin plugin does not choose it.
     androidTestImplementation(kotlin("test-junit"))

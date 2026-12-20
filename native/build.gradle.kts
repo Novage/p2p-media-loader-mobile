@@ -129,9 +129,9 @@ abstract class HostNativeTest : DefaultTask() {
     }
 }
 
-// The web core's bundle that CMakeLists.txt embeds: the npm package that package.json pins, at the
-// sha512 of package-lock.json.
-val coreBundle = "node_modules/p2p-media-loader-core/dist/p2p-media-loader-core-hls.es.js"
+// The npm packages whose files CMakeLists.txt embeds, the web core's bundle and xmldom's files: as
+// package.json pins them, at the sha512 of package-lock.json. All of node_modules is the output, so
+// CMakeLists.txt alone lists the files.
 val npmCi =
     tasks.register<Exec>("npmCi") {
         workingDir = layout.projectDirectory.asFile
@@ -139,7 +139,7 @@ val npmCi =
         inputs
             .files("package.json", "package-lock.json")
             .withPathSensitivity(PathSensitivity.RELATIVE)
-        outputs.file(coreBundle)
+        outputs.dir("node_modules")
     }
 
 val sdk = androidComponents.sdkComponents

@@ -16,9 +16,10 @@ import com.novage.p2pml.core.LiveDelay
  * The player's load control: [inner]'s, with the forward buffer of a live player that the engine
  * placed held to the core's `playerBufferFor`, as the web adapters hold their players'. Peers fetch
  * the segments between that buffer and the live edge. [placement] gives the engine's placement, or
- * null when it has none. Where the app's target offset or `EXT-X-START` keeps Media3's placement,
- * the buffer is [inner]'s too: the limit is measured from the engine's delay, so it is the engine's
- * only where that delay is (specs/player-adapters.md of the web library, rule 1).
+ * null when it has none. Where the app's target offset, `EXT-X-START` or an MPD's latency target
+ * keeps Media3's placement, the buffer is [inner]'s too: the limit is measured from the engine's
+ * delay, so it is the engine's only where that delay is (specs/player-adapters.md of the web
+ * library, rule 1).
  */
 @OptIn(UnstableApi::class)
 internal class CoreLoadControl(
