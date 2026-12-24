@@ -32,7 +32,8 @@ uses the core:
   with `{ core: CoreConfig }`, gives `getConfig()`, `applyDynamicConfig()`
   and `destroy()`, and plugs
   into the player. For Media3 it is `Media3P2PEngine`, in a module of its
-  own (see "Media3").
+  own (see "Media3"). For a player that plays a URL it is `ProxyP2PEngine`
+  (see [local-server.md](local-server.md), "The API").
 - **The core,** as the web library's `Core`: `Core(config)`, `getConfig()`,
   `applyDynamicConfig(config)`, `setManifestResponseUrl(url)`,
   `processManifest(url, requestedUrl, data)`, `getStreams()`,
@@ -235,7 +236,7 @@ it for the core.
 engine has one player: a second call throws.
 
 ```kotlin
-val engine = Media3P2PEngine(Media3P2PEngineConfig(CoreConfig().apply { swarmId = "..." }))
+val engine = Media3P2PEngine(Media3P2PEngineConfig(CoreConfig()))
 val player = engine.buildPlayer(context, ExoPlayer.Builder(context).setHandleAudioBecomingNoisy(true))
 // Later: release the player first, which loads through the engine until then.
 player.release()

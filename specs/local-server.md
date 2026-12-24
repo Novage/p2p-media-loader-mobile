@@ -1,0 +1,369 @@
+# The local server
+
+The local HTTP server gives P2P to a player that plays a URL and has no place
+for the library's own data source. [scope.md](scope.md) says which players use
+it.
+
+## One more integration
+
+The local server is a player integration, as those for HLS.js, dash.js and
+Shaka in the web library, and as the Media3 one here ([api.md](api.md)). It
+has the same duties, uses the same `Core` calls, and needs nothing more from
+the core.
+
+What differs is where it stands. The other integrations are inside the
+player. The server sees only the player's HTTP requests:
+
+| Duty                                     | Inside the player      | Local server                                     |
+| ---------------------------------------- | ---------------------- | ------------------------------------------------ |
+| Give the core every manifest             | From the player's load | From the player's request, which it also answers |
+| Load segments through the core           | Yes                    | Yes                                              |
+| Give the core the `sidx` of a file       | Yes                    | Yes                                              |
+| Report the playback state                | Reads the player       | Cannot see it: asks the app                      |
+| Place a live player and limit its buffer | Sets the player        | Cannot: gives the app the values                 |
+| Know that the stream changed or stopped  | Sees the player        | Cannot see it: the app says so                   |
+
+So the app does a part of the work that the Media3 engine does itself
+("The API").
+
+## One port for each origin
+
+The server has one port for each origin (scheme, host and port), and the path
+and the query of a local URL are those of the real URL. So a relative or a
+root-relative URL in a manifest is correct as it is: the player resolves it to
+the local port, and the port tells the server the origin. Only a URL that
+names an origin leads the player past the server.
+
+With one port for all origins, the origin would have to be in the path. A
+root-relative URL would then lose it, so the server would have to find and
+rewrite every such URL, also in tags that it does not know, or playback would
+fail.
+
+## What the server rewrites
+
+The server changes as little of a manifest as it can. It rewrites a URL only
+when the URL is absolute (`https://cdn.example/a.ts`, or `//cdn.example/a.ts`)
+and at least one of these is true:
+
+1. It leads to bytes that the core can give to the player: a segment, or the
+   base of segment URLs.
+2. It leads to a manifest that has such URLs: a media playlist, or the next
+   MPD. A player that loads a manifest from the origin also resolves the
+   manifest's relative URLs to the origin, and all its segments go past the
+   server.
+
+A rewrite replaces the origin with the local port of that origin, and keeps
+the path and the query. Every other byte of the manifest stays as the origin
+sent it. The core gets the original manifest with its real URL, so the swarm
+ID and the segment identity are those of every other peer.
+
+| Manifest           | Rewritten                                                                                 | What it leads to                                       |
+| ------------------ | ----------------------------------------------------------------------------------------- | ------------------------------------------------------ |
+| HLS master         | The URI line after `EXT-X-STREAM-INF`                                                     | The playlist of a variant                              |
+| HLS master         | `URI` of `EXT-X-MEDIA` with `TYPE=AUDIO` or `TYPE=VIDEO`                                  | The playlist of an audio or video rendition            |
+| HLS media playlist | The URI line of a segment                                                                 | A segment                                              |
+| MPD                | `BaseURL` of the MPD, a Period, and a video or audio AdaptationSet or its Representations | The base of segment URLs, or the file of `SegmentBase` |
+| MPD                | `media` of a `SegmentTemplate`, and of a `SegmentURL`, of a video or audio AdaptationSet  | Segments                                               |
+| MPD                | `Location`                                                                                | The next MPD                                           |
+
+The list is what the core shares, and the manifests that lead to it. An audio
+or video rendition that no variant uses is rewritten too: the core ignores it,
+and a check for it would add code with no gain.
+
+### What it does not rewrite
+
+Everything else stays as it is, known or not:
+
+- **HLS:** subtitle playlists, I-frame playlists, `EXT-X-MAP`, `EXT-X-PART`,
+  `EXT-X-PRELOAD-HINT`, and keys.
+- **DASH:** URLs inside text, image and trick-mode AdaptationSets,
+  initialization segments (`initialization` of a `SegmentTemplate`,
+  `sourceURL` of `Initialization`), `UTCTiming`, and licence URLs.
+- **DASH index files:** `sourceURL` of `RepresentationIndex`, and the `index`
+  attributes of `SegmentTemplate` and `SegmentURL`. The core does not read
+  them.
+
+The core uses some of these, but does not need the player's request for them.
+It knows an initialization segment and does not share it, and it loads the
+time of `UTCTiming` itself.
+
+A URL that is not rewritten still plays. An absolute one goes to its origin. A
+relative one, such as an initialization segment under a rewritten `BaseURL`,
+comes to the server, which passes the request to the origin as it is. So a
+URL that the server fails to rewrite costs P2P, and never the playback.
+
+## Rules from the other integrations
+
+The server follows the same rules as the Media3 engine ([api.md](api.md),
+"Media3"):
+
+- **A segment that the core cannot load comes from the origin.** When the core
+  fails or aborts a load, the server loads the segment from the origin and
+  answers the same request with it. The core gives a segment whole, so the
+  player has no part of it before that. A failure costs P2P for this request,
+  and never the playback.
+- **The core gets whole playlists.** A player of low-latency HLS can ask for a
+  delta update, with `_HLS_skip` in the query. The core would read it as a
+  whole playlist and number its segments wrongly. So the server removes
+  `_HLS_skip` from the request to the origin, which then gives the whole
+  playlist. It is the only change that the server itself makes to the query of
+  a request.
+
+## Redirects
+
+The server does not follow a redirect of the origin. It gives the redirect to
+the player, with the local URL of the new place, and opens the port of the new
+origin first when it has none.
+
+The player needs this for a manifest: it resolves the manifest's relative URLs
+against the last URL that it asked for. If the server followed the redirect,
+the player would keep the old URL, and the relative URLs would lead to wrong
+places. So a stream that starts with a redirect to a CDN gets P2P as any other.
+
+- **Every request, not manifests only.** A redirect does not say what it leads
+  to. If the server followed the redirect of a manifest that it did not know as
+  one, playback would fail. A redirect that goes to the player always works.
+- **The index is the exception.** The server knows its request
+  (`isSegmentIndex`), and nothing resolves against its URL, so the server
+  follows that redirect itself. The core then gets the index with the URL that
+  the MPD gives.
+- **The core gets both URLs of a manifest:** the one that the player asked for
+  first, and the one after the redirects, as from every integration
+  ([api.md](api.md), "Media3"). The swarm ID comes from the first, so the
+  viewers of a stream meet, whatever CDN each of them is sent to. The server
+  remembers the first URL for each redirect that it gives.
+- **It is always a temporary redirect** (302), whatever the origin's status is:
+  the player must not keep it for a later stream, whose ports are others.
+
+A segment that the core loads has no redirect for the player: the core's own
+request follows it.
+
+## The segment index (`sidx`)
+
+A DASH `SegmentBase` representation is one file, and the `sidx` box in it says
+where each segment is. For the rewrite, the index is as a segment: it is in
+the same file, so the rewrite of `BaseURL` covers it.
+
+For a request, it is not. The core never loads an index. The integration does,
+as in the web library: the server knows the player's request for it with
+`isSegmentIndex`, loads it from the origin, and gives the same bytes to the
+player and to `processSegmentIndex`. So the index is loaded once. Without it,
+the core knows no segments of the stream, and the stream has no P2P.
+
+## DRM and keys
+
+The server has no API for DRM. The player and the app do what they do without
+P2P: the core handles ciphertext only, peers share the segments as the origin
+gives them, and the player decrypts them.
+
+| Request                             | Path                                                                        |
+| ----------------------------------- | --------------------------------------------------------------------------- |
+| A segment                           | Through the core, encrypted                                                 |
+| A Widevine licence                  | From the player to the licence server, whose URL the app sets in the player |
+| A FairPlay key (`skd://`)           | To the app's own code, which the player calls                               |
+| An AES-128 key with an absolute URL | From the player to its origin: the server does not rewrite the URL          |
+| An AES-128 key with a relative URL  | Through the server, which passes it to the origin                           |
+
+`httpRequestSetup` applies only to a request that comes through the server. For
+the others, the app sets a header or a token in the player.
+
+Two rules for a key that comes through the server:
+
+- **The server only passes it on.** It does not keep the key, write it to a log
+  or give it to the core, and no peer gets it.
+- **Another app must not get it.** Every app on the phone can connect to a port
+  of `127.0.0.1`, and the server adds the app's token to its requests to the
+  origin. So the server must refuse a request that does not come from the
+  app's own player.
+
+P2P does not fit content whose segment bytes differ for each viewer, such as
+encryption for each session or a personal watermark: a peer has other bytes for
+the same segment. An app plays such content without the engine.
+
+## The API
+
+`ProxyP2PEngine` (`:proxy`) is the engine for a player that plays a URL, as
+`Media3P2PEngine` is for Media3 ([api.md](api.md)). The app makes the player
+and owns it. The engine gives it a URL to play.
+
+```kotlin
+class MyPlayerAdapter(private val player: MyPlayer) : PlayerAdapter {
+    override fun playbackState() =
+        PlaybackState(bufferAhead = player.bufferedSeconds, rate = player.rate)
+
+    // Optional: for a player that has these settings.
+    override fun setLiveDelay(delay: LiveDelay) {
+        player.setLiveOffset(delay.delay)
+        player.setMaxBuffer(delay.playerBuffer)
+    }
+}
+
+val engine = ProxyP2PEngine(ProxyP2PEngineConfig(CoreConfig()))
+
+val stream = engine.openStream(manifestUrl, MyPlayerAdapter(player))
+player.play(stream.localUrl)
+
+// The player stopped, or the next stream comes. Stop the player first.
+stream.close()
+// The end of the engine.
+engine.close()
+```
+
+`MyPlayer` is any player, with the names that it has for these things.
+
+- **The same as in every engine:** `getConfig()`,
+  `applyDynamicConfig(DynamicProxyP2PEngineConfig(core))`,
+  `addEventListener`, `removeEventListener`, and `close()`, which ends the
+  core and the server.
+- **`openStream(manifestUrl, adapter)`** opens the local port and gives a
+  `ProxyStream`. `manifestUrl` is the real URL of the HLS playlist or the
+  MPD. `adapter` connects the engine to the app's player (below).
+- **`ProxyStream.localUrl`** is the URL for the player. The app always takes
+  it from the stream and never builds it: the port is another one each time.
+- **`ProxyStream.close()`** says that the player no longer plays the stream.
+  The core leaves the swarm, and the stream's ports close. The engine is then
+  ready for the next stream. It has no `destroy()` of its own, because this is
+  what `destroy()` does in the other engines.
+
+`openStream` gives an object, not the URL alone, so that what belongs to a
+stream has a place, and a later addition does not change the call.
+
+### The player adapter
+
+`PlayerAdapter` is what the engine needs from a player and cannot get from its
+requests. An app writes it once for its player, and gives it to each stream. A
+ready integration for a player that uses the local server, such as AVPlayer,
+is an adapter too, and its app writes none.
+
+```kotlin
+public fun interface PlayerAdapter {
+    public fun playbackState(): PlaybackState
+    public fun setLiveDelay(delay: LiveDelay) {}
+}
+```
+
+With no `setLiveDelay`, a lambda is enough:
+`engine.openStream(url) { PlaybackState(...) }`.
+
+- **The adapter is a required argument.** With no playback state, the core
+  takes the buffer as empty, so every request is urgent, and the stream gets
+  little or no P2P. The player would play correctly and nothing would fail, so
+  the app would have no sign of it. An app that had to send the state could
+  forget it. With a required adapter it cannot.
+- **It runs on the thread that called `openStream`,** because most players
+  allow calls from one thread only. The thread must have an event loop (a
+  `Looper` on Android), as the main thread has: `openStream` throws
+  `IllegalStateException` on a thread that has none.
+- **It must be fast:** it reads or sets the player and returns.
+
+**`playbackState()`** gives the seconds buffered ahead of the playhead, and the
+rate, 0 when the player does not play. The engine calls it once a second while
+the stream is open.
+
+**`setLiveDelay(delay)`** gives the player's place in a live stream. The core
+knows how far behind the live edge a player must play, and how much it may
+buffer, so that the segments between them are left to peers. The Media3 engine
+sets both itself. Here the adapter does it, from the `LiveDelay`: `delay`,
+`playerBuffer` and `maxLiveLatency`, all in seconds ([api.md](api.md),
+"Media3", says what each one is for).
+
+- **When it is called:** when the core has the values, and at each change. A
+  stream that is not live never calls it.
+- **It comes after the start:** the core has the values only when the player
+  has loaded the stream's playlist. So the player starts at its own position,
+  and the adapter then moves it. To have the values before the start, the
+  engine would have to load the playlists before it gives the URL, which makes
+  each start slower and doubles these requests.
+- **It is optional.** A player with no such settings still plays, with less
+  P2P on a live stream.
+
+### The swarm ID
+
+**A local URL is never part of a swarm ID.** By default, the original URL
+names the swarm: the real URL of the manifest that the app gives to
+`openStream`, without its query. For
+`https://cdn.example/live/master.m3u8?token=1`, played as
+`http://127.0.0.1:41234/live/master.m3u8?token=1`, it is
+`https://cdn.example/live/master.m3u8`.
+
+A swarm ID with `127.0.0.1` or a local port would differ on each phone and at
+each start, and no two viewers would meet. With the original URL, a phone and a
+browser that play the same URL meet with no setting.
+
+So the server changes each local URL back to the real one before it calls the
+core, for manifests, segments and indexes, and the core never sees a local URL.
+The app's functions in the settings, such as `swarmIdFunction` and
+`segmentFilter`, get real URLs too. A redirect does not change the swarm ID
+("Redirects").
+
+An app sets an ID only when viewers of the same content have different URLs,
+such as one for each region. The web page must set the same ID. An engine plays
+one stream after another, so the app gives the ID of each one with
+`swarmIdFunction` ([api.md](api.md), "Media3", "A swarm for each item"). A
+`swarmId` string is one ID for all the streams of the engine: it is right only
+for an engine that plays one stream.
+
+### Requests to the origin
+
+The server sends a request that the core does not load to the origin, with the
+player's own headers. The app can change it with the core's
+`httpRequestSetup` ([api.md](api.md), "Functions in the settings"): the server
+calls the same function for its requests (manifests, indexes, initialization
+segments, keys and every other one) as the core does for segments. An app
+writes a token header or signs a URL in one place.
+
+- **Which function:** the one that `CoreConfig` has for both stream types,
+  because a request such as one for a manifest belongs to no type. The
+  function of `mainStream` or `secondaryStream` is for the core's segments
+  only.
+- **What it gets:** the real URL of the request in `segmentUrl`, whatever the
+  request is for.
+- **What it gives:** its headers replace the player's of the same name. Its
+  URL is for the request only: the core keeps the URL that the manifest has,
+  so a signed URL does not change the segment identity.
+- **Cookies** need it. The player sees the host `127.0.0.1`, so it does not
+  keep or send the cookies of the origin. An app whose origin needs a cookie
+  sends it as a header.
+
+### One stream at a time
+
+An engine has one open stream. `openStream` closes the stream that is open.
+A player that prepares its next item ahead gets no local URL for it, because
+the next stream would take the core from the one that plays: the app opens the
+next stream when it starts to play it.
+
+### What the app must allow and do
+
+- **Cleartext to `127.0.0.1`.** A local URL is `http`. Android 9 and later
+  blocks it for a player that follows the app's network security config, so
+  the app allows cleartext for `127.0.0.1` there. The library does not change
+  the app's config.
+- **Casting.** A receiver cannot reach the phone's local port. The app gives it
+  the real URL ([scope.md](scope.md)).
+
+### On iOS
+
+The API is the same in Swift, and the server is common code.
+
+```swift
+let engine = ProxyP2PEngine(config: ProxyP2PEngineConfig(core: CoreConfig()))
+let stream = try engine.openStream(manifestUrl: url, adapter: AVPlayerAdapter(player: player))
+player.replaceCurrentItem(with: AVPlayerItem(url: URL(string: stream.localUrl)!))
+```
+
+- **`AVPlayerAdapter` is part of the library.** It reads the loaded time ranges
+  and the rate, and sets the live delay on the player's item. An app with
+  AVPlayer writes no adapter.
+- **An adapter of the app's own** is a class with both methods: Swift does not
+  see the empty `setLiveDelay` of the Kotlin interface, and cannot give a
+  closure for it.
+- **A public function that throws says so with `@Throws`.** Swift then gets an
+  error that it can catch. A Kotlin exception from a function without it ends
+  the app.
+- **The ports after the background.** iOS suspends an app in the background
+  that plays no sound, and can close its listening sockets. The player still
+  has the old local URLs. So when the app comes back, the server opens each
+  port again with the same number.
+- **Cleartext.** App Transport Security is the iOS rule for `http`. An
+  app whose settings block the player's requests to `127.0.0.1` allows them in
+  its `Info.plist`. The library does not change it.

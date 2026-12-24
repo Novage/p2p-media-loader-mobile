@@ -1,0 +1,130 @@
+# To do
+
+Work that is not started, and what must be decided first. Finished work removes
+its entry. A defect, or a gap between the code and a spec, goes in
+[KNOWN-ISSUES.md](KNOWN-ISSUES.md).
+
+## Before v1
+
+### Media3
+
+#### Let an app build the player with the engine's parts
+
+`Media3P2PEngine.buildPlayer` takes the app's `ExoPlayer.Builder` and builds
+the player. That is the simple way, and it stays the main one. Some apps
+cannot use it, or lose settings of their own:
+
+- **The app does not build the player itself.** Media3's
+  `DefaultPreloadManager` or a player library builds it.
+- **The app has settings of its own for a part that the engine replaces.** The
+  engine sets the media source factory, the load control and the bandwidth
+  meter on the builder. The app's own three are lost with no error. The app
+  also cannot reach the engine's media source factory, so it cannot set a DRM
+  session manager provider, a retry policy (`LoadErrorHandlingPolicy`) or CMCD
+  on it.
+
+**To do:** give the three parts as one object, and bind the engine to a player
+that the app built, as `getConfigForHlsJs()` and `bindHls()` do in the web
+library:
+
+```kotlin
+val parts = engine.getPartsForExoPlayer(context, upstream, myLoadControl, myMeter)
+val player = parts.applyTo(ExoPlayer.Builder(context)).build()
+engine.bindPlayer(player)
+```
+
+- `applyTo` sets all three parts, so an app does not forget one.
+- The parts are also fields of the object, for code that sets them itself,
+  such as a player library with setters of its own.
+- The engine's load control and bandwidth meter work on top of the app's, as
+  they do on Media3's defaults now.
+- `buildPlayer` stays, and is these three steps, so there is one
+  implementation.
+- The documentation says that an app which leaves a part out gets less P2P or
+  a wrong choice of quality, with no error.
+
+**Not included:** a player that is already built. ExoPlayer fixes its load
+control and its bandwidth meter at `build()`, so such a player would play with
+P2P, but with no limit of its live buffer and with a wrong bandwidth.
+
+#### Play items that are not HLS or DASH
+
+The engine's media source factory makes HLS and DASH sources only. An item of
+another type, such as an MP4 trailer in a playlist of HLS items, fails.
+
+**To do:** make the source of such an item with Media3's
+`DefaultMediaSourceFactory`, over the app's `upstream`. The item then plays
+without P2P.
+
+**Not included:** side-loaded subtitles, clipping and ads of an HLS or a DASH
+item, which `DefaultMediaSourceFactory` also adds (KNOWN-ISSUES.md,
+"`Media3P2PEngine` makes HLS and DASH sources only").
+
+### A memory limit for a phone
+
+The core keeps the segments in memory, up to `segmentMemoryStorageLimit`. With
+no setting, the limit on Android is 1024 MiB, because the core takes our user
+agent for an Android WebView ([specs/engine.md](specs/engine.md)). On VOD the
+core loads up to 100 minutes ahead of the player, and less as the storage
+fills. So a long VOD can use much of that memory, and the system can stop the
+app.
+
+**To do:** measure the memory of a long VOD on real phones, also one with
+little memory, and set a lower default in the library. The default can depend
+on the memory of the phone. A limit that the app sets wins.
+
+**To decide:** the value. A lower limit keeps fewer segments for the peers.
+
+### Documentation for the people who use the library
+
+The repository has specs, which explain the design to the people who change the
+library. It has no documentation for an app developer.
+
+**To decide:** what to write, and whether to publish it on the web. A proposal:
+
+- **Guides,** short and by task: add the library to an app, play with Media3,
+  play with another player through the local server, play in the background,
+  the settings, what to check when there is no P2P.
+- **An API reference,** made from the KDoc comments in the code with Dokka.
+  The public API has these comments already.
+- **Published on GitHub Pages,** one folder for each minor version, as the
+  [web library's documentation](https://novage.github.io/p2p-media-loader/docs/v5.1/)
+  is. An app on an older version then still finds its own documentation.
+- **iOS:** the reference for Swift needs its own choice, because Dokka shows
+  the Kotlin API, not the one that Swift sees.
+
+The guides are written when the public API is final. The reference can be set up
+earlier.
+
+## After v1
+
+### A disk storage for segments
+
+On the web, an app can give the core its own segment storage with
+`customSegmentStorageFactory`. The Kotlin API does not have this setting
+([KNOWN-ISSUES.md](KNOWN-ISSUES.md), "The API is not complete"). A disk storage
+is useful for VOD: a phone keeps more segments for its peers and uses less
+memory. Live needs it little, because the core keeps only a short part behind
+the player.
+
+**To do:** a disk storage that is ready to use, in the library, with a folder
+and a size limit as its settings. It works with every integration, and the core
+does not change:
+
+- The list of the segments stays in JS, because the core needs an answer at
+  once from `hasSegment`, `getStoredSegmentIds` and `getUsage`.
+- Only the bytes go to Kotlin, to write, read and delete a file. The core
+  already waits for the methods that write and read a segment.
+- The files are in the app's private folder, because the segments of a stream
+  with no encryption are readable. The library deletes them when the stream
+  closes, and at the next start after a crash.
+
+**To decide:**
+
+- Whether an app can also write a storage of its own in Kotlin. The core's
+  thread would wait for each method that must answer at once.
+- Whether the segments stay for the next play of the same stream. The core
+  must then find them again, and they need an age limit.
+
+**To check:** the battery use, the writes to the flash storage, and whether the
+disk is fast enough for the player and the peers at the same time.

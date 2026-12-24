@@ -127,11 +127,11 @@ symlink needs `core.symlinks=true`.
 
 ## Things that are deliberate, not oversights
 
-- **The local server gives P2P to relative URLs only.** Through the server, a
-  resource that a manifest names with a relative or root-relative URL reaches
-  the core; one named with an absolute URL plays without P2P, and the library
-  does not rewrite manifests. A data source sees every URL. See
-  [`specs/scope.md`](specs/scope.md).
+- **The local server rewrites as little of a manifest as it can:** only the
+  absolute URLs that the core needs. A URL that it does not rewrite, such as
+  one for subtitles, goes to the origin: this costs P2P for that request, never
+  the playback. See [`specs/local-server.md`](specs/local-server.md), "What
+  the server rewrites".
 - **A request the core does not recognise goes to the network.** This is
   normal operation, not an error path. A disagreement between the core's parse
   and the player's must cost P2P for that request, never the playback.

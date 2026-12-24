@@ -44,9 +44,11 @@ data source.
 one port for each origin, and the app gives the player a local URL for the
 manifest in place of the real one. A relative or root-relative URL in a
 manifest resolves against the local URL, so the player requests it from the
-local server, which passes it to the library. An absolute URL resolves to the
-origin, so the player requests it from the origin directly, and the library
-never sees that request. This is the way for any player that plays a URL.
+local server, which passes it to the library. An absolute URL would lead the
+player to the origin directly, so the server rewrites the absolute URLs that
+P2P needs to local ones before it gives the manifest to the player. This is the
+way for any player that plays a URL. [local-server.md](local-server.md) has its
+design.
 
 ## Players
 
@@ -98,21 +100,18 @@ it:
 
 - **Through a data source,** every URL in a manifest gets P2P, relative and
   absolute.
-- **Through the local server,** only media playlists, MPD resources and
-  segments that the manifest names with relative or root-relative URLs, on
-  the origin of the manifest. A stream that names them with absolute URLs
-  plays without P2P. The library does not rewrite manifests; a rewrite of the
-  absolute URLs is the one way to give such streams P2P through the server,
-  and it is outside the scope. A manifest that redirects to another origin
-  plays without P2P through the server for the same reason: its relative URLs
-  resolve to the new origin, which has no local port.
+- **Through the local server,** the same URLs, relative and absolute: the
+  server rewrites the absolute URLs of segments, and of the playlists and MPDs
+  that lead to them ([local-server.md](local-server.md), "What the server
+  rewrites"), and gives the player a redirect of the origin with a local URL.
 
 ### What plays without P2P
 
 These play as they would without the library:
 
 - a request the core does not recognise;
-- through the local server, a request to an absolute URL;
+- through the local server, a request to an absolute URL that the server does
+  not rewrite, such as one for subtitles: it goes to the origin directly;
 - AirPlay and other casting: the receiver cannot reach a local server on the
   phone, so the integration gives the receiver the original URL;
 - key and licence requests.
@@ -150,8 +149,6 @@ policy.
 ## Outside the scope
 
 - DASH on iOS.
-- Through the local server: absolute URLs in manifests, and manifests that
-  redirect to another origin.
 - P2P while casting.
 - Downloads for offline playback.
 - Ready integrations for players other than Media3 and AVPlayer, ExoPlayer 2.x
