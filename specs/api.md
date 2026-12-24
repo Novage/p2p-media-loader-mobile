@@ -138,12 +138,12 @@ are dynamic in JS too: `applyDynamicConfig` can set or replace them, and
 - **`validateP2PSegment`** (`P2PSegmentValidator`): for each download that
   holds a peer's bytes, with `P2PSegmentContext(url, byteRange, data)`;
   false (or a throw) closes the connection to that peer.
-- **Where they run:** on a thread pool of the core's (`p2pml-functions`),
-  not on the core's thread: they can take their time, as an async JS
+- **Where they run:** on background threads, at most 64 at once, not on the
+  core's thread: they can take their time, as an async JS
   function does, and a call to `Core` from them does not deadlock. A
   function must return, such as with a timeout on its own I/O: one that
   never returns holds its thread, and the core, which tries again, starts a
-  new call on a new thread. The core waits for the answer as for a Promise,
+  new call on another one. The core waits for the answer as for a Promise,
   with no time limit. The JS abort signal does not reach the function: the
   core drops a late answer, as in JS. `close()` does not interrupt a
   function that runs. A throw is handled as for the synchronous functions.
@@ -160,15 +160,15 @@ The function setting `customSegmentStorageFactory` is not in the API
 
 ## Where Kotlin differs from JS
 
-- **Blocking calls:** each Kotlin call that gives a value blocks its thread
-  until the engine's thread answers, also where JS answers at once
-  (`getConfig`, `getStreams`, `getStream`, `hasSegment`,
-  `isSegmentLoadable`): call them from a player's loading thread or another
-  worker thread, never from the main thread or the engine's.
-  `loadSegment` throws `CoreRequestError` (an `IOException`) with the JS
-  error's `type`, `"failed"` or `"aborted"`, where JS rejects. An interrupt
-  of the waiting thread aborts the load and throws `InterruptedIOException`;
-  the interrupt stays set.
+- **Suspending calls:** each Kotlin call that gives a value is a `suspend`
+  function, which Swift sees as `async`: it suspends until the engine's
+  thread answers, also where JS answers at once (`getConfig`, `getStreams`,
+  `getStream`, `hasSegment`, `isSegmentLoadable`). It holds no thread, so it
+  can be called from the main thread. `loadSegment` throws `CoreRequestError`
+  with the JS error's `type`, `"failed"` or `"aborted"`, where JS rejects. A
+  cancel of the caller's coroutine ends the wait, and aborts the load of
+  `loadSegment`. A player that loads on threads of its own, such as Media3,
+  waits with `runBlocking`: an interrupt of the thread then cancels the call.
 - **`close()`:** the core runs in a JS engine with a thread of its own (see
   [engine.md](engine.md)), which JS's garbage collector would end. `Core` is
   `AutoCloseable`: `close()` ends the engine, and every open call fails.
@@ -190,13 +190,14 @@ The function setting `customSegmentStorageFactory` is not in the API
   the core derives them (from the live window, and from the platform).
   JSON has no `undefined`, so after `applyDynamicConfig` sets one of them,
   the core keeps a value until it closes.
-- **Java:** `getConfig`, `processManifest`, `isSegmentLoadable`,
-  `getStreams`, `getStream`, `hasSegment` and `loadSegment` declare their
-  exceptions (`InterruptedIOException`, and `IOException` for `loadSegment`),
-  and the calls with defaults at the end have overloads (`@JvmOverloads`).
-  `processManifest` has none: its overload would be `(url, data)`, which
-  reads as `(url, requestedUrl)`; from Java, `requestedUrl` is null when there
-  was no redirect.
+- **Swift:** each call that can throw declares its exceptions (`@Throws`),
+  which Swift gets as an `Error`: one that is not declared ends the app.
+- **Java:** a `suspend` function takes a `Continuation` in Java, so an app
+  uses the core's calls that give a value from Kotlin. `Media3P2PEngine` has
+  none: its `getConfig()` blocks, so call it off the main thread. The calls
+  with defaults at the end have overloads (`@JvmOverloads`), except
+  `processManifest`: its overload would be `(url, data)`, which reads as
+  `(url, requestedUrl)`.
 - **Threads:** every call can come from any thread; the core's work is on
   the engine thread.
 - **Events:** the key of an event is an object with its JS name, of
@@ -206,16 +207,16 @@ The function setting `customSegmentStorageFactory` is not in the API
   JS details are arguments, give an object too (`ChunkDownloadedDetails`,
   `ChunkUploadedDetails`). An error or a warning is an `EventError`, with
   the JS class's `name`, its `type`, its `message`, a `RequestError`'s
-  `timestamp`, and its `cause`. The listeners run in order on a thread of
-  the library's (`p2pml-events`), never on the engine thread, so that they
+  `timestamp`, and its `cause`. The listeners run one at a time, in
+  order, on a background thread, never on the engine thread, so that they
   can call the core and take their time; an app that updates its UI posts to
   its main thread. As in JS, the listeners stay across `destroy()`, a
   listener added twice is called twice, and one that throws stops no other
   (the engine's log has it). The listeners of an event are the ones that it
-  has when the event thread delivers it: a listener added late can get an
+  has when the event is delivered: a listener added late can get an
   event that was already on its way, and one removed can still get such an
-  event. `close()` drops the events that the event thread has not started to
-  deliver; the one that it delivers then still reaches all its listeners. The
+  event. `close()` drops the events whose delivery has not started; the one that is
+  delivered then still reaches all its listeners. The
   engine forwards an event from JS only while it has a listener: an event that
   no app listens to costs nothing. With no core, nothing calls a listener.
 

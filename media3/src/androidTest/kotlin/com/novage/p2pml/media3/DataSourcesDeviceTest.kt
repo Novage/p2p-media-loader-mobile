@@ -194,14 +194,14 @@ class DataSourcesDeviceTest {
         assertEquals(MEDIA, String(bytes))
         assertEquals(url("/hls/media.m3u8"), uri.toString())
         // Its segments resolve against the URL after the redirect.
-        assertTrue(core.isSegmentLoadable(url("/hls/seg0.ts")))
+        assertTrue(core.canLoad(url("/hls/seg0.ts")))
     }
 
     @Test
     fun aSourceWithoutTheCoreKeepsItsPlaylistsAndLoadsFromUpstream() {
         link.isServed = false
         read(C.DATA_TYPE_MANIFEST, "/r/media.m3u8")
-        assertEquals(emptyList(), core.getStreams(), "not for the core")
+        assertEquals(emptyList(), blocking { core.getStreams() }, "not for the core")
         // Kept for a hand-over, by the URL asked for, with its URL after the redirect.
         val kept = assertNotNull(link.kept[url("/r/media.m3u8")])
         assertEquals(url("/hls/media.m3u8"), kept.url)
@@ -220,7 +220,7 @@ class DataSourcesDeviceTest {
         read(C.DATA_TYPE_MANIFEST, "/hls/media.m3u8?_HLS_msn=5&_HLS_skip=YES&a=b%20c")
         val queries = requests.filter { it.path == "/hls/media.m3u8" }.map { it.query }
         assertEquals(listOf<String?>("_HLS_msn=5&a=b%20c"), queries)
-        assertTrue(core.isSegmentLoadable(url("/hls/seg0.ts")))
+        assertTrue(core.canLoad(url("/hls/seg0.ts")))
         // Kept with no parameters of a blocking reload: each reload replaces the last.
         assertEquals(setOf(url("/hls/media.m3u8?a=b%20c")), link.kept.keys)
     }
@@ -234,7 +234,7 @@ class DataSourcesDeviceTest {
         awaitUntil("upstream requests /hls/slow.m3u8") { agentsOf("/hls/slow.m3u8").isNotEmpty() }
         loader.interrupt()
         result.get(TIMEOUT_SECONDS, TimeUnit.SECONDS)
-        assertFalse(core.isSegmentLoadable(url("/hls/slow0.ts")))
+        assertFalse(core.canLoad(url("/hls/slow0.ts")))
     }
 
     @Test
@@ -252,7 +252,7 @@ class DataSourcesDeviceTest {
                 source.close()
             }
             val segmentUrl = Uri.fromFile(File(context.cacheDir, "seg0.ts")).toString()
-            assertFalse(core.isSegmentLoadable(segmentUrl))
+            assertFalse(core.canLoad(segmentUrl))
         } finally {
             playlist.delete()
         }
@@ -396,7 +396,7 @@ class DataSourcesDeviceTest {
     fun aSegmentBaseIndexLoadsWholeAndReachesTheCore() {
         giveMpd()
         val video = url("/dash/video.mp4")
-        assertFalse(core.isSegmentLoadable(video, FIRST_SUBSEGMENT), "before the index")
+        assertFalse(core.canLoad(video, FIRST_SUBSEGMENT), "before the index")
         // Media3 loads the init segment and the index in one request.
         assertContentEquals(
             VIDEO.copyOf(INIT_AND_INDEX.length().toInt()),
@@ -406,7 +406,7 @@ class DataSourcesDeviceTest {
         val index = link.keptIndexes.single()
         assertEquals(video to INIT_AND_INDEX, index.url to index.range, "kept for the hand-over")
         assertEquals(2, link.manifests.last().streams.single().segmentCount, "the core's answer")
-        assertTrue(core.isSegmentLoadable(video, FIRST_SUBSEGMENT), "after the index")
+        assertTrue(core.canLoad(video, FIRST_SUBSEGMENT), "after the index")
         // A segment of it, then, through the core.
         assertContentEquals(
             VIDEO.copyOfRange(FIRST_SUBSEGMENT.start.toInt(), FIRST_SUBSEGMENT.end.toInt() + 1),
@@ -424,7 +424,7 @@ class DataSourcesDeviceTest {
         readChunk(INIT_AND_INDEX)
         assertEquals(1, link.keptIndexes.size, "kept for the hand-over")
         assertEquals(answers, link.manifests.size, "not given to the core")
-        assertFalse(core.isSegmentLoadable(url("/dash/video.mp4"), FIRST_SUBSEGMENT))
+        assertFalse(core.canLoad(url("/dash/video.mp4"), FIRST_SUBSEGMENT))
     }
 
     @Test

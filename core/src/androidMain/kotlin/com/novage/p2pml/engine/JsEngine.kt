@@ -16,7 +16,7 @@ import java.util.concurrent.TimeUnit
  * `WebSocket` over [SharedHttpClient]. Console lines and uncaught JS errors go to [log]. See
  * specs/engine.md.
  */
-internal class JsEngine(userAgent: String, internal val log: JsLog = JsLog.logcat) {
+internal class JsEngine(userAgent: String, private val log: JsLog = JsLog.logcat) : CoreEngine {
     private val lock = Any()
     // The requests of fetch. Before the thread starts: the engine thread uses it.
     private val http =
@@ -36,8 +36,7 @@ internal class JsEngine(userAgent: String, internal val log: JsLog = JsLog.logca
     // it to zero.
     private var handle: Long = NativeEngine.create(userAgent.encodeToByteArray())
 
-    /** The player bridge: the core of this engine's player. */
-    val player =
+    override val player =
         CoreSession(
             port = { name, id, texts, data, notTaken ->
                 // Encoded on the caller's thread, not the engine's.
@@ -95,7 +94,9 @@ internal class JsEngine(userAgent: String, internal val log: JsLog = JsLog.logca
      * the runtime and the pending timers, drops the pending tasks, and ends. Closing again does
      * nothing.
      */
-    fun close() = withHandle(Unit) { NativeEngine.close(it) }
+    override fun close() = withHandle(Unit) { NativeEngine.close(it) }
+
+    override fun warn(message: String) = log.write(JsLog.Level.WARN, message)
 
     /** Waits until the engine thread has freed the engine and ended. For tests. */
     internal fun awaitClosed(timeout: Long, unit: TimeUnit): Boolean {

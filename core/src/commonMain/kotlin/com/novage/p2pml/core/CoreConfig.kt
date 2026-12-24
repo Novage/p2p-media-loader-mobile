@@ -1,8 +1,14 @@
 package com.novage.p2pml.core
 
+import kotlin.jvm.JvmOverloads
 import kotlin.reflect.KMutableProperty1
-import org.json.JSONArray
-import org.json.JSONObject
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
 
 /**
  * The settings of a stream that the core can change while it runs, as the JS core's
@@ -144,13 +150,13 @@ private val DOUBLES: List<KMutableProperty1<DynamicStreamConfig, Double?>> =
  * [DynamicCoreConfig]'s stream goes without its others, which JS does not all ignore in a change.
  *
  * @throws IllegalArgumentException when a config has both [StreamConfig.swarmId] and
- *   [StreamConfig.swarmIdFunction].
+ *   [StreamConfig.swarmIdFunction], or a number that is not finite, which JSON cannot give.
  */
 internal fun DynamicStreamConfig.toJson(
     functions: FunctionTable,
     static: Boolean = true,
-): JSONObject {
-    val json = JSONObject()
+): JsonObject {
+    val json = JsonFields()
     for (field in BOOLEANS + INTS + LONGS + DOUBLES) {
         json.putOpt(field.name, field.get(this))
     }
@@ -161,7 +167,7 @@ internal fun DynamicStreamConfig.toJson(
         require(swarmId == null || swarmIdFunction == null) {
             "A config has both swarmId and swarmIdFunction"
         }
-        json.putOpt("announceTrackers", announceTrackers?.let(::JSONArray))
+        json.putOpt("announceTrackers", announceTrackers?.toJson())
         json.putOpt("swarmId", swarmId ?: swarmIdFunction?.let { functions.marker(it) })
         json.putOpt("streamIdBuilder", streamIdBuilder?.let { functions.marker(it) })
         json.putOpt("segmentFilter", segmentFilter?.let { functions.marker(it) })
@@ -181,35 +187,62 @@ internal fun DynamicStreamConfig.toJson(
             json.putOpt("secondaryStream", secondaryStream?.toJson(functions, static = false))
         }
     }
-    return json
+    return json.toObject()
 }
 
-private fun RtcConfig.toJson() =
-    JSONObject()
-        .put(
-            "iceServers",
-            JSONArray(
-                iceServers.map { server ->
-                    JSONObject()
-                        .put("urls", JSONArray(server.urls))
-                        .putOpt("username", server.username)
-                        .putOpt("credential", server.credential)
+/** The fields of a JSON object, without the ones that are null. */
+private class JsonFields {
+    private val fields = LinkedHashMap<String, JsonElement>()
+
+    /** Puts [value]: a JSON element, a text, a number or a Boolean. Nothing for null. */
+    fun putOpt(name: String, value: Any?) {
+        fields[name] =
+            when (value) {
+                null -> return
+                is JsonElement -> value
+                is String -> JsonPrimitive(value)
+                is Boolean -> JsonPrimitive(value)
+                is Number -> {
+                    // JsonPrimitive takes NaN, and its text is then not JSON.
+                    require(value.toDouble().isFinite()) { "$name is not finite: $value" }
+                    JsonPrimitive(value)
                 }
-            ),
-        )
+                else -> error("Not a value of JSON: $name")
+            }
+    }
+
+    fun toObject() = JsonObject(fields)
+}
+
+private fun List<String>.toJson() = JsonArray(map(::JsonPrimitive))
+
+private fun RtcConfig.toJson() = buildJsonObject {
+    put(
+        "iceServers",
+        JsonArray(
+            iceServers.map { server ->
+                buildJsonObject {
+                    put("urls", server.urls.toJson())
+                    server.username?.let { put("username", JsonPrimitive(it)) }
+                    server.credential?.let { put("credential", JsonPrimitive(it)) }
+                }
+            }
+        ),
+    )
+}
 
 /**
  * Sets the fields that [json] has; a field it does not have stays null. A function is its marker of
  * [functions].
  */
-internal fun <T : StreamConfig> T.readFrom(json: JSONObject, functions: FunctionTable): T {
-    for (field in BOOLEANS) field.set(this, json.value(field.name) as? Boolean)
-    for (field in INTS) field.set(this, (json.value(field.name) as? Number)?.toInt())
-    for (field in LONGS) field.set(this, (json.value(field.name) as? Number)?.toLong())
-    for (field in DOUBLES) field.set(this, (json.value(field.name) as? Number)?.toDouble())
-    announceTrackers = (json.value("announceTrackers") as? JSONArray)?.strings()
-    rtcConfig = (json.value("rtcConfig") as? JSONObject)?.toRtcConfig()
-    swarmId = json.value("swarmId") as? String
+internal fun <T : StreamConfig> T.readFrom(json: JsonObject, functions: FunctionTable): T {
+    for (field in BOOLEANS) field.set(this, json.booleanOrNull(field.name))
+    for (field in INTS) field.set(this, json.numberOrNull(field.name)?.toInt())
+    for (field in LONGS) field.set(this, json.numberOrNull(field.name)?.toLong())
+    for (field in DOUBLES) field.set(this, json.numberOrNull(field.name))
+    announceTrackers = json.arrayOrNull("announceTrackers")?.strings()
+    rtcConfig = json.objectOrNull("rtcConfig")?.toRtcConfig()
+    swarmId = json.stringOrNull("swarmId")
     swarmIdFunction = functions.functionOf(json.value("swarmId")) as? SwarmIdFunction
     streamIdBuilder = functions.functionOf(json.value("streamIdBuilder")) as? StreamIdBuilder
     segmentFilter = functions.functionOf(json.value("segmentFilter")) as? SegmentFilter
@@ -217,58 +250,40 @@ internal fun <T : StreamConfig> T.readFrom(json: JSONObject, functions: Function
     validateP2PSegment =
         functions.functionOf(json.value("validateP2PSegment")) as? P2PSegmentValidator
     if (this is CoreConfig) {
-        segmentMemoryStorageLimit = (json.value("segmentMemoryStorageLimit") as? Number)?.toDouble()
-        trackerClientVersionPrefix = json.value("trackerClientVersionPrefix") as? String
-        mainStream =
-            (json.value("mainStream") as? JSONObject)?.let {
-                StreamConfig().readFrom(it, functions)
-            }
+        segmentMemoryStorageLimit = json.numberOrNull("segmentMemoryStorageLimit")
+        trackerClientVersionPrefix = json.stringOrNull("trackerClientVersionPrefix")
+        mainStream = json.objectOrNull("mainStream")?.let { StreamConfig().readFrom(it, functions) }
         secondaryStream =
-            (json.value("secondaryStream") as? JSONObject)?.let {
-                StreamConfig().readFrom(it, functions)
-            }
+            json.objectOrNull("secondaryStream")?.let { StreamConfig().readFrom(it, functions) }
     }
     return this
 }
 
 // The settings of the core, in the shape of the JS core's `getConfig()`: the common settings, and
 // for each stream type its stream settings, its own over the ones for both.
-internal fun JSONObject.inConfigShape(): JSONObject {
+internal fun JsonObject.inConfigShape(): JsonObject {
     val common = setOf("segmentMemoryStorageLimit", "trackerClientVersionPrefix")
-    val types = listOf("mainStream", "secondaryStream")
-    val shaped = JSONObject()
-    val forBoth = JSONObject()
-    for (key in keys()) {
-        when (key) {
-            in common -> shaped.put(key, get(key))
-            !in types -> forBoth.put(key, get(key))
-        }
-    }
-    for (type in types) {
-        val stream = JSONObject(forBoth.toString())
-        optJSONObject(type)?.let { own -> for (key in own.keys()) stream.put(key, own.get(key)) }
-        shaped.put(type, stream)
-    }
-    return shaped
+    val types = setOf("mainStream", "secondaryStream")
+    val forBoth = filterKeys { it !in common && it !in types }
+    return JsonObject(
+        filterKeys { it in common } +
+            types.associateWith { JsonObject(forBoth + objectOrNull(it).orEmpty()) }
+    )
 }
 
-// A field's value; null when it is absent or JSON null.
-internal fun JSONObject.value(name: String): Any? = opt(name)?.takeIf { it != JSONObject.NULL }
-
-private fun JSONArray.strings() = List(length()) { getString(it) }
+private fun JsonArray.strings() = map { it.jsonPrimitive.content }
 
 // `urls` is a string or a list of strings, as in RTCIceServer.
-private fun JSONObject.toRtcConfig(): RtcConfig {
-    val servers = value("iceServers") as? JSONArray ?: JSONArray()
-    return RtcConfig(
-        List(servers.length()) { index ->
-            val server = servers.getJSONObject(index)
-            val urls = server.value("urls")
+private fun JsonObject.toRtcConfig() =
+    RtcConfig(
+        arrayOrNull("iceServers").orEmpty().map { element ->
+            val server = element.jsonObject
             IceServer(
-                urls = (urls as? JSONArray)?.strings() ?: listOfNotNull(urls as? String),
-                username = server.value("username") as? String,
-                credential = server.value("credential") as? String,
+                urls =
+                    server.arrayOrNull("urls")?.strings()
+                        ?: listOfNotNull(server.stringOrNull("urls")),
+                username = server.stringOrNull("username"),
+                credential = server.stringOrNull("credential"),
             )
         }
     )
-}

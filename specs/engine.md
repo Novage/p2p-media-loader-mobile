@@ -22,10 +22,11 @@ the rules for the code that calls it.
 | WebRTC's library, libdatachannel         | `native/cmake/deps.cmake` (the downloaded sources), `native/test/rtc_test.c`               |
 | WebRTC: the peers, over libdatachannel   | `native/src/rtc.h`, `native/src/rtc.c`, `native/src/polyfills/webrtc.js`                   |
 | The player bridge: the core of a player  | `native/src/player.h`, `native/src/player.c`, `native/src/polyfills/player.js`             |
-| The player bridge for Kotlin             | `core/src/androidMain/…/player/CoreSession.kt`                                             |
-| The public Core and its settings         | `core/src/androidMain/…/core/Core.kt`, `CoreConfig.kt` (see [api.md](api.md))              |
+| The player bridge for Kotlin             | `core/src/commonMain/…/player/CoreSession.kt`                                              |
+| The public Core and its settings         | `core/src/commonMain/…/core/Core.kt`, `CoreConfig.kt` (see [api.md](api.md))               |
 | The JNI glue, nothing else               | `native/src/jni.c`                                                                         |
-| The engine for Kotlin                    | `core/src/androidMain/…/engine/JsEngine.kt`                                                |
+| The engine, as the public Core uses it   | `core/src/commonMain/…/engine/CoreEngine.kt`                                               |
+| The engine for Kotlin, on Android        | `core/src/androidMain/…/engine/JsEngine.kt`                                                |
 
 The engine is plain C, so that iOS calls the same code through cinterop, and
 native libraries such as libdatachannel call it with no JNI. The C code,
@@ -486,7 +487,7 @@ playback state.
   `{name, type, message, timestamp, cause}`: JSON would drop its `message`,
   which is not enumerable. An exception while the glue serializes an event
   is reported, never thrown into the core. `Core` gives the details to its
-  listeners on its event thread (specs/api.md, "Events").
+  listeners on a background thread (specs/api.md, "Events").
 - **The platform's functions,** from JS to Kotlin, with an answer: the JS
   function of `n` calls the native `playerCall(n, json)` with its argument
   as JSON, and the engine calls the client's `call` (`PlayerSink.call` in
@@ -504,8 +505,8 @@ playback state.
   native `playerCallAsync(n, id, json, bytes)`, with the segment's
   `ArrayBuffer` for the validator, copied once into a Kotlin `ByteArray`.
   The engine calls the client's `call_async` (`PlayerSink.callAsync`) on the
-  engine thread, with no wait. Kotlin runs the function on a pool of the
-  core's and answers later with the event `answer(id, json)`, as `call`'s
+  engine thread, with no wait. Kotlin runs the function on a
+  background thread and answers later with the event `answer(id, json)`, as `call`'s
   answer, which resolves or rejects the Promise. An answer after the close
   is dropped; a Promise left open ends with the engine. The glue turns the
   setup's `{url, headers}` into a fetch `Request`, with the abort signal and
@@ -516,8 +517,9 @@ playback state.
 - **The close:** an engine that closes answers nothing more. `JsEngine`
   fails every open call when its thread ends, and a call that comes after
   the close fails at once: no caller waits for an engine that has gone.
-- **A wait** blocks the caller's thread, not the engine's; an interrupt of
-  that thread ends the wait (`InterruptedIOException`).
+- **A wait** suspends the caller's coroutine and holds no thread. A cancel of
+  that coroutine ends the wait; for a load, it also posts `abort`, after the
+  `load`.
 
 ## Modules
 

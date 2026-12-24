@@ -45,6 +45,18 @@ that describes the behaviour, not here.
   as x86: its first `JsEngine` throws `UnsatisfiedLinkError`, and each later
   one `NoClassDefFoundError`. `Core` then has no core: the player loads every
   request itself and plays without P2P (specs/api.md).
+- **No engine on iOS.** `Core` compiles for iOS, but it has no engine there
+  (`newCoreEngine()` gives null): it loads nothing, and a player plays
+  without P2P. `JsEngine`, the Kotlin side of the engine, is in `androidMain`
+  with its JNI calls. A fix calls the same C code through cinterop, moves what
+  both platforms share of `JsEngine` to `commonMain`, and gives Ktor its Darwin
+  engine. The build compiles the common code for iOS and runs no test there: the
+  tests need Xcode.
+- **`tools/node-peer` can end on Node 26.** On Node 26.14.0, a run on BBB live
+  ended after about 25 s with an unhandled `error` event of Node's own HTTP/2
+  client (`InformationalError: socket idle timeout`, `UND_ERR_INFO`, from
+  `undici`). Seen once; the cause in Node is not known, and Node 24 was not
+  tried. The tool is a peer for tests: the library does not use Node.
 - **The API is not complete.** `Core`'s settings do not have the JS
   function setting `customSegmentStorageFactory`
   (specs/api.md, "Functions in the settings"). There is no `:proxy` module

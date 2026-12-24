@@ -1,13 +1,12 @@
 package com.novage.p2pml.core
 
-import com.novage.p2pml.engine.JsEngine
-import com.novage.p2pml.engine.JsLog
+import com.novage.p2pml.engine.CoreEngine
+import com.novage.p2pml.engine.newCoreEngine
 import com.novage.p2pml.player.Answer
 import com.novage.p2pml.player.CoreSession
-import java.io.IOException
-import java.io.InterruptedIOException
-import org.json.JSONArray
-import org.json.JSONObject
+import kotlin.coroutines.cancellation.CancellationException
+import kotlin.jvm.JvmOverloads
+import kotlinx.serialization.json.jsonObject
 
 /** A byte range of a segment, as the JS core's `ByteRange`: [start] to [end], inclusive. */
 public data class ByteRange(public val start: Long, public val end: Long)
@@ -46,48 +45,39 @@ public class SegmentResponse(
  * A load that the core did not finish, as the JS core's `CoreRequestError`: [type] is the JS
  * error's type, such as `"failed"` or `"aborted"`.
  */
-public class CoreRequestError(public val type: String, message: String) : IOException(message)
+public class CoreRequestError(public val type: String, message: String) : Exception(message)
 
 /**
  * The P2P Media Loader core, with the JS core's calls, names and meanings (specs/api.md). A player
  * integration gives it every manifest and loads its segments through it. Any thread. Each call that
- * gives a value blocks its thread until the core's thread answers, also where JS answers at once
- * (such as [getStreams] or [hasSegment]), so call them off the main thread.
+ * gives a value suspends until the core's thread answers, also where JS answers at once (such as
+ * [getStreams] or [hasSegment]).
  *
  * The core runs in a JS engine with a thread of its own: [close] ends it. The synchronous functions
  * of its settings run on that thread: a call that waits for the core throws [IllegalStateException]
- * there, and a wait for the core on another thread stops the core for good. The async ones run on a
- * pool of the core's. Without the library's native code (on 32-bit x86, see KNOWN-ISSUES.md), there
- * is no core: no segment is loadable, the functions are never called, and the player loads every
+ * there, and a wait for the core on another thread stops the core for good. The async ones run on
+ * background threads. Without an engine (on iOS, and on 32-bit x86: see KNOWN-ISSUES.md), there is
+ * no core: no segment is loadable, the functions are never called, and the player loads every
  * request itself.
  *
  * @throws IllegalArgumentException when a config of [CoreConfig] has both `swarmId` and
- *   `swarmIdFunction`.
+ *   `swarmIdFunction`, or a number that is not finite.
  */
 // The JS core's calls, one function each.
 @Suppress("TooManyFunctions")
-public class Core internal constructor(config: CoreConfig, newEngine: () -> JsEngine) :
-    AutoCloseable {
+public class Core
+@Throws(IllegalArgumentException::class)
+internal constructor(config: CoreConfig, newEngine: () -> CoreEngine?) : AutoCloseable {
     @JvmOverloads
-    public constructor(
-        config: CoreConfig = CoreConfig()
-    ) : this(config, { JsEngine(libraryUserAgent()) })
+    @Throws(IllegalArgumentException::class)
+    public constructor(config: CoreConfig = CoreConfig()) : this(config, ::newCoreEngine)
 
     // The functions of the settings, which the JSON names by number, with the threads of the async
     // ones.
     private val functions =
-        FunctionTable(
-            failed = { e ->
-                engine?.log?.write(JsLog.Level.WARN, "An async function's answer was lost: $e")
-            }
-        )
+        FunctionTable(failed = { e -> engine?.warn("An async function's answer was lost: $e") })
     private val config = config.toJson(functions).toString()
-    private val engine: JsEngine? =
-        try {
-            newEngine()
-        } catch (_: LinkageError) {
-            null
-        }
+    private val engine: CoreEngine? = newEngine()
     // With no engine, a session that takes no call: each call fails at once, as after a close.
     private val session: CoreSession =
         engine?.player ?: CoreSession({ _, _, _, _, notTaken -> notTaken() })
@@ -98,7 +88,7 @@ public class Core internal constructor(config: CoreConfig, newEngine: () -> JsEn
             subscribe = { name, listen ->
                 session.send(if (listen) "listen" else "unlisten", listOf(name))
             },
-            warn = { message -> engine?.log?.write(JsLog.Level.WARN, message) },
+            warn = { message -> engine?.warn(message) },
         )
 
     init {
@@ -113,9 +103,9 @@ public class Core internal constructor(config: CoreConfig, newEngine: () -> JsEn
     /**
      * Calls [listener] with the details of each [event] of the core, as the JS core's
      * `addEventListener`: until [removeEventListener], also across [destroy]. Any thread. The
-     * listeners run in order on a thread of the library's (`p2pml-events`), never on the core's:
-     * they can call the core, and take their time. The same listener added twice is called twice,
-     * as in JS. With no core, nothing calls it.
+     * listeners run one at a time, in order, on a background thread, never on the core's: they can
+     * call the core, and take their time. The same listener added twice is called twice, as in JS.
+     * With no core, nothing calls it.
      */
     public fun <T> addEventListener(event: CoreEvent<T>, listener: CoreEventListener<T>) {
         events.add(event, listener)
@@ -130,14 +120,12 @@ public class Core internal constructor(config: CoreConfig, newEngine: () -> JsEn
      * The settings that the core uses: the given ones and the core's defaults, as the JS core's
      * `getConfig()`, with the given functions. With no core, and after [close], the given settings,
      * in the same shape.
-     *
-     * @throws InterruptedIOException when the waiting thread is interrupted.
      */
-    @Throws(InterruptedIOException::class)
-    public fun getConfig(): CoreConfig {
+    @Throws(IllegalStateException::class, CancellationException::class)
+    public suspend fun getConfig(): CoreConfig {
         val json = session.query("config")
         return CoreConfig()
-            .readFrom(json?.let(::JSONObject) ?: JSONObject(config).inConfigShape(), functions)
+            .readFrom(json?.let(::jsonObjectOf) ?: jsonObjectOf(config).inConfigShape(), functions)
     }
 
     /**
@@ -148,8 +136,9 @@ public class Core internal constructor(config: CoreConfig, newEngine: () -> JsEn
      * the derived values of `urgentBufferThreshold` and `segmentMemoryStorageLimit` cannot come
      * back (specs/api.md). With no core, and after [close], nothing changes.
      *
-     * @throws org.json.JSONException when a number of [config] is not finite.
+     * @throws IllegalArgumentException when a number of [config] is not finite.
      */
+    @Throws(IllegalArgumentException::class)
     public fun applyDynamicConfig(config: DynamicCoreConfig) {
         session.send("dynamicConfig", listOf(config.toJson(functions).toString()))
     }
@@ -157,34 +146,28 @@ public class Core internal constructor(config: CoreConfig, newEngine: () -> JsEn
     /**
      * The streams that the core registered, in the order of their registration, as the JS core's
      * `getStreams()`. Empty with no core, and after [close].
-     *
-     * @throws InterruptedIOException when the waiting thread is interrupted.
      */
-    @Throws(InterruptedIOException::class)
-    public fun getStreams(): List<Stream> {
-        val streams = session.query("streams")?.let(::JSONArray) ?: return emptyList()
-        return List(streams.length()) { index -> streams.getJSONObject(index).toStream() }
+    @Throws(IllegalStateException::class, CancellationException::class)
+    public suspend fun getStreams(): List<Stream> {
+        val streams = session.query("streams") ?: return emptyList()
+        return jsonArrayOf(streams).map { it.jsonObject.toStream() }
     }
 
     /**
      * The stream [runtimeId] (for HLS, the media playlist's URL), as the JS core's `getStream`;
      * null when the core did not register it, with no core, and after [close].
-     *
-     * @throws InterruptedIOException when the waiting thread is interrupted.
      */
-    @Throws(InterruptedIOException::class)
-    public fun getStream(runtimeId: String): Stream? =
-        session.query("stream", listOf(runtimeId))?.let { JSONObject(it).toStream() }
+    @Throws(IllegalStateException::class, CancellationException::class)
+    public suspend fun getStream(runtimeId: String): Stream? =
+        session.query("stream", listOf(runtimeId))?.let { jsonObjectOf(it).toStream() }
 
     /**
      * Whether a stream that the core registered has segment [url], with its [byteRange] if it has
      * one, as the JS core's `hasSegment`. False with no core, and after [close].
-     *
-     * @throws InterruptedIOException when the waiting thread is interrupted.
      */
     @JvmOverloads
-    @Throws(InterruptedIOException::class)
-    public fun hasSegment(url: String, byteRange: ByteRange? = null): Boolean =
+    @Throws(IllegalStateException::class, CancellationException::class)
+    public suspend fun hasSegment(url: String, byteRange: ByteRange? = null): Boolean =
         session.query("hasSegment", listOf(url, byteRange?.text())) == "true"
 
     /**
@@ -206,16 +189,15 @@ public class Core internal constructor(config: CoreConfig, newEngine: () -> JsEn
      * @return what the core made of it, with the placement of a live player, as the JS core's
      *   `processManifest` and `liveDelayFor`; null when the core did not take it, with no core, and
      *   after [close].
-     * @throws InterruptedIOException when the waiting thread is interrupted.
      */
-    @Throws(InterruptedIOException::class)
-    public fun processManifest(
+    @Throws(IllegalStateException::class, CancellationException::class)
+    public suspend fun processManifest(
         url: String,
         requestedUrl: String? = null,
         data: String,
     ): ProcessedManifest? =
         session.query("manifest", listOf(url, requestedUrl, data))?.let {
-            JSONObject(it).toProcessedManifest()
+            jsonObjectOf(it).toProcessedManifest()
         }
 
     /**
@@ -227,16 +209,15 @@ public class Core internal constructor(config: CoreConfig, newEngine: () -> JsEn
      * @return what the presentation is after the index, with the placement of a live player, as
      *   [processManifest] gives; null when no stream waits for an index there, with no core, and
      *   after [close].
-     * @throws InterruptedIOException when the waiting thread is interrupted.
      */
-    @Throws(InterruptedIOException::class)
-    public fun processSegmentIndex(
+    @Throws(IllegalStateException::class, CancellationException::class)
+    public suspend fun processSegmentIndex(
         url: String,
         byteRange: ByteRange?,
         data: ByteArray,
     ): ProcessedManifest? =
         session.query("segmentIndex", listOf(url, byteRange?.text()), data)?.let {
-            JSONObject(it).toProcessedManifest()
+            jsonObjectOf(it).toProcessedManifest()
         }
 
     /**
@@ -244,44 +225,38 @@ public class Core internal constructor(config: CoreConfig, newEngine: () -> JsEn
      * of a stream that the core registered, as the JS core's `isSegmentIndex`: a DASH `SegmentBase`
      * index, which the player loads and gives to [processSegmentIndex]. A range that holds the
      * index counts. False with no core, and after [close].
-     *
-     * @throws InterruptedIOException when the waiting thread is interrupted.
      */
     @JvmOverloads
-    @Throws(InterruptedIOException::class)
-    public fun isSegmentIndex(url: String, byteRange: ByteRange? = null): Boolean =
+    @Throws(IllegalStateException::class, CancellationException::class)
+    public suspend fun isSegmentIndex(url: String, byteRange: ByteRange? = null): Boolean =
         session.query("isIndex", listOf(url, byteRange?.text())) == "true"
 
-    /**
-     * Whether the core loads segment [url], with its [byteRange] if it has one.
-     *
-     * @throws InterruptedIOException when the waiting thread is interrupted.
-     */
+    /** Whether the core loads segment [url], with its [byteRange] if it has one. */
     @JvmOverloads
-    @Throws(InterruptedIOException::class)
-    public fun isSegmentLoadable(url: String, byteRange: ByteRange? = null): Boolean =
+    @Throws(IllegalStateException::class, CancellationException::class)
+    public suspend fun isSegmentLoadable(url: String, byteRange: ByteRange? = null): Boolean =
         session.query("loadable", listOf(url, byteRange?.text())) == "true"
 
     /**
      * Loads segment [url], with its [byteRange] if it has one, through the core. Ask
      * [isSegmentLoadable] first. The core keeps one load for each stream type: a new load of the
-     * same type aborts the open one.
+     * same type aborts the open one. A cancel of the caller's coroutine aborts the load.
      *
      * @throws CoreRequestError when the load fails or is aborted.
-     * @throws InterruptedIOException when the thread is interrupted: the load is aborted, and the
-     *   interrupt stays set.
      */
     @JvmOverloads
-    @Throws(IOException::class)
-    public fun loadSegment(url: String, byteRange: ByteRange? = null): SegmentResponse {
-        val call = session.call("load", listOf(url, byteRange?.text()))
+    @Throws(
+        CoreRequestError::class,
+        IllegalStateException::class,
+        CancellationException::class,
+    )
+    public suspend fun loadSegment(url: String, byteRange: ByteRange? = null): SegmentResponse {
         val answer =
-            try {
-                call.await()
-            } catch (interrupted: InterruptedIOException) {
-                abortSegmentLoading(url, byteRange)
-                throw interrupted
-            }
+            session.call(
+                "load",
+                listOf(url, byteRange?.text()),
+                onCancel = { abortSegmentLoading(url, byteRange) },
+            )
         return when (answer) {
             is Answer.Segment ->
                 SegmentResponse(
@@ -320,8 +295,8 @@ public class Core internal constructor(config: CoreConfig, newEngine: () -> JsEn
 
     /**
      * Ends the core's engine: the open calls fail, and the core does nothing after it. The events
-     * that the event thread has not started to deliver go; the event that it delivers now still
-     * reaches its other listeners, and a listener that runs ends as usual.
+     * whose delivery has not started go; the event that is delivered now still reaches its other
+     * listeners, and a listener that runs ends as usual.
      */
     override fun close() {
         events.close()

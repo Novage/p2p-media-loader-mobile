@@ -20,14 +20,14 @@ import java.io.ByteArrayInputStream
 internal class Playlist(val url: String, val requestedUrl: String?, val text: String)
 
 /** Gives [playlist] to the core: see [Core.processManifest]. */
-internal fun Core.processManifest(playlist: Playlist): ProcessedManifest? =
+internal suspend fun Core.processManifest(playlist: Playlist): ProcessedManifest? =
     processManifest(playlist.url, playlist.requestedUrl, playlist.text)
 
 /** The response to a DASH `SegmentBase` index request: its URL, its range, its bytes. */
 internal class SegmentIndex(val url: String, val range: ByteRange, val data: ByteArray)
 
 /** Gives [index] to the core: see [Core.processSegmentIndex]. */
-internal fun Core.processSegmentIndex(index: SegmentIndex): ProcessedManifest? =
+internal suspend fun Core.processSegmentIndex(index: SegmentIndex): ProcessedManifest? =
     processSegmentIndex(index.url, index.range, index.data)
 
 /** A `SegmentBase` index that a DASH manifest names: its media file, and its place in it. */
@@ -164,7 +164,7 @@ internal class ManifestDataSource(
             // reload of LL-HLS asks for a new `_HLS_msn` and `_HLS_part`: one key keeps the latest.
             val key = if (isDash) DASH_KEY else request.uri.without(BLOCKING_RELOAD).toString()
             link.keep(key, playlist)
-            if (link.isServed) core.processManifest(playlist)?.let(link::onManifest)
+            if (link.isServed) blocking { core.processManifest(playlist) }?.let(link::onManifest)
         }
         this.response = response
         return response.bytes.size.toLong()
@@ -222,7 +222,7 @@ internal class SegmentDataSource(
         // upstream can fail in a read: the core gives the whole segment in open.
         val resumed = range == null && dataSpec.position != 0L
         val bytes =
-            if (resumed || !link.isServed || !core.isSegmentLoadable(url, range)) null
+            if (resumed || !link.isServed || !blocking { core.isSegmentLoadable(url, range) }) null
             else loadThroughCore(dataSpec, url, range)
         if (bytes == null) {
             upstreamOpen = true
@@ -243,7 +243,7 @@ internal class SegmentDataSource(
         for (listener in listeners) listener.onTransferInitializing(this, dataSpec, IS_NETWORK)
         for (listener in listeners) listener.onTransferStart(this, dataSpec, IS_NETWORK)
         return try {
-            val response = core.loadSegment(url, range)
+            val response = blocking { core.loadSegment(url, range) }
             for (meter in meters) meter.onCoreSegment(response.bandwidth, response.streamType)
             response.data
         } catch (_: CoreRequestError) {
@@ -323,7 +323,7 @@ internal class DashChunkDataSource(
         if (!Thread.currentThread().isInterrupted) {
             val index = SegmentIndex(url, range, response.bytes)
             link.keep(index)
-            if (link.isServed) core.processSegmentIndex(index)?.let(link::onManifest)
+            if (link.isServed) blocking { core.processSegmentIndex(index) }?.let(link::onManifest)
         }
         this.response = response
         return response.bytes.size.toLong()

@@ -111,7 +111,8 @@ internal constructor(
      * @throws InterruptedIOException when the waiting thread is interrupted.
      */
     @Throws(InterruptedIOException::class)
-    public fun getConfig(): Media3P2PEngineConfig = Media3P2PEngineConfig(core.getConfig())
+    public fun getConfig(): Media3P2PEngineConfig =
+        Media3P2PEngineConfig(blocking { core.getConfig() })
 
     /**
      * Builds the player that plays through the core, as the web library's `HlsJsP2PEngine` with
@@ -199,7 +200,7 @@ internal constructor(
      * `HlsJsP2PEngine.applyDynamicConfig`: see [Core.applyDynamicConfig]. For example, P2P off on a
      * metered network.
      *
-     * @throws org.json.JSONException when a number of [config] is not finite.
+     * @throws IllegalArgumentException when a number of [config] is not finite.
      */
     public fun applyDynamicConfig(config: DynamicMedia3P2PEngineConfig) {
         config.core?.let(core::applyDynamicConfig)
@@ -388,12 +389,16 @@ internal constructor(
          */
         fun handOver() {
             val manifests =
-                synchronized(playlists) { playlists.values.map { { core.processManifest(it) } } }
+                synchronized(playlists) {
+                    playlists.values.map { { blocking { core.processManifest(it) } } }
+                }
             if (!give(manifests)) return
             // Read after the playlists: an index that the source kept while they went to the core
             // could reach the core before its MPD, which then had no stream for it.
             give(
-                synchronized(playlists) { indexes.values.map { { core.processSegmentIndex(it) } } }
+                synchronized(playlists) {
+                    indexes.values.map { { blocking { core.processSegmentIndex(it) } } }
+                }
             )
         }
 

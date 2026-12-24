@@ -1,9 +1,11 @@
 package com.novage.p2pml.player
 
-import java.io.InterruptedIOException
-import java.util.concurrent.CompletableFuture
-import java.util.concurrent.ConcurrentHashMap
-import java.util.concurrent.atomic.AtomicInteger
+import kotlin.concurrent.Volatile
+import kotlin.coroutines.resume
+import kotlinx.atomicfu.locks.SynchronizedObject
+import kotlinx.atomicfu.locks.synchronized
+import kotlinx.coroutines.CancellableContinuation
+import kotlinx.coroutines.suspendCancellableCoroutine
 
 /** The bridge's answer to a call. */
 internal sealed interface Answer {
@@ -47,9 +49,11 @@ internal class CoreSession(
     private val port: PlayerPort,
     private val onEngineThread: () -> Boolean = { false },
 ) {
-    private val lastId = AtomicInteger()
+    // Guards the calls and their numbers.
+    private val lock = SynchronizedObject()
+    private var lastId = 0
     // The calls that have no answer yet.
-    private val calls = ConcurrentHashMap<Int, CompletableFuture<Answer>>()
+    private val calls = HashMap<Int, CancellableContinuation<Answer>>()
 
     /** An event with no answer. */
     fun send(name: String, texts: List<String?> = emptyList()) {
@@ -60,27 +64,41 @@ internal class CoreSession(
      * Query [name] (such as `loadable` or `config`), with [data] as bytes after [texts] when it is
      * not null: its JSON, or null when it is JSON null or it failed (not taken, or the engine
      * closed).
-     *
-     * @throws InterruptedIOException when the waiting thread is interrupted.
      */
-    fun query(name: String, texts: List<String?> = emptyList(), data: ByteArray? = null): String? =
-        (call(name, texts, data).await() as? Answer.Value)?.json?.takeIf { it != "null" }
+    suspend fun query(
+        name: String,
+        texts: List<String?> = emptyList(),
+        data: ByteArray? = null,
+    ): String? = (call(name, texts, data) as? Answer.Value)?.json?.takeIf { it != "null" }
 
     /**
-     * Starts a call that has an answer; [Call.await] waits for it.
+     * Makes a call and waits for its answer. A cancel ends the wait: the call has no answer then,
+     * and [onCancel] runs, on the thread that cancels.
      *
      * @throws IllegalStateException on the engine thread, such as from a function of the core's
      *   settings.
      */
-    fun call(name: String, texts: List<String?>, data: ByteArray? = null): Call {
+    suspend fun call(
+        name: String,
+        texts: List<String?>,
+        data: ByteArray? = null,
+        onCancel: () -> Unit = {},
+    ): Answer {
         check(!onEngineThread()) {
             "A call to the core cannot wait on the core's thread, such as in a function of its settings"
         }
-        val id = lastId.incrementAndGet()
-        val call = Call(id)
-        calls[id] = call.answer
-        port.send(name, id, texts, data) { answer(id, closedFailure()) }
-        return call
+        return suspendCancellableCoroutine { call ->
+            val id = synchronized(lock) { (++lastId).also { calls[it] = call } }
+            port.send(name, id, texts, data) { answer(id, closedFailure()) }
+            // After the send: of a call that is cancelled already, what onCancel sends comes
+            // second.
+            // Not in a catch around the wait: a runBlocking that is interrupted can end before the
+            // coroutine runs again.
+            call.invokeOnCancellation {
+                synchronized(lock) { calls.remove(id) }
+                onCancel()
+            }
+        }
     }
 
     /** Takes the core's event [name] with its JSON details, on the engine thread. */
@@ -108,35 +126,15 @@ internal class CoreSession(
 
     /** The bridge's answer to call [id], on the engine thread. */
     fun answer(id: Int, answer: Answer) {
-        calls.remove(id)?.complete(answer)
+        synchronized(lock) { calls.remove(id) }?.resume(answer)
     }
 
     /** After the engine closed: every open call fails. */
     fun engineClosed() {
-        for (id in calls.keys) {
+        for (id in synchronized(lock) { calls.keys.toList() }) {
             answer(id, closedFailure())
         }
     }
 
     private fun closedFailure() = Answer.Failed("failed", "the engine did not take the call")
-
-    /** A call that has an answer. */
-    inner class Call internal constructor(private val id: Int) {
-        internal val answer = CompletableFuture<Answer>()
-
-        /**
-         * Waits for the answer.
-         *
-         * @throws InterruptedIOException when the thread is interrupted; its interrupt stays set,
-         *   and the call has no answer then.
-         */
-        fun await(): Answer =
-            try {
-                answer.get()
-            } catch (_: InterruptedException) {
-                calls.remove(id, answer)
-                Thread.currentThread().interrupt()
-                throw InterruptedIOException("The wait for the core was interrupted")
-            }
-    }
 }

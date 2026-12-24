@@ -95,6 +95,11 @@ its own, tested with web peers in the same swarm.
   - Prettier on the changed files, with the version `tools/node-peer` pins
     (after `npm ci` there):
     `tools/node-peer/node_modules/.bin/prettier --check --ignore-unknown <files>`.
+- **Kotlin goes in `commonMain`.** The library is for Android and iOS. A
+  platform source set holds only what needs the platform, such as JNI, the
+  logs or the HTTP engine; a plan names each such file and its reason. The
+  build compiles `:core` for iOS, so common code that uses Android or Java
+  fails it. `:media3` is Android only, as Media3 is.
 - **Known issues go in [`KNOWN-ISSUES.md`](KNOWN-ISSUES.md)**: an issue found
   and not fixed gets an entry; a fix removes its entry.
 - Match the surrounding code's style, comment density and naming. Comments

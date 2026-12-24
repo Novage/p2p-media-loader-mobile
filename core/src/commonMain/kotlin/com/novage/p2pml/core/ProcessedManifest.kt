@@ -1,6 +1,7 @@
 package com.novage.p2pml.core
 
-import org.json.JSONObject
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.jsonObject
 
 /**
  * What the core made of a manifest, as the JS core's `ProcessedManifest`: one entry for each stream
@@ -51,34 +52,33 @@ public data class LiveDelay(
     public val maxLiveLatency: Double,
 )
 
-internal fun JSONObject.toProcessedManifest(): ProcessedManifest {
-    val streams = getJSONArray("streams")
-    return ProcessedManifest(
-        List(streams.length()) { streams.getJSONObject(it).toProcessedStream() },
-        optJSONObject("liveDelay")?.let {
+internal fun JsonObject.toProcessedManifest(): ProcessedManifest =
+    ProcessedManifest(
+        requireNotNull(arrayOrNull("streams")) { "No streams" }
+            .map { it.jsonObject.toProcessedStream() },
+        objectOrNull("liveDelay")?.let {
             LiveDelay(
-                it.getDouble("delay"),
-                it.getDouble("segment"),
-                it.getDouble("playerBuffer"),
-                it.getDouble("maxLiveLatency"),
+                it.requiredNumber("delay"),
+                it.requiredNumber("segment"),
+                it.requiredNumber("playerBuffer"),
+                it.requiredNumber("maxLiveLatency"),
             )
         },
     )
-}
 
 /** The [StreamType] of the JS core's `StreamType` [text]. */
 internal fun streamTypeOf(text: String) =
     if (text == "main") StreamType.MAIN else StreamType.SECONDARY
 
-private fun JSONObject.toProcessedStream() =
+private fun JsonObject.toProcessedStream() =
     ProcessedStream(
-        key = getString("key"),
-        type = streamTypeOf(getString("type")),
-        isLive = getBoolean("isLive"),
-        // NaN in JS, which JSON gives as null: a date that the engine's Date cannot read, as
-        // "+01", makes the times of the segments NaN.
-        start = optDouble("start"),
-        end = optDouble("end"),
-        segmentCount = getInt("segmentCount"),
-        declaredWindow = (value("declaredWindow") as? Number)?.toDouble(),
+        key = text("key"),
+        type = streamType("type"),
+        isLive = requireNotNull(booleanOrNull("isLive")) { "No isLive" },
+        // NaN in JS: a date that the engine's Date cannot read, as "+01", makes the times of the
+        // segments NaN.
+        start = number("start"),
+        end = number("end"),
+        segmentCount = requiredNumber("segmentCount").toInt(),
+        declaredWindow = numberOrNull("declaredWindow"),
     )

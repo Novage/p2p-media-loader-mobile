@@ -133,8 +133,7 @@ class Media3P2PEngineDeviceTest {
         return result.get(TIMEOUT_SECONDS, TimeUnit.SECONDS)
     }
 
-    private fun awaitLoadable(url: String) =
-        awaitUntil("$url is loadable") { core.isSegmentLoadable(url) }
+    private fun awaitLoadable(url: String) = awaitUntil("$url is loadable") { core.canLoad(url) }
 
     // Every setter that Media3 has, the deprecated one too.
     @Suppress("DEPRECATION")
@@ -180,29 +179,29 @@ class Media3P2PEngineDeviceTest {
             awaitUntil("both media playlists") {
                 listOf("/a/media.m3u8", "/b/media.m3u8").all(requests::contains)
             }
-            assertEquals(emptyList(), core.getStreams(), "no current item")
+            assertEquals(emptyList(), blocking { core.getStreams() }, "no current item")
             engine.serveItem(items[0])
             awaitLoadable(url("/a/seg0.ts"))
-            assertFalse(core.isSegmentLoadable(url("/b/seg0.ts")), "not the current item's")
+            assertFalse(core.canLoad(url("/b/seg0.ts")), "not the current item's")
             // The next item: from the playlists that its source keeps, with no new load.
             val loads = requests.size
             engine.serveItem(items[1])
             awaitLoadable(url("/b/seg0.ts"))
-            assertFalse(core.isSegmentLoadable(url("/a/seg0.ts")), "the last item is gone")
+            assertFalse(core.canLoad(url("/a/seg0.ts")), "the last item is gone")
             assertEquals(loads, requests.size, "no new load")
             // As after an error: Media3 releases the source; until it prepares it again, the
             // current item keeps the core.
             onLooper { sources[1].releaseSource(caller) }
             prepared -= sources[1]
             engine.serveItem(items[1])
-            assertTrue(core.isSegmentLoadable(url("/b/seg0.ts")), "a release keeps the core")
+            assertTrue(core.canLoad(url("/b/seg0.ts")), "a release keeps the core")
             // A stop, then an item that is not the engine's.
             engine.serveItem(null)
-            awaitUntil("a stop takes the core") { !core.isSegmentLoadable(url("/b/seg0.ts")) }
+            awaitUntil("a stop takes the core") { !core.canLoad(url("/b/seg0.ts")) }
             engine.serveItem(items[0])
             awaitLoadable(url("/a/seg0.ts"))
             engine.serveItem(MediaItem.fromUri(url("/other.mp4")))
-            awaitUntil("another item takes it") { !core.isSegmentLoadable(url("/a/seg0.ts")) }
+            awaitUntil("another item takes it") { !core.canLoad(url("/a/seg0.ts")) }
         } finally {
             // Its failure must not hide the test's.
             runCatching { onLooper { prepared.forEach { it.releaseSource(caller) } } }
@@ -229,7 +228,7 @@ class Media3P2PEngineDeviceTest {
             awaitUntil("a DASH timeline") { manifest.get() is DashManifest }
             engine.serveItem(item)
             awaitLoadable(url("/d/seg-1.m4s"))
-            assertTrue(core.isSegmentLoadable(url("/d/seg-2.m4s")))
+            assertTrue(core.canLoad(url("/d/seg-2.m4s")))
         } finally {
             runCatching { onLooper { source.releaseSource(caller) } }
         }
@@ -279,7 +278,7 @@ class Media3P2PEngineDeviceTest {
             // The events that the call left, and the playback thread's update of the source.
             repeat(STAYS_CHECKS) {
                 onLooper {}
-                assertTrue(core.isSegmentLoadable(url("/a/seg0.ts")), "the core stays")
+                assertTrue(core.canLoad(url("/a/seg0.ts")), "the core stays")
                 Thread.sleep(STAYS_STEP_MS)
             }
         } finally {
@@ -329,14 +328,17 @@ class Media3P2PEngineDeviceTest {
             // The second item's master can be asked for again after the stop: b's cannot.
             awaitLoadable(url("/b/seg0.ts"))
             awaitUntil("the second item prepared") { "/a/media.m3u8" in requests }
-            assertFalse(core.isSegmentLoadable(url("/a/seg0.ts")), "the first item keeps the core")
-            assertEquals(listOf(url("/b/media.m3u8")), core.getStreams().map { it.runtimeId })
+            assertFalse(core.canLoad(url("/a/seg0.ts")), "the first item keeps the core")
+            assertEquals(
+                listOf(url("/b/media.m3u8")),
+                blocking { core.getStreams() }.map { it.runtimeId },
+            )
             onLooper { player.seekTo(1, 0) }
             awaitLoadable(url("/a/seg0.ts"))
-            assertFalse(core.isSegmentLoadable(url("/b/seg0.ts")), "the first item left")
+            assertFalse(core.canLoad(url("/b/seg0.ts")), "the first item left")
             // A stop takes the core out; a prepare gives it back.
             onLooper { player.stop() }
-            awaitUntil("the stop") { !core.isSegmentLoadable(url("/a/seg0.ts")) }
+            awaitUntil("the stop") { !core.canLoad(url("/a/seg0.ts")) }
             onLooper { player.prepare() }
             awaitLoadable(url("/a/seg0.ts"))
         } finally {
@@ -369,7 +371,7 @@ class Media3P2PEngineDeviceTest {
         try {
             awaitLoadable(url("/e/seg0.ts"))
             error.get(TIMEOUT_SECONDS * 2, TimeUnit.SECONDS)
-            assertTrue(core.isSegmentLoadable(url("/e/seg0.ts")), "an error keeps the core")
+            assertTrue(core.canLoad(url("/e/seg0.ts")), "an error keeps the core")
         } catch (failure: Throwable) {
             onLooper { player.release() }
             throw failure
@@ -382,7 +384,7 @@ class Media3P2PEngineDeviceTest {
         val player = erroredPlayer()
         try {
             onLooper { player.clearMediaItems() }
-            awaitUntil("the clear takes the core") { !core.isSegmentLoadable(url("/e/seg0.ts")) }
+            awaitUntil("the clear takes the core") { !core.canLoad(url("/e/seg0.ts")) }
         } finally {
             onLooper { player.release() }
         }
@@ -392,7 +394,7 @@ class Media3P2PEngineDeviceTest {
     fun aReleaseAfterAnErrorTakesTheCoreOut() {
         val player = erroredPlayer()
         onLooper { player.release() }
-        awaitUntil("the release takes the core") { !core.isSegmentLoadable(url("/e/seg0.ts")) }
+        awaitUntil("the release takes the core") { !core.canLoad(url("/e/seg0.ts")) }
     }
 
     @Test
@@ -492,16 +494,16 @@ class Media3P2PEngineDeviceTest {
             stopAndPrepareInACallback(player, segments.last())
             // A stop takes the core out of its swarm; a prepare readies it again.
             val segment = segments.last()
-            assertTrue(core.isSegmentLoadable(segment), "the core knows $segment")
+            assertTrue(core.canLoad(segment), "the core knows $segment")
             onLooper { player.stop() }
-            assertFalse(core.isSegmentLoadable(segment), "the core left after the stop")
+            assertFalse(core.canLoad(segment), "the core left after the stop")
             onLooper { player.prepare() }
             awaitLoadable(segment)
             // The stop took the placement (destroy); the prepared source's playlist gives it again.
             awaitUntil("placed again") { engine.placement != null }
             // So does a player with no item.
             onLooper { player.clearMediaItems() }
-            assertFalse(core.isSegmentLoadable(segment), "the core left with the items")
+            assertFalse(core.canLoad(segment), "the core left with the items")
         } finally {
             onLooper { player.release() }
         }
@@ -547,9 +549,9 @@ class Media3P2PEngineDeviceTest {
             // segments from the index that the source kept.
             val segment = loaded.first()
             engine.serveItem(null)
-            assertFalse(core.isSegmentLoadable(segment.url, segment.byteRange), "out of the swarm")
+            assertFalse(core.canLoad(segment.url, segment.byteRange), "out of the swarm")
             engine.serveItem(item)
-            awaitUntil("the kept index") { core.isSegmentLoadable(segment.url, segment.byteRange) }
+            awaitUntil("the kept index") { core.canLoad(segment.url, segment.byteRange) }
         } finally {
             onLooper { player.release() }
         }
@@ -692,9 +694,9 @@ class Media3P2PEngineDeviceTest {
                 )
             }
             filteredEngine.serveItem(source.mediaItem)
-            awaitUntil("seg0.ts is loadable") { filtered.isSegmentLoadable(url("/c/seg0.ts")) }
-            assertFalse(filtered.isSegmentLoadable(url("/c/seg1.ts")), "kept off P2P")
-            assertFalse(filtered.hasSegment(url("/c/seg1.ts")))
+            awaitUntil("seg0.ts is loadable") { filtered.canLoad(url("/c/seg0.ts")) }
+            assertFalse(filtered.canLoad(url("/c/seg1.ts")), "kept off P2P")
+            assertFalse(blocking { filtered.hasSegment(url("/c/seg1.ts")) })
         } finally {
             runCatching { onLooper { source.releaseSource(caller) } }
             filteredEngine.close()
@@ -781,7 +783,7 @@ class Media3P2PEngineDeviceTest {
         }
         // The events that the call left.
         onLooper {}
-        assertTrue(core.isSegmentLoadable(segment), "the prepared source keeps the core")
+        assertTrue(core.canLoad(segment), "the prepared source keeps the core")
     }
 
     // The position in the period: in a live stream, the window moves on with each playlist, and

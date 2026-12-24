@@ -49,10 +49,16 @@ kotlin {
         }
     }
 
+    // iOS: its compilation, on any computer, fails on common code that uses Android or Java.
+    iosArm64()
+    iosSimulatorArm64()
+
     sourceSets {
         commonMain.dependencies {
             implementation(libs.ktor.client.core)
             implementation(libs.kotlinx.coroutines.core)
+            implementation(libs.kotlinx.serialization.json)
+            implementation(libs.kotlinx.atomicfu)
         }
         androidMain.dependencies {
             implementation(project(":native"))
@@ -61,7 +67,6 @@ kotlin {
         commonTest.dependencies { implementation(kotlin("test")) }
         getByName("androidHostTest").dependencies {
             implementation(libs.okhttp.mockwebserver3)
-            implementation(libs.org.json)
         }
         getByName("androidDeviceTest").dependencies {
             implementation(kotlin("test"))
@@ -76,10 +81,17 @@ detekt {
     config.setFrom(rootProject.file("config/detekt/detekt.yml"))
 }
 
-// The tasks with type resolution; the Android compilations include commonMain.
+// The tasks with type resolution; the Android compilations include commonMain. "Compiler errors
+// found" is about the expect and actual declarations, which detekt sees in one module.
 tasks.named("check") {
     dependsOn("detektMainAndroid", "detektHostTestAndroid", "detektDeviceTestAndroid")
+    dependsOn("compileTestKotlinIosArm64", "compileTestKotlinIosSimulatorArm64")
 }
+
+// The tests on the simulator need Xcode, and iOS has no engine to test yet (KNOWN-ISSUES.md).
+val simulatorTestTasks = setOf("linkDebugTestIosSimulatorArm64", "iosSimulatorArm64Test")
+
+tasks.matching { it.name in simulatorTestTasks }.configureEach { enabled = false }
 
 // The JVM host tests load the native library from :native's host build.
 val hostNativeDir = project(":native").layout.buildDirectory.dir("host").get()

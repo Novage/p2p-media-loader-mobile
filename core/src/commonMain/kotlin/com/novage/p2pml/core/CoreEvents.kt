@@ -1,20 +1,20 @@
 package com.novage.p2pml.core
 
-import org.json.JSONObject
+import kotlinx.serialization.json.JsonObject
 
 /**
  * An event of the core, as a name of the JS core's `CoreEventMap`, with the type of its details:
  * the key of [Core.addEventListener]. The objects have the JS names.
  */
-public sealed class CoreEvent<T>(internal val name: String, private val parse: (JSONObject) -> T) {
+public sealed class CoreEvent<T>(internal val name: String, private val parse: (JsonObject) -> T) {
     /** The details of the event from the bridge's [json]. */
-    internal fun detailsOf(json: String): T = parse(JSONObject(json))
+    internal fun detailsOf(json: String): T = parse(jsonObjectOf(json))
 
     /** A stream was registered from a manifest. */
     public data object OnStreamAdded :
         CoreEvent<StreamAddedDetails>(
             "onStreamAdded",
-            { StreamAddedDetails(it.getJSONObject("stream").toStream()) },
+            { StreamAddedDetails(it.objectOf("stream").toStream()) },
         )
 
     /** A stream of a manifest could not be registered. */
@@ -64,7 +64,7 @@ public sealed class CoreEvent<T>(internal val name: String, private val parse: (
                     it.textOrNull("peerId"),
                     it.text("infoHash"),
                     it.streamType("streamType"),
-                    it.optLong("bytesLength"),
+                    it.long("bytesLength"),
                 )
             },
         )
@@ -157,7 +157,7 @@ public sealed class CoreEvent<T>(internal val name: String, private val parse: (
             "onChunkDownloaded",
             {
                 ChunkDownloadedDetails(
-                    it.optLong("bytesLength"),
+                    it.long("bytesLength"),
                     it.downloadSource(),
                     it.textOrNull("peerId"),
                     it.streamType("streamType"),
@@ -172,7 +172,7 @@ public sealed class CoreEvent<T>(internal val name: String, private val parse: (
             "onChunkUploaded",
             {
                 ChunkUploadedDetails(
-                    it.optLong("bytesLength"),
+                    it.long("bytesLength"),
                     it.text("peerId"),
                     it.streamType("streamType"),
                     it.text("infoHash"),
@@ -383,31 +383,27 @@ public data class TrackerWarningDetails(
 // The details come from the bridge's JSON (native/src/polyfills/player.js). A field that JS left
 // undefined is absent: null here, or the empty text where the core always gives one.
 
-internal fun JSONObject.text(name: String): String = textOrNull(name).orEmpty()
+internal fun JsonObject.streamType(name: String) = streamTypeOf(text(name))
 
-internal fun JSONObject.textOrNull(name: String): String? = value(name)?.toString()
+private fun JsonObject.downloadSource() =
+    if (text("downloadSource") == "p2p") DownloadSource.P2P else DownloadSource.HTTP
 
-internal fun JSONObject.streamType(name: String) = streamTypeOf(optString(name))
+internal fun JsonObject.byteRangeOf(name: String = "byteRange"): ByteRange? =
+    objectOrNull(name)?.let { ByteRange(it.long("start"), it.long("end")) }
 
-private fun JSONObject.downloadSource() =
-    if (optString("downloadSource") == "p2p") DownloadSource.P2P else DownloadSource.HTTP
-
-internal fun JSONObject.byteRangeOf(name: String = "byteRange"): ByteRange? =
-    optJSONObject(name)?.let { ByteRange(it.optLong("start"), it.optLong("end")) }
-
-private fun JSONObject.segment(): Segment =
-    getJSONObject("segment").let {
+private fun JsonObject.segment(): Segment =
+    objectOf("segment").let {
         Segment(
             it.text("runtimeId"),
-            it.optLong("externalId"),
+            it.long("externalId"),
             it.text("url"),
             it.byteRangeOf(),
-            it.optDouble("startTime"),
-            it.optDouble("endTime"),
+            it.number("startTime"),
+            it.number("endTime"),
         )
     }
 
-internal fun JSONObject.toStream() =
+internal fun JsonObject.toStream() =
     Stream(
         text("runtimeId"),
         streamType("type"),
@@ -418,14 +414,13 @@ internal fun JSONObject.toStream() =
         text("infoHash"),
     )
 
-internal fun JSONObject.propertiesOf(): StreamProperties {
-    val properties = optJSONObject("properties") ?: JSONObject()
-    fun number(name: String) = properties.value(name) as? Number
+internal fun JsonObject.propertiesOf(): StreamProperties {
+    val properties = objectOrNull("properties") ?: JsonObject(emptyMap())
     return StreamProperties(
-        bitrate = number("bitrate")?.toDouble(),
+        bitrate = properties.numberOrNull("bitrate"),
         codecs = properties.textOrNull("codecs"),
-        width = number("width")?.toInt(),
-        height = number("height")?.toInt(),
+        width = properties.numberOrNull("width")?.toInt(),
+        height = properties.numberOrNull("height")?.toInt(),
         language = properties.textOrNull("language"),
         channels = properties.textOrNull("channels"),
         name = properties.textOrNull("name"),
@@ -434,17 +429,17 @@ internal fun JSONObject.propertiesOf(): StreamProperties {
     )
 }
 
-private fun JSONObject.peerDetails() =
+private fun JsonObject.peerDetails() =
     PeerDetails(text("peerId"), text("infoHash"), streamType("streamType"), text("trackerUrl"))
 
-private fun JSONObject.error(name: String): EventError =
-    optJSONObject(name)?.toError() ?: EventError("Error", null, "", null, null)
+private fun JsonObject.error(name: String): EventError =
+    objectOrNull(name)?.toError() ?: EventError("Error", null, "", null, null)
 
-private fun JSONObject.toError(): EventError =
+private fun JsonObject.toError(): EventError =
     EventError(
         name = text("name"),
         type = textOrNull("type"),
         message = text("message"),
-        timestamp = (value("timestamp") as? Number)?.toDouble(),
-        cause = optJSONObject("cause")?.toError(),
+        timestamp = numberOrNull("timestamp"),
+        cause = objectOrNull("cause")?.toError(),
     )

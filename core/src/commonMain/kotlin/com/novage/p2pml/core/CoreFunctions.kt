@@ -1,11 +1,18 @@
 package com.novage.p2pml.core
 
-import java.util.IdentityHashMap
-import java.util.concurrent.ExecutorService
-import java.util.concurrent.Executors
-import java.util.concurrent.RejectedExecutionException
-import org.json.JSONArray
-import org.json.JSONObject
+import kotlin.jvm.JvmOverloads
+import kotlinx.atomicfu.locks.SynchronizedObject
+import kotlinx.atomicfu.locks.synchronized
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.launch
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonNull
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.jsonObject
 
 /**
  * Names the swarm of each source, as the JS core's `swarmId` when it is a function
@@ -170,70 +177,96 @@ public class P2PSegmentContext(
  * JSON has `{"function": n}` in place of each. One function object is one number for each kind, so
  * that JS gets one function for it, as the JS core expects of a `swarmId` function shared by both
  * stream types. It takes functions while the core runs ([Core.applyDynamicConfig]): its lock guards
- * them. The async ones run on [threads] ([functionPool]); a throw there, out of the app's function,
- * goes to [failed].
+ * them. The async ones run on [dispatcher], one thread for each call at once: a function must
+ * return, such as with a timeout on its own I/O, because one that never returns holds its thread. A
+ * throw there, out of the app's function, goes to [failed].
  */
 internal class FunctionTable(
-    private val threads: ExecutorService = functionPool(),
+    dispatcher: CoroutineDispatcher = ioDispatcher.limitedParallelism(ASYNC_FUNCTIONS),
     private val failed: (Throwable) -> Unit = {},
 ) {
-    private val calls = ArrayList<(JSONObject, ByteArray?) -> Any?>()
-    private val objects = ArrayList<Any>()
-    private val swarmIds = IdentityHashMap<SwarmIdFunction, Int>()
-    private val builders = IdentityHashMap<StreamIdBuilder, Int>()
-    private val filters = IdentityHashMap<SegmentFilter, Int>()
-    private val setups = IdentityHashMap<HttpRequestSetup, Int>()
-    private val validators = IdentityHashMap<P2PSegmentValidator, Int>()
+    // A function object of a kind, and its call from JSON to JSON.
+    private class Function(
+        val kind: Kind,
+        val function: Any,
+        val call: (JsonObject, ByteArray?) -> JsonElement,
+    )
+
+    // One object can be a function of several kinds.
+    private enum class Kind {
+        SWARM_ID,
+        STREAM_ID,
+        FILTER,
+        SETUP,
+        VALIDATOR,
+    }
+
+    private val lock = SynchronizedObject()
+    // By number. Under the lock.
+    private val functions = ArrayList<Function>()
+    private val scope = CoroutineScope(SupervisorJob() + dispatcher)
 
     fun marker(function: SwarmIdFunction) =
-        marker(swarmIds, function) { json, _ ->
+        marker(Kind.SWARM_ID, function) { json, _ ->
             // A Java function can give null, which JS would read as no swarmId at all.
             val swarmId: String? = function.swarmId(json.toSwarmIdContext())
-            requireNotNull(swarmId) { "swarmIdFunction gave null" }
+            JsonPrimitive(requireNotNull(swarmId) { "swarmIdFunction gave null" })
         }
 
     fun marker(function: StreamIdBuilder) =
-        marker(builders, function) { json, _ ->
-            function.streamId(json.toStreamIdBuilderContext())
+        marker(Kind.STREAM_ID, function) { json, _ ->
+            JsonPrimitive(function.streamId(json.toStreamIdBuilderContext()))
         }
 
     fun marker(function: SegmentFilter) =
-        marker(filters, function) { json, _ -> function.isShared(json.toSegmentFilterContext()) }
+        marker(Kind.FILTER, function) { json, _ ->
+            JsonPrimitive(function.isShared(json.toSegmentFilterContext()))
+        }
 
     fun marker(function: HttpRequestSetup) =
-        marker(setups, function) { json, _ ->
+        marker(Kind.SETUP, function) { json, _ ->
             function.setUp(json.toHttpRequestSetupContext())?.let { request ->
-                JSONObject().put("url", request.url).put("headers", JSONObject(request.headers))
-            }
+                JsonObject(
+                    mapOf(
+                        "url" to JsonPrimitive(request.url),
+                        "headers" to
+                            JsonObject(request.headers.mapValues { JsonPrimitive(it.value) }),
+                    )
+                )
+            } ?: JsonNull
         }
 
     fun marker(function: P2PSegmentValidator) =
-        marker(validators, function) { json, data ->
-            function.isValid(
-                P2PSegmentContext(json.text("url"), json.byteRangeOf(), data ?: ByteArray(0))
+        marker(Kind.VALIDATOR, function) { json, data ->
+            JsonPrimitive(
+                function.isValid(
+                    P2PSegmentContext(json.text("url"), json.byteRangeOf(), data ?: ByteArray(0))
+                )
             )
         }
 
-    private fun <F : Any> marker(
-        numbers: IdentityHashMap<F, Int>,
-        function: F,
-        call: (JSONObject, ByteArray?) -> Any?,
-    ): JSONObject {
+    private fun marker(
+        kind: Kind,
+        function: Any,
+        call: (JsonObject, ByteArray?) -> JsonElement,
+    ): JsonObject {
         val number =
-            synchronized(this) {
-                numbers.getOrPut(function) {
-                    calls.add(call)
-                    objects.add(function)
-                    calls.lastIndex
+            synchronized(lock) {
+                // By identity: two functions that are equal can still do different things.
+                val known = functions.indexOfFirst { it.kind == kind && it.function === function }
+                if (known >= 0) known
+                else {
+                    functions += Function(kind, function, call)
+                    functions.lastIndex
                 }
             }
-        return JSONObject().put("function", number)
+        return JsonObject(mapOf("function" to JsonPrimitive(number)))
     }
 
     /** The function object of [marker], `{"function": n}`; null for any other value. */
-    fun functionOf(marker: Any?): Any? =
-        ((marker as? JSONObject)?.value("function") as? Number)?.let {
-            synchronized(this) { objects.getOrNull(it.toInt()) }
+    fun functionOf(marker: JsonElement?): Any? =
+        (marker as? JsonObject)?.numberOrNull("function")?.let { number ->
+            synchronized(lock) { functions.getOrNull(number.toInt())?.function }
         }
 
     /**
@@ -248,118 +281,110 @@ internal class FunctionTable(
      * and gives its answer, as [call]'s, to [answer] there. Nothing after [close].
      */
     fun callAsync(number: Int, json: String, data: ByteArray?, answer: (String) -> Unit) {
-        try {
-            threads.execute {
-                // A throw here, such as an OutOfMemoryError, must not end the library's thread,
-                // and with it the app. JS then has no answer: a setup's request waits for the
-                // core's timeout, and a validation, which has none, until the player aborts it.
-                try {
-                    answer(answerOf(number, json, data))
-                } catch (@Suppress("TooGenericExceptionCaught") e: Throwable) {
-                    runCatching { failed(e) }
-                }
+        scope.launch {
+            // A throw here, such as an OutOfMemoryError, must not end the app. JS then has no
+            // answer: a setup's request waits for the core's timeout, and a validation, which has
+            // none, until the player aborts it.
+            try {
+                answer(answerOf(number, json, data))
+            } catch (@Suppress("TooGenericExceptionCaught") e: Throwable) {
+                runCatching { failed(e) }
             }
-        } catch (_: RejectedExecutionException) {
-            // The core is closed: JS takes no answer.
         }
     }
 
     /**
-     * Takes no more async calls. No interrupt: it would reach the app's own I/O in a function that
-     * runs, whose answer the closed core drops anyway.
+     * Takes no more async calls. It does not stop a function that runs, whose answer the closed
+     * core drops anyway.
      */
     fun close() {
-        threads.shutdown()
+        scope.cancel()
     }
 
     private fun answerOf(number: Int, json: String, data: ByteArray?): String {
-        val call = synchronized(this) { calls.getOrNull(number) } ?: return NO_FUNCTION
-        val answer = JSONObject()
-        try {
-            answer.put("value", call(JSONObject(json), data) ?: JSONObject.NULL)
+        val function = synchronized(lock) { functions.getOrNull(number) } ?: return NO_FUNCTION
+        return try {
+            answer("value", function.call(jsonObjectOf(json), data))
         } catch (@Suppress("TooGenericExceptionCaught") e: Throwable) {
             // Any throw goes to JS, as a throw of a JS function would: an Error too (such as
-            // TODO()), which would end a thread of the library, and with it the app. The text of
-            // an app's exception can throw too: then its class.
-            val name = e.javaClass.name
-            answer.put(
-                "error",
-                runCatching { e.message?.takeUnless { it.isBlank() } ?: name }.getOrDefault(name),
-            )
+            // TODO()), which would end the app. The text of an app's exception can throw too: then
+            // its class.
+            val text = runCatching { e.message?.takeUnless { it.isBlank() } }.getOrNull()
+            answer("error", JsonPrimitive(text ?: e.className()))
         }
-        return answer.toString()
     }
 
     private companion object {
-        val NO_FUNCTION = JSONObject().put("error", "no such function").toString()
+        // Far more than the core asks for at once. Not the app's: see ioDispatcher.
+        const val ASYNC_FUNCTIONS = 64
+
+        val NO_FUNCTION = answer("error", JsonPrimitive("no such function"))
+
+        fun answer(name: String, value: JsonElement) = JsonObject(mapOf(name to value)).toString()
     }
 }
 
-/**
- * The threads of the async functions: one for each call at once, which ends when idle. A function
- * must return, such as with a timeout on its own I/O: one that never returns holds its thread.
- */
-internal fun functionPool(): ExecutorService = Executors.newCachedThreadPool { task ->
-    Thread(task, "p2pml-functions").apply { isDaemon = true }
-}
+/** The class of an exception, for a report where its own text is missing or throws. */
+internal fun Throwable.className(): String = this::class.qualifiedName ?: this::class.toString()
 
-private fun JSONObject.toHttpRequestSetupContext() =
+private fun JsonObject.toHttpRequestSetupContext() =
     HttpRequestSetupContext(
         segmentUrl = text("segmentUrl"),
         segmentByteRange = byteRangeOf("segmentByteRange"),
         requestByteRange =
-            optJSONObject("requestByteRange")?.let {
-                RequestByteRange(it.optLong("start"), (it.value("end") as? Number)?.toLong())
+            objectOrNull("requestByteRange")?.let {
+                RequestByteRange(it.long("start"), it.numberOrNull("end")?.toLong())
             },
     )
 
-private fun JSONObject.toSwarmIdContext() =
+private fun JsonObject.toSwarmIdContext() =
     SwarmIdContext(text("manifestUrl"), text("requestedUrl"))
 
-private fun JSONObject.toStreamIdBuilderContext() =
+private fun JsonObject.toStreamIdBuilderContext() =
     StreamIdBuilderContext(
         swarmId = text("swarmId"),
         runtimeId = text("runtimeId"),
         streamType = streamType("streamType"),
         properties = propertiesOf(),
         defaultStreamId = text("defaultStreamId"),
-        index = (value("index") as? Number)?.toInt(),
+        index = numberOrNull("index")?.toInt(),
         manifest =
-            optJSONObject("manifest")?.let { manifest ->
-                val streams = manifest.optJSONArray("streams") ?: JSONArray()
+            objectOrNull("manifest")?.let { manifest ->
                 ManifestInfo(
                     manifest.text("url"),
                     manifest.text("text"),
-                    List(streams.length()) { streams.getJSONObject(it).toManifestStreamInfo() },
+                    manifest.arrayOrNull("streams").orEmpty().map {
+                        it.jsonObject.toManifestStreamInfo()
+                    },
                 )
             },
     )
 
-private fun JSONObject.toManifestStreamInfo() =
+private fun JsonObject.toManifestStreamInfo() =
     ManifestStreamInfo(
         runtimeId = text("runtimeId"),
         streamType = streamType("streamType"),
         defaultStreamId = text("defaultStreamId"),
-        index = (value("index") as? Number)?.toInt(),
+        index = numberOrNull("index")?.toInt(),
         properties = propertiesOf(),
     )
 
-private fun JSONObject.toSegmentFilterContext() =
+private fun JsonObject.toSegmentFilterContext() =
     SegmentFilterContext(
         streamType = streamType("streamType"),
         runtimeId = text("runtimeId"),
         url = text("url"),
         byteRange = byteRangeOf(),
-        startTime = optDouble("startTime"),
-        endTime = optDouble("endTime"),
+        startTime = number("startTime"),
+        endTime = number("endTime"),
         hls =
-            optJSONObject("hls")?.let {
+            objectOrNull("hls")?.let {
                 HlsSegmentMarkers(
-                    it.optBoolean("discontinuity"),
+                    it.booleanOrNull("discontinuity") ?: false,
                     it.textOrNull("cueOut"),
                     it.textOrNull("cueOutCont"),
                     it.textOrNull("cueIn"),
                 )
             },
-        dash = optJSONObject("dash")?.let { DashSegmentMarkers(it.optDouble("periodStart")) },
+        dash = objectOrNull("dash")?.let { DashSegmentMarkers(it.number("periodStart")) },
     )

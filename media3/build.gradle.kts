@@ -49,7 +49,7 @@ detekt {
 }
 
 // The tasks with type resolution: the release variant has the same sources.
-tasks.named("check") { dependsOn("detektDebug", "detektDebugAndroidTest") }
+tasks.named("check") { dependsOn("detektDebug", "detektDebugUnitTest", "detektDebugAndroidTest") }
 
 // Without type resolution, it would analyse the same code a second time.
 tasks.named("detekt") { enabled = false }
@@ -58,8 +58,10 @@ dependencies {
     api(project(":core"))
     api(libs.media3.exoplayer.hls)
     api(libs.media3.exoplayer.dash)
+    implementation(libs.kotlinx.coroutines.core)
 
     // With JUnit: outside a KMP module, the Kotlin plugin does not choose it.
+    testImplementation(kotlin("test-junit"))
     androidTestImplementation(kotlin("test-junit"))
     androidTestImplementation(libs.androidx.test.runner)
     androidTestImplementation(libs.okhttp.mockwebserver3)

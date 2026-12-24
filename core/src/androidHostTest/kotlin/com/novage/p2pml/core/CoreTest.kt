@@ -1,7 +1,7 @@
 package com.novage.p2pml.core
 
 import com.novage.p2pml.engine.JsEngine
-import java.io.InterruptedIOException
+import com.novage.p2pml.engine.engineOrNull
 import java.lang.reflect.Proxy
 import java.nio.ByteBuffer
 import java.util.concurrent.CompletableFuture
@@ -18,9 +18,15 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertIs
+import kotlin.test.assertNotEquals
 import kotlin.test.assertNotNull
 import kotlin.test.assertSame
 import kotlin.test.assertTrue
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.DelicateCoroutinesApi
+import kotlinx.coroutines.GlobalScope
+import kotlinx.coroutines.async
+import kotlinx.coroutines.runBlocking
 import mockwebserver3.Dispatcher
 import mockwebserver3.MockResponse
 import mockwebserver3.MockWebServer
@@ -93,8 +99,8 @@ class CoreTest {
 
     // As a player: the master and the media playlist as they came.
     private fun giveManifests(target: Core = core) {
-        target.processManifest(url("/master.m3u8"), data = MASTER)
-        target.processManifest(url("/media.m3u8"), data = MEDIA)
+        runBlocking { target.processManifest(url("/master.m3u8"), data = MASTER) }
+        runBlocking { target.processManifest(url("/media.m3u8"), data = MEDIA) }
     }
 
     // Loads on another thread, so that the test can abort, destroy or interrupt; the load's
@@ -102,7 +108,7 @@ class CoreTest {
     private fun loadInBackground(path: String): Pair<Thread, CompletableFuture<SegmentResponse>> {
         val result = CompletableFuture<SegmentResponse>()
         val loader = thread {
-            runCatching { core.loadSegment(url(path)) }
+            runCatching { runBlocking { core.loadSegment(url(path)) } }
                 .fold({ result.complete(it) }, { result.completeExceptionally(it) })
         }
         return loader to result
@@ -123,15 +129,15 @@ class CoreTest {
         }
         core.addEventListener(CoreEvent.OnSegmentLoaded) { details ->
             // Not on the core's thread: a listener can call the core.
-            config.complete(core.getConfig())
+            config.complete(runBlocking { core.getConfig() })
             loaded.put(details)
         }
         giveManifests()
         val (thread, stream) = assertNotNull(added.poll(TIMEOUT_SECONDS, TimeUnit.SECONDS))
-        assertEquals("p2pml-events", thread)
+        assertNotEquals("p2pml-engine", thread)
         assertEquals(url("/media.m3u8"), stream.stream.runtimeId)
         assertEquals(StreamType.MAIN, stream.stream.type)
-        core.loadSegment(url("/seg0.ts"))
+        runBlocking { core.loadSegment(url("/seg0.ts")) }
         val details = assertNotNull(loaded.poll(TIMEOUT_SECONDS, TimeUnit.SECONDS))
         assertEquals(url("/seg0.ts"), details.segment.url)
         assertEquals(SEGMENT_BYTES.toLong(), details.bytesLength)
@@ -171,6 +177,33 @@ class CoreTest {
     }
 
     @Test
+    fun theEventsStayInOrderAndNoneComesAfterTheClose() {
+        val warnings = LinkedBlockingQueue<String>()
+        val hub = EventHub(subscribe = { _, _ -> }, warn = warnings::put)
+        val seen = LinkedBlockingQueue<Long>()
+        val running = CountDownLatch(1)
+        val release = CountDownLatch(1)
+        hub.add(CoreEvent.OnChunkDownloaded) { details ->
+            seen.put(details.bytesLength)
+            if (details.bytesLength == LAST_EVENT) {
+                running.countDown()
+                release.await(TIMEOUT_SECONDS, TimeUnit.SECONDS)
+            }
+        }
+        for (number in 0..LAST_EVENT) hub.post("onChunkDownloaded", """{"bytesLength":$number}""")
+        assertTrue(running.await(TIMEOUT_SECONDS, TimeUnit.SECONDS), "the last event")
+        assertEquals((0..LAST_EVENT).toList(), seen.toList())
+        seen.clear()
+        // Waits behind the event that is delivered now.
+        hub.post("onChunkDownloaded", """{"bytesLength":1}""")
+        hub.close()
+        release.countDown()
+        hub.post("onChunkDownloaded", """{"bytesLength":2}""")
+        assertEquals(null, seen.poll(NO_EVENT_MS, TimeUnit.MILLISECONDS), "after the close")
+        assertEquals(emptyList(), warnings.toList())
+    }
+
+    @Test
     fun aCloseDoesNotInterruptARunningListener() {
         val running = CountDownLatch(1)
         val release = CountDownLatch(1)
@@ -194,7 +227,7 @@ class CoreTest {
 
     @Test
     fun getConfigGivesTheGivenSettingsAndTheDefaults() {
-        val config = core.getConfig()
+        val config = runBlocking { core.getConfig() }
         // As the JS core's: the stream settings of each stream type.
         val main = assertNotNull(config.mainStream)
         assertEquals(SWARM_ID, main.swarmId, "a quote crosses JSON")
@@ -207,16 +240,16 @@ class CoreTest {
     @Test
     fun theStreamsAndTheirSegmentsComeFromTheCore() {
         giveManifests()
-        val stream = core.getStreams().single()
+        val stream = runBlocking { core.getStreams() }.single()
         assertEquals(url("/media.m3u8"), stream.runtimeId)
         assertEquals(StreamType.MAIN, stream.type)
         assertEquals(SWARM_ID, stream.swarmId)
-        assertEquals(stream, core.getStream(url("/media.m3u8")))
-        assertEquals(null, core.getStream(url("/other.m3u8")), "an unknown stream")
-        assertTrue(core.hasSegment(url("/seg1.ts")))
-        assertFalse(core.hasSegment(url("/other.ts")), "an unknown URL")
-        assertTrue(core.hasSegment(url("/range.ts"), RANGE))
-        assertFalse(core.hasSegment(url("/range.ts"), OTHER_RANGE), "another range")
+        assertEquals(stream, runBlocking { core.getStream(url("/media.m3u8")) })
+        assertEquals(null, runBlocking { core.getStream(url("/other.m3u8")) }, "an unknown stream")
+        assertTrue(runBlocking { core.hasSegment(url("/seg1.ts")) })
+        assertFalse(runBlocking { core.hasSegment(url("/other.ts")) }, "an unknown URL")
+        assertTrue(runBlocking { core.hasSegment(url("/range.ts"), RANGE) })
+        assertFalse(runBlocking { core.hasSegment(url("/range.ts"), OTHER_RANGE) }, "another range")
     }
 
     @Test
@@ -227,7 +260,7 @@ class CoreTest {
                 mainStream = DynamicStreamConfig().apply { httpErrorRetries = MAIN_HTTP_TRIES }
             }
         )
-        val config = core.getConfig()
+        val config = runBlocking { core.getConfig() }
         val main = assertNotNull(config.mainStream)
         val secondary = assertNotNull(config.secondaryStream)
         assertEquals(true, main.isP2PDisabled, "for both stream types")
@@ -248,7 +281,7 @@ class CoreTest {
                 swarmId = "other"
             }
         core.applyDynamicConfig(DynamicCoreConfig().apply { mainStream = stream })
-        val main = assertNotNull(core.getConfig().mainStream)
+        val main = assertNotNull(runBlocking { core.getConfig() }.mainStream)
         assertEquals(true, main.isP2PUploadDisabled, "a dynamic setting")
         assertEquals(emptyList(), main.announceTrackers)
         assertEquals(SWARM_ID, main.swarmId)
@@ -271,7 +304,7 @@ class CoreTest {
         withCore(testConfig().apply { swarmId = null }) { named ->
             named.setManifestResponseUrl("https://cdn.example.com/show/index.m3u8?token=1")
             giveManifests(named)
-            val stream = named.getStreams().single()
+            val stream = runBlocking { named.getStreams() }.single()
             assertEquals("https://cdn.example.com/show/index.m3u8", stream.swarmId)
         }
     }
@@ -296,12 +329,14 @@ class CoreTest {
         withCore(config) { show ->
             val requested = url("/master.m3u8?id=42")
             fun giveShow() {
-                show.processManifest(url("/master.m3u8"), requested, MASTER_WITH_AUDIO)
-                show.processManifest(url("/media.m3u8"), data = MEDIA)
-                show.processManifest(url("/audio.m3u8"), data = AUDIO)
+                runBlocking {
+                    show.processManifest(url("/master.m3u8"), requested, MASTER_WITH_AUDIO)
+                }
+                runBlocking { show.processManifest(url("/media.m3u8"), data = MEDIA) }
+                runBlocking { show.processManifest(url("/audio.m3u8"), data = AUDIO) }
             }
             giveShow()
-            val (video, audio) = show.getStreams()
+            val (video, audio) = runBlocking { show.getStreams() }
             assertEquals(listOf("show-42", "show-42"), listOf(video.swarmId, audio.swarmId))
             assertEquals(
                 listOf(SwarmIdContext(url("/master.m3u8"), requested)),
@@ -327,7 +362,7 @@ class CoreTest {
             giveShow()
             assertEquals(2, swarmContexts.size)
             // getConfig gives the given functions back.
-            val main = assertNotNull(show.getConfig().mainStream)
+            val main = assertNotNull(runBlocking { show.getConfig() }.mainStream)
             assertSame(swarm, main.swarmIdFunction)
             assertSame(builder, main.streamIdBuilder)
         }
@@ -346,11 +381,17 @@ class CoreTest {
             }
         }
         withCore(testConfig().apply { segmentFilter = filter }) { filtered ->
-            filtered.processManifest(url("/media.m3u8"), data = MEDIA_WITH_CUE)
-            assertTrue(filtered.hasSegment(url("/seg0.ts")), "shared")
-            assertFalse(filtered.hasSegment(url("/seg1.ts")), "kept off P2P")
-            assertFalse(filtered.isSegmentLoadable(url("/seg1.ts")), "the player loads it")
-            assertFalse(filtered.hasSegment(url("/seg2.ts")), "a throw keeps it off P2P")
+            runBlocking { filtered.processManifest(url("/media.m3u8"), data = MEDIA_WITH_CUE) }
+            assertTrue(runBlocking { filtered.hasSegment(url("/seg0.ts")) }, "shared")
+            assertFalse(runBlocking { filtered.hasSegment(url("/seg1.ts")) }, "kept off P2P")
+            assertFalse(
+                runBlocking { filtered.isSegmentLoadable(url("/seg1.ts")) },
+                "the player loads it",
+            )
+            assertFalse(
+                runBlocking { filtered.hasSegment(url("/seg2.ts")) },
+                "a throw keeps it off P2P",
+            )
             val cue = contexts.first { it.url == url("/seg1.ts") }
             assertEquals(StreamType.MAIN, cue.streamType)
             assertEquals(url("/media.m3u8"), cue.runtimeId)
@@ -379,15 +420,15 @@ class CoreTest {
             val errors = LinkedBlockingQueue<StreamRegistrationErrorDetails>()
             failing.addEventListener(CoreEvent.OnStreamRegistrationError) { errors.put(it) }
             giveManifests(failing)
-            assertEquals(emptyList(), failing.getStreams())
+            assertEquals(emptyList(), runBlocking { failing.getStreams() })
             val error = assertNotNull(errors.poll(TIMEOUT_SECONDS, TimeUnit.SECONDS)).error
             assertEquals("no id", error.message, "the throw's text")
             // The next source: an exception whose text throws gives its class.
             failing.destroy()
             giveManifests(failing)
-            assertEquals(emptyList(), failing.getStreams())
+            assertEquals(emptyList(), runBlocking { failing.getStreams() })
             val next = assertNotNull(errors.poll(TIMEOUT_SECONDS, TimeUnit.SECONDS)).error
-            assertEquals(TextlessException::class.java.name, next.message)
+            assertEquals(TextlessException::class.qualifiedName, next.message)
         }
     }
 
@@ -425,7 +466,9 @@ class CoreTest {
         lateinit var waiting: Core
         val failures = LinkedBlockingQueue<Throwable>()
         val filter = SegmentFilter {
-            runCatching { waiting.getStreams() }.exceptionOrNull()?.let(failures::put)
+            runCatching { runBlocking { waiting.getStreams() } }
+                .exceptionOrNull()
+                ?.let(failures::put)
             true
         }
         withCore(testConfig().apply { segmentFilter = filter }) {
@@ -433,7 +476,7 @@ class CoreTest {
             giveManifests(waiting)
             assertIs<IllegalStateException>(failures.first())
             // The core goes on.
-            assertEquals(1, waiting.getStreams().size)
+            assertEquals(1, runBlocking { waiting.getStreams() }.size)
         }
     }
 
@@ -448,9 +491,9 @@ class CoreTest {
         val swarm = SwarmIdFunction { "x" }
         val config =
             testConfig().apply { mainStream = StreamConfig().apply { swarmIdFunction = swarm } }
-        Core(config) { throw UnsatisfiedLinkError("no libp2pml") }
+        Core(config) { engineOrNull { throw UnsatisfiedLinkError("no libp2pml") } }
             .use { fallback ->
-                val given = fallback.getConfig()
+                val given = runBlocking { fallback.getConfig() }
                 val main = assertNotNull(given.mainStream)
                 assertEquals(null to swarm, main.swarmId to main.swarmIdFunction)
                 val secondary = assertNotNull(given.secondaryStream)
@@ -470,9 +513,9 @@ class CoreTest {
                         }
                 }
                 .toJson(FunctionTable())
-        val main = assertNotNull(json.optJSONObject("mainStream"))
-        assertFalse(main.has("segmentFilter"))
-        assertTrue(main.has("httpRequestSetup"))
+        val main = assertNotNull(json.objectOrNull("mainStream"))
+        assertFalse("segmentFilter" in main)
+        assertTrue("httpRequestSetup" in main)
     }
 
     @Test
@@ -491,7 +534,10 @@ class CoreTest {
         }
         withCore(testConfig().apply { httpRequestSetup = setup }) { signed ->
             giveManifests(signed)
-            assertEquals(RANGE_BYTES, signed.loadSegment(url("/range.ts"), RANGE).data.size)
+            assertEquals(
+                RANGE_BYTES,
+                runBlocking { signed.loadSegment(url("/range.ts"), RANGE) }.data.size,
+            )
             assertEquals(
                 HttpRequestSetupContext(
                     url("/range.ts"),
@@ -500,12 +546,17 @@ class CoreTest {
                 ),
                 contexts.first(),
             )
-            assertEquals("p2pml-functions", threads.first(), "off the engine thread")
+            assertNotEquals("p2pml-engine", threads.first(), "off the engine thread")
             // null keeps the core's request.
-            assertContentEquals(segment, signed.loadSegment(url("/seg0.ts")).data)
+            assertContentEquals(segment, runBlocking { signed.loadSegment(url("/seg0.ts")) }.data)
             // A throw fails that request.
-            assertFailsWith<CoreRequestError> { signed.loadSegment(url("/seg1.ts")) }
-            assertSame(setup, assertNotNull(signed.getConfig().mainStream).httpRequestSetup)
+            assertFailsWith<CoreRequestError> {
+                runBlocking { signed.loadSegment(url("/seg1.ts")) }
+            }
+            assertSame(
+                setup,
+                assertNotNull(runBlocking { signed.getConfig() }.mainStream).httpRequestSetup,
+            )
         }
     }
 
@@ -526,9 +577,12 @@ class CoreTest {
                     }
             }
         )
-        assertContentEquals(segment, core.loadSegment(url("/seg0.ts")).data)
+        assertContentEquals(segment, runBlocking { core.loadSegment(url("/seg0.ts")) }.data)
         assertEquals(listOf(url("/seg0.ts")), tokens.toList())
-        assertTrue(core.hasSegment(url("/seg0.ts")), "the static filter did not come")
+        assertTrue(
+            runBlocking { core.hasSegment(url("/seg0.ts")) },
+            "the static filter did not come",
+        )
     }
 
     @Test
@@ -545,7 +599,7 @@ class CoreTest {
                     context.data.size == 2
                 }
             )
-        val number = marker.getInt("function")
+        val number = marker.long("function").toInt()
         val answers = LinkedBlockingQueue<String>()
         val json = """{"url":"https://example.com/seg0.ts","byteRange":{"start":0,"end":1}}"""
         try {
@@ -554,7 +608,11 @@ class CoreTest {
             val context = contexts.first()
             assertEquals(ByteRange(0, 1), context.byteRange)
             assertContentEquals(byteArrayOf(1, 2), context.data)
-            assertEquals("p2pml-functions", threads.first(), "off the caller's thread")
+            assertNotEquals(
+                Thread.currentThread().name,
+                threads.first(),
+                "off the caller's thread",
+            )
             // A throw of the answer's send stays on its thread, which would end the app.
             table.callAsync(number, json, null) { error("send failed") }
             val failure = assertNotNull(failures.poll(TIMEOUT_SECONDS, TimeUnit.SECONDS))
@@ -587,7 +645,8 @@ class CoreTest {
                         both.await(TIMEOUT_SECONDS, TimeUnit.SECONDS)
                     }
                 )
-                .getInt("function")
+                .long("function")
+                .toInt()
         val answers = LinkedBlockingQueue<String>()
         try {
             repeat(2) { table.callAsync(number, "{}", null, answers::put) }
@@ -605,8 +664,8 @@ class CoreTest {
     @Test
     fun aSegmentComesThroughTheCore() {
         giveManifests()
-        assertTrue(core.isSegmentLoadable(url("/seg0.ts")))
-        val response = core.loadSegment(url("/seg0.ts"))
+        assertTrue(runBlocking { core.isSegmentLoadable(url("/seg0.ts")) })
+        val response = runBlocking { core.loadSegment(url("/seg0.ts")) }
         assertContentEquals(segment, response.data)
         assertTrue(response.bandwidth > 0, "bandwidth ${response.bandwidth}")
         assertEquals(StreamType.MAIN, response.streamType)
@@ -614,10 +673,10 @@ class CoreTest {
 
     @Test
     fun aSegmentOfAnAudioRenditionIsOfASecondaryStream() {
-        core.processManifest(url("/master.m3u8"), data = MASTER_WITH_AUDIO)
-        core.processManifest(url("/media.m3u8"), data = MEDIA)
-        core.processManifest(url("/audio.m3u8"), data = AUDIO)
-        val response = core.loadSegment(url("/audio0.ts"))
+        runBlocking { core.processManifest(url("/master.m3u8"), data = MASTER_WITH_AUDIO) }
+        runBlocking { core.processManifest(url("/media.m3u8"), data = MEDIA) }
+        runBlocking { core.processManifest(url("/audio.m3u8"), data = AUDIO) }
+        val response = runBlocking { core.loadSegment(url("/audio0.ts")) }
         assertContentEquals(segment, response.data)
         assertEquals(StreamType.SECONDARY, response.streamType)
     }
@@ -626,10 +685,11 @@ class CoreTest {
     fun aManifestGivesItsStreamsAndALiveOneItsPlacement() {
         assertEquals(
             ProcessedManifest(emptyList(), null),
-            core.processManifest(url("/master.m3u8"), data = MASTER),
+            runBlocking { core.processManifest(url("/master.m3u8"), data = MASTER) },
             "a master playlist lists no segments",
         )
-        val vod = assertNotNull(core.processManifest(url("/media.m3u8"), data = MEDIA))
+        val vod =
+            assertNotNull(runBlocking { core.processManifest(url("/media.m3u8"), data = MEDIA) })
         assertEquals(null, vod.liveDelay, "no placement for VOD")
         val stream = vod.streams.single()
         assertEquals(url("/media.m3u8"), stream.key)
@@ -637,8 +697,11 @@ class CoreTest {
         assertEquals(false, stream.isLive)
         assertEquals(VOD_SEGMENTS, stream.segmentCount)
         core.destroy()
-        core.processManifest(url("/live/master.m3u8"), data = MASTER)
-        val live = assertNotNull(core.processManifest(url("/live/media.m3u8"), data = LIVE))
+        runBlocking { core.processManifest(url("/live/master.m3u8"), data = MASTER) }
+        val live =
+            assertNotNull(
+                runBlocking { core.processManifest(url("/live/media.m3u8"), data = LIVE) }
+            )
         assertEquals(true, live.streams.single().isLive)
         assertEquals(LIVE_SPAN, live.streams.single().let { it.end - it.start }, "its bounds")
         // The core's rules for 10 segments of 4 s.
@@ -647,40 +710,60 @@ class CoreTest {
 
     @Test
     fun anMpdGivesItsStreamsAndALiveOneItsPlacement() {
-        val live = assertNotNull(core.processManifest(url("/live.mpd"), data = LIVE_MPD))
+        val live =
+            assertNotNull(runBlocking { core.processManifest(url("/live.mpd"), data = LIVE_MPD) })
         val stream = live.streams.single()
         assertEquals(StreamType.MAIN, stream.type)
         assertEquals(true, stream.isLive)
         assertEquals(LIVE_SPAN, stream.end - stream.start, "its bounds")
         // The core's rules for 10 segments of 4 s, as for HLS.
         assertEquals(LIVE_PLACEMENT, live.liveDelay)
-        assertTrue(core.isSegmentLoadable(url("/v-36.m4s")), "a segment of it")
+        assertTrue(runBlocking { core.isSegmentLoadable(url("/v-36.m4s")) }, "a segment of it")
     }
 
     @Test
     fun aSegmentBaseIndexGivesItsSegmentsToTheCore() {
-        val vod = assertNotNull(core.processManifest(url("/vod.mpd"), data = SEGMENT_BASE_MPD))
+        val vod =
+            assertNotNull(
+                runBlocking { core.processManifest(url("/vod.mpd"), data = SEGMENT_BASE_MPD) }
+            )
         assertEquals(0, vod.streams.single().segmentCount, "no segments before the index")
         val video = url("/video.mp4")
-        assertTrue(core.isSegmentIndex(video, INDEX_RANGE), "the index")
+        assertTrue(runBlocking { core.isSegmentIndex(video, INDEX_RANGE) }, "the index")
         // Media3 loads the init segment and the index in one request.
-        assertTrue(core.isSegmentIndex(video, INIT_AND_INDEX), "with the init segment")
-        assertFalse(core.isSegmentIndex(video, ByteRange(0, INDEX_START - 1)), "the init segment")
-        assertFalse(core.isSegmentLoadable(video, FIRST_SUBSEGMENT), "before the index")
-        val indexed = assertNotNull(core.processSegmentIndex(video, INIT_AND_INDEX, initAndIndex()))
+        assertTrue(
+            runBlocking { core.isSegmentIndex(video, INIT_AND_INDEX) },
+            "with the init segment",
+        )
+        assertFalse(
+            runBlocking { core.isSegmentIndex(video, ByteRange(0, INDEX_START - 1)) },
+            "the init segment",
+        )
+        assertFalse(
+            runBlocking { core.isSegmentLoadable(video, FIRST_SUBSEGMENT) },
+            "before the index",
+        )
+        val indexed =
+            assertNotNull(
+                runBlocking { core.processSegmentIndex(video, INIT_AND_INDEX, initAndIndex()) }
+            )
         assertEquals(2, indexed.streams.single().segmentCount)
         assertEquals(null, indexed.liveDelay, "VOD")
-        assertTrue(core.isSegmentLoadable(video, FIRST_SUBSEGMENT), "after the index")
+        assertTrue(
+            runBlocking { core.isSegmentLoadable(video, FIRST_SUBSEGMENT) },
+            "after the index",
+        )
     }
 
     // A valid date that the engine's Date cannot read gives the stream bounds as NaN: they cost the
     // placement, not the manifest.
     @Test
     fun aManifestWithBoundsThatAreNotNumbersStillComesBack() {
-        core.processManifest(url("/master.m3u8"), data = MASTER)
+        runBlocking { core.processManifest(url("/master.m3u8"), data = MASTER) }
         val live =
             LIVE.replace("#EXT-X-MEDIA-SEQUENCE:100\n", "#EXT-X-MEDIA-SEQUENCE:100\n$DATE_PLUS_01")
-        val manifest = assertNotNull(core.processManifest(url("/media.m3u8"), data = live))
+        val manifest =
+            assertNotNull(runBlocking { core.processManifest(url("/media.m3u8"), data = live) })
         assertEquals(null, manifest.liveDelay, "no placement")
         val stream = manifest.streams.single()
         assertTrue(
@@ -694,14 +777,14 @@ class CoreTest {
     fun aPlaybackStateReachesTheCore() {
         giveManifests()
         core.updatePlayback(PlaybackState(BUFFER_AHEAD, 1.0))
-        assertContentEquals(segment, core.loadSegment(url("/seg0.ts")).data)
+        assertContentEquals(segment, runBlocking { core.loadSegment(url("/seg0.ts")) }.data)
     }
 
     @Test
     fun anUnknownUrlAndAnInitSegmentAreNotLoadable() {
         giveManifests()
-        assertFalse(core.isSegmentLoadable(url("/other.ts")))
-        assertFalse(core.isSegmentLoadable(url("/init.mp4")))
+        assertFalse(runBlocking { core.isSegmentLoadable(url("/other.ts")) })
+        assertFalse(runBlocking { core.isSegmentLoadable(url("/init.mp4")) })
         // As in JS, a load of an unknown URL fails.
         assertIs<CoreRequestError>(loadInBackground("/other.ts").second.failure())
     }
@@ -709,9 +792,12 @@ class CoreTest {
     @Test
     fun aByteRangeSegmentIsFoundByItsRange() {
         giveManifests()
-        assertFalse(core.isSegmentLoadable(url("/range.ts"), OTHER_RANGE))
-        assertTrue(core.isSegmentLoadable(url("/range.ts"), RANGE))
-        assertEquals(RANGE_BYTES, core.loadSegment(url("/range.ts"), RANGE).data.size)
+        assertFalse(runBlocking { core.isSegmentLoadable(url("/range.ts"), OTHER_RANGE) })
+        assertTrue(runBlocking { core.isSegmentLoadable(url("/range.ts"), RANGE) })
+        assertEquals(
+            RANGE_BYTES,
+            runBlocking { core.loadSegment(url("/range.ts"), RANGE) }.data.size,
+        )
     }
 
     @Test
@@ -731,20 +817,47 @@ class CoreTest {
         assertEquals("aborted", assertIs<CoreRequestError>(result.failure()).type)
     }
 
-    @Test
-    fun anInterruptAbortsTheLoad() {
-        giveManifests()
-        // The flag is read on the loader thread: it is gone once that thread ends.
-        val outcome = CompletableFuture<Pair<Result<SegmentResponse>, Boolean>>()
-        val loader = thread {
-            val result = runCatching { core.loadSegment(url("/seg2.ts")) }
-            outcome.complete(result to Thread.currentThread().isInterrupted)
+    // A line for each abort that reaches the JS core. Its onSegmentAbort does not show one: the
+    // core
+    // can go on with a download that the player no longer waits for.
+    private fun logTheAborts() {
+        val engine = assertNotNull(engine)
+        engine.post {
+            engine.evaluateScript(
+                "import('p2p-media-loader-core').then(({ Core }) => {" +
+                    " const abort = Core.prototype.abortSegmentLoading;" +
+                    " Core.prototype.abortSegmentLoading = function (...args) {" +
+                    " console.log('abort ' + args[0]); return abort.apply(this, args); }; })",
+                "patch.js",
+            )
         }
+    }
+
+    private fun awaitTheAbort(path: String) =
+        assertEquals("abort ${url(path)}", lines.poll(TIMEOUT_SECONDS, TimeUnit.SECONDS))
+
+    @OptIn(DelicateCoroutinesApi::class)
+    @Test
+    fun aCancelAbortsTheLoad() {
+        logTheAborts()
+        giveManifests()
+        val load = GlobalScope.async { core.loadSegment(url("/seg2.ts")) }
+        awaitTheRequest("/seg2.ts")
+        load.cancel()
+        assertFailsWith<CancellationException> { runBlocking { load.await() } }
+        awaitTheAbort("/seg2.ts")
+    }
+
+    // As a player's load ends: the interrupt cancels the coroutine of runBlocking.
+    @Test
+    fun anInterruptedWaitAbortsTheLoad() {
+        logTheAborts()
+        giveManifests()
+        val (loader, result) = loadInBackground("/seg2.ts")
         awaitTheRequest("/seg2.ts")
         loader.interrupt()
-        val (result, interrupted) = outcome.get(TIMEOUT_SECONDS, TimeUnit.SECONDS)
-        assertIs<InterruptedIOException>(result.exceptionOrNull())
-        assertTrue(interrupted, "the interrupt stays")
+        assertIs<InterruptedException>(result.failure())
+        awaitTheAbort("/seg2.ts")
     }
 
     @Test
@@ -754,9 +867,9 @@ class CoreTest {
         awaitTheRequest("/seg2.ts")
         core.destroy()
         assertEquals("aborted", assertIs<CoreRequestError>(result.failure()).type)
-        assertFalse(core.isSegmentLoadable(url("/seg0.ts")), "no source")
+        assertFalse(runBlocking { core.isSegmentLoadable(url("/seg0.ts")) }, "no source")
         giveManifests()
-        assertTrue(core.isSegmentLoadable(url("/seg0.ts")), "a new source")
+        assertTrue(runBlocking { core.isSegmentLoadable(url("/seg0.ts")) }, "a new source")
     }
 
     @Test
@@ -774,7 +887,9 @@ class CoreTest {
         }
         // Within the timeout: a call that the bridge loses would wait for good.
         val loadable =
-            CompletableFuture.supplyAsync { core.isSegmentLoadable(url("/seg0.ts")) }
+            CompletableFuture.supplyAsync {
+                    runBlocking { core.isSegmentLoadable(url("/seg0.ts")) }
+                }
                 .get(TIMEOUT_SECONDS, TimeUnit.SECONDS)
         assertFalse(loadable)
         val line = assertNotNull(lines.poll(TIMEOUT_SECONDS, TimeUnit.SECONDS))
@@ -795,18 +910,23 @@ class CoreTest {
         giveManifests()
         core.close()
         core.updatePlayback(PlaybackState(1.0, 1.0))
-        assertEquals(null, core.processManifest(url("/media.m3u8"), data = MEDIA))
-        assertFalse(core.isSegmentLoadable(url("/seg0.ts")))
-        assertFalse(core.isSegmentIndex(url("/video.mp4"), INDEX_RANGE))
-        assertEquals(null, core.processSegmentIndex(url("/video.mp4"), INDEX_RANGE, initAndIndex()))
+        assertEquals(null, runBlocking { core.processManifest(url("/media.m3u8"), data = MEDIA) })
+        assertFalse(runBlocking { core.isSegmentLoadable(url("/seg0.ts")) })
+        assertFalse(runBlocking { core.isSegmentIndex(url("/video.mp4"), INDEX_RANGE) })
+        assertEquals(
+            null,
+            runBlocking {
+                core.processSegmentIndex(url("/video.mp4"), INDEX_RANGE, initAndIndex())
+            },
+        )
         assertIs<CoreRequestError>(loadInBackground("/seg0.ts").second.failure())
-        assertEquals(emptyList(), core.getStreams())
-        assertEquals(null, core.getStream(url("/media.m3u8")))
-        assertFalse(core.hasSegment(url("/seg0.ts")))
+        assertEquals(emptyList(), runBlocking { core.getStreams() })
+        assertEquals(null, runBlocking { core.getStream(url("/media.m3u8")) })
+        assertFalse(runBlocking { core.hasSegment(url("/seg0.ts")) })
         core.applyDynamicConfig(DynamicCoreConfig().apply { isP2PDisabled = true })
         core.setManifestResponseUrl(url("/master.m3u8"))
         // The given settings, in getConfig's shape.
-        assertEquals(SWARM_ID, assertNotNull(core.getConfig().mainStream).swarmId)
+        assertEquals(SWARM_ID, assertNotNull(runBlocking { core.getConfig() }.mainStream).swarmId)
     }
 
     @Test
@@ -816,7 +936,7 @@ class CoreTest {
                 segmentMemoryStorageLimit = MEMORY_MIB
                 secondaryStream = StreamConfig().apply { swarmId = "other" }
             }
-        val fallback = Core(config) { throw UnsatisfiedLinkError("no libp2pml") }
+        val fallback = Core(config) { engineOrNull { throw UnsatisfiedLinkError("no libp2pml") } }
         val fallbackEvents = LinkedBlockingQueue<StreamAddedDetails>()
         fallback.addEventListener(CoreEvent.OnStreamAdded) { fallbackEvents.put(it) }
         giveManifests(fallback)
@@ -826,21 +946,26 @@ class CoreTest {
         val listener = CoreEventListener<StreamAddedDetails> {}
         fallback.addEventListener(CoreEvent.OnStreamAdded, listener)
         fallback.removeEventListener(CoreEvent.OnStreamAdded, listener)
-        assertEquals(null, fallback.processManifest(url("/media.m3u8"), data = MEDIA))
-        assertFalse(fallback.isSegmentLoadable(url("/seg0.ts")))
-        assertFalse(fallback.isSegmentIndex(url("/video.mp4"), INDEX_RANGE))
         assertEquals(
             null,
-            fallback.processSegmentIndex(url("/video.mp4"), INDEX_RANGE, initAndIndex()),
+            runBlocking { fallback.processManifest(url("/media.m3u8"), data = MEDIA) },
         )
-        assertFailsWith<CoreRequestError> { fallback.loadSegment(url("/seg0.ts")) }
-        assertEquals(emptyList(), fallback.getStreams())
-        assertEquals(null, fallback.getStream(url("/media.m3u8")))
-        assertFalse(fallback.hasSegment(url("/seg0.ts")))
+        assertFalse(runBlocking { fallback.isSegmentLoadable(url("/seg0.ts")) })
+        assertFalse(runBlocking { fallback.isSegmentIndex(url("/video.mp4"), INDEX_RANGE) })
+        assertEquals(
+            null,
+            runBlocking {
+                fallback.processSegmentIndex(url("/video.mp4"), INDEX_RANGE, initAndIndex())
+            },
+        )
+        assertFailsWith<CoreRequestError> { runBlocking { fallback.loadSegment(url("/seg0.ts")) } }
+        assertEquals(emptyList(), runBlocking { fallback.getStreams() })
+        assertEquals(null, runBlocking { fallback.getStream(url("/media.m3u8")) })
+        assertFalse(runBlocking { fallback.hasSegment(url("/seg0.ts")) })
         fallback.applyDynamicConfig(DynamicCoreConfig().apply { isP2PDisabled = true })
         fallback.setManifestResponseUrl(url("/master.m3u8"))
         // The given settings, in getConfig's shape: a stream type's own over the ones for both.
-        val given = fallback.getConfig()
+        val given = runBlocking { fallback.getConfig() }
         assertEquals(MEMORY_MIB, given.segmentMemoryStorageLimit, "a common setting")
         assertEquals(null, given.swarmId, "no stream setting at the top")
         assertEquals(SWARM_ID, assertNotNull(given.mainStream).swarmId)
@@ -883,6 +1008,7 @@ class CoreTest {
         const val VOD_SEGMENTS = 4
         val LIVE_PLACEMENT = LiveDelay(36.0, 4.0, 32.0, 44.0)
         const val NO_EVENT_MS = 200L
+        const val LAST_EVENT = 500L
         const val LIVE_SPAN = 40.0
         const val DATE_PLUS_01 = "#EXT-X-PROGRAM-DATE-TIME:2024-01-01T00:00:00.000+01\n"
         val LIVE =
