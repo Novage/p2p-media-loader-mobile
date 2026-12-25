@@ -166,12 +166,6 @@ The server follows the same rules as the Media3 engine ([api.md](api.md),
   answers the same request with it. The core gives a segment whole, so the
   player has no part of it before that. A failure costs P2P for this request,
   and never the playback.
-- **The core gets whole playlists.** A player of low-latency HLS can ask for a
-  delta update, with `_HLS_skip` in the query. The core would read it as a
-  whole playlist and number its segments wrongly. So the server removes
-  `_HLS_skip` from the request to the origin, which then gives the whole
-  playlist. It is the only change that the server itself makes to the query of
-  a request.
 
 ## Redirects
 
