@@ -98,8 +98,8 @@ embed_js(${CMAKE_BINARY_DIR}/polyfills.c p2pml_polyfills ${POLYFILLS})
 
 # The web core's bundle of HLS and DASH, the module p2p-media-loader-core
 # (src/modules.c), and the files of xmldom that DOMParser loads
-# (src/polyfills/dom_parser.js), as published: from the npm packages that
-# package.json pins, at the sha512 of package-lock.json.
+# (src/polyfills/dom_parser.js), as published: from the npm packages, at
+# the versions and the sha512 that package-lock.json pins.
 # Gradle installs them (:native:npmCi) before it runs CMake; Android Studio's
 # sync runs CMake without that task.
 set(CORE_BUNDLE

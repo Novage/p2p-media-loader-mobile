@@ -129,8 +129,8 @@ abstract class HostNativeTest : DefaultTask() {
     }
 }
 
-// The npm packages whose files CMakeLists.txt embeds, the web core's bundle and xmldom's files: as
-// package.json pins them, at the sha512 of package-lock.json. All of node_modules is the output, so
+// The npm packages whose files CMakeLists.txt embeds, the web core's bundle and xmldom's files: at
+// the versions and the sha512 that package-lock.json pins. All of node_modules is the output, so
 // CMakeLists.txt alone lists the files.
 val npmCi =
     tasks.register<Exec>("npmCi") {

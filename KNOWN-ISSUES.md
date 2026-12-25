@@ -72,8 +72,10 @@ that describes the behaviour, not here.
   master lists is not affected (specs/local-server.md, "Content steering").
 - **The API is not complete.** `Core`'s settings do not have the JS
   function setting `customSegmentStorageFactory`
-  (specs/api.md, "Functions in the settings"). There is no `:proxy` module
-  (specs/api.md).
+  (specs/api.md, "Functions in the settings"), nor two settings that the web
+  core has since 5.1.0: `validateHTTPSegment` and `p2pMaxSegmentSize` (its
+  default, 256 MiB, applies). `CoreRequestError` does not have the JS error's
+  `httpStatus`. There is no `:proxy` module (specs/api.md).
 - **A function of a dynamic change stays until `close()`.** Each new
   `httpRequestSetup` or `validateP2PSegment` object that `applyDynamicConfig`
   gives the core keeps a number in the bridge, in Kotlin and in JS, with
@@ -127,7 +129,7 @@ that describes the behaviour, not here.
   the core does not load, but the core loads its segments itself, as in a
   browser. A cached segment loads again, and a segment from the core does
   not go into the cache. A segment that needs the signer or the headers
-  fails in the core, after its retries, and then loads through `upstream`,
+  fails in the core, after one HTTP try, and then loads through `upstream`,
   unless the app gives the core the same with `httpRequestSetup`
   (specs/api.md, "Functions in the settings").
 - **`Media3P2PEngine` makes HLS and DASH sources only.** Its factory takes
@@ -170,31 +172,16 @@ that describes the behaviour, not here.
   see a `SegmentBase` index, so the stream plays without P2P. CMCD's
   default mode, request headers, does not change the URL. A fix removes the
   `CMCD` parameter before the match.
-- **A multi-period live DASH stream plays too near the live edge.** The
-  embedded core (5.0.0-alpha.9) measures the window of a Representation that
-  spans periods from the start of the latest period, not over
-  `timeShiftBufferDepth`. Its live delay then falls to a few seconds at each
-  new period and grows again until the next one, and the engine places the
-  player by it: on livesim2 `periods_60` (a 60 s window, a new period each
-  minute) the phone played 7.7 s behind live, against about 58 s on a stream
-  with one period. Playback had no stall. The fix is in the web core
-  ([Novage/p2p-media-loader#592](https://github.com/Novage/p2p-media-loader/pull/592));
-  this repository gets it with the next core release that it embeds.
 - **A live DASH MPD with a long window costs much CPU.** At each refresh
   the core processes the whole MPD again on the engine thread and makes a
   URL for each segment of the window. QuickJS has no JIT, so on a OnePlus 7
   (livesim2, 2 s segments, a new MPD every 2 s, no peer) the engine thread
   used 3 % of one core with a 60 s window, 10-13 % with a 1 h window, and
-  about 94 % with a 1 h window of 61 periods. The cost grows with the
+  about 22 % with a 1 h window of 61 periods. The cost grows with the
   segments in the window: a 1 h window is at the limit of about 10 % for
   the library with no peer, and a longer window or a slower phone is over
-  it. Playback did not stall, but the core then has less time for P2P. The
-  web core's
-  [Novage/p2p-media-loader#593](https://github.com/Novage/p2p-media-loader/pull/593)
-  stops listing ended periods past their end, which brought the 61 periods
-  to about 22 % on the phone; this repository gets it with the next core
-  release that it embeds. A fix of the rest processes only what changed
-  since the last MPD.
+  it. Playback did not stall, but the core then has less time for P2P. A fix
+  processes only what changed since the last MPD.
 - **The core can get an MPD that Media3 rejects.** A DASH source keeps each
   MPD and gives it to the core when it loads, before Media3 parses it. When a
   CDN edge that lags serves an older MPD (an older `publishTime`, or fewer
@@ -205,7 +192,7 @@ that describes the behaviour, not here.
   keeps and gives an MPD only after Media3 accepts it.
 - **The embedded core does not read HLS delta updates.** The Media3 engine
   lets Media3 ask for them (specs/api.md, "Media3"), but the embedded core
-  (5.0.0-alpha.9) reads one (`EXT-X-SKIP`) as a whole playlist and numbers
+  (5.1.0) reads one (`EXT-X-SKIP`) as a whole playlist and numbers
   its segments wrongly. On a live stream whose server offers delta updates,
   peers can then get wrong segments from each other. The fix is in the web
   project

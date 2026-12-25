@@ -125,10 +125,10 @@ public data class DashSegmentMarkers(public val periodStart: Double)
  * ([DynamicStreamConfig.httpRequestSetup]): a request of the app's own, such as a signed URL or its
  * headers, or null for the core's. The core calls it before each HTTP request of a segment, on a
  * thread of the library's, and waits for it as for an async JS function: it can block, but it must
- * return, such as with a timeout on its own I/O. A throw fails that request (the core tries again,
- * as for an HTTP error). It must be thread-safe: the core can call it for several requests at once.
- * Give the core one object, which reads what changes, such as a token: each new object stays with
- * the core until [Core.close].
+ * return, such as with a timeout on its own I/O. A throw fails that request, as an HTTP error does.
+ * It must be thread-safe: the core can call it for several requests at once. Give the core one
+ * object, which reads what changes, such as a token: each new object stays with the core until
+ * [Core.close].
  */
 public fun interface HttpRequestSetup {
     public fun setUp(context: HttpRequestSetupContext): HttpRequest?

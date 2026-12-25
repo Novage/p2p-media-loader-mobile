@@ -243,8 +243,8 @@ does not have. They are in C or in the built-in JS polyfills (see
   `window` once, when the bundle loads.
   `new DOMParser().parseFromString(text, type)` gives the document of
   `@xmldom/xmldom`'s `DOMParser` (the DOM that the core walks: elements,
-  attributes, child nodes, text). `native/package.json` pins xmldom's version
-  exactly, apart from the core, and `native/package-lock.json` pins its
+  attributes, child nodes, text). `native/package.json` names xmldom apart from
+  the core, and `native/package-lock.json` pins its exact version and its
   tarball's sha512. The core's DASH parser (mpd-parser) depends on xmldom
   too, but the bundle does not import it: a core update does not change the
   engine's xmldom. The build embeds its `lib/*.js` files as published
@@ -530,15 +530,16 @@ package publishes it. Its DASH parser needs `DOMParser` (see "Globals"). QuickJS
 starts with `.` is relative to the file of the importer); any name that does
 not resolve to `p2p-media-loader-core` fails with a `ReferenceError`.
 
-- **The version** is the one that `native/package.json` pins, exactly;
-  `native/package-lock.json` pins the tarball's sha512. It is the
-  pre-release `5.0.0-alpha.9`, of the peer protocol `v3` of 5.0.0. The web
-  peers it meets must run a core with the same stream identity.
+- **The version** is the one that `native/package-lock.json` pins, with the
+  tarball's sha512: `native/package.json` gives a range (`^`), and the build
+  installs with `npm ci`, which takes only the pinned version. It is the
+  release `5.1.0`, of the peer protocol `v3`. The web peers it meets must run a
+  core with the same stream identity.
 - **The build:** npm installs the package (`./gradlew :native:npmCi`, which
   the native build tasks depend on), and `native/CMakeLists.txt` builds the
   bundle into `libp2pml.so` (`embed_js`). It is the bundle as published, not
   minified, so that stack traces in the log are readable; the minified one is
-  half the size, if the size matters more. The bundle is 467 KB (370 KB for
+  half the size, if the size matters more. The bundle is 486 KB (383 KB for
   the HLS-only one), and xmldom's files 162 KB more.
 - **The load:** the first import compiles and runs the bundle; QuickJS keeps
   the module, so a later import gives the same namespace. The engine does not

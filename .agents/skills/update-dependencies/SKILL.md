@@ -6,7 +6,7 @@ description: Use when updating any dependency of this repository — Gradle and 
 # Updating dependencies
 
 Every dependency of this repository is pinned to an exact version, and some
-to a hash. This skill says where each pin is, how to find a newer release,
+to a hash; for an npm package, the lockfile is the pin. This skill says where each pin is, how to find a newer release,
 what can break, and how to prove that the update works. The rules in
 [AGENTS.md](../../../AGENTS.md) apply; where this skill and AGENTS.md
 disagree, AGENTS.md is right.
@@ -19,8 +19,7 @@ disagree, AGENTS.md is right.
   you skip over, not only of the newest.
 - **Stable releases only.** No beta, release candidate, alpha or preview,
   unless no stable release works and the reason is written next to the pin
-  (detekt; and the web core, whose 5.0.0 is not released, see "The web core
-  of the library"). Check the release _name_, not only the
+  (detekt). Check the release _name_, not only the
   channel: the SDK repository has listed a beta NDK in its stable channel
   (r28 beta 2, `28.0.12674087`), and CI could not install it without the
   preview licence.
@@ -65,8 +64,8 @@ disagree, AGENTS.md is right.
 | Ada                                                   | `native/cmake/deps.cmake` (URL and sha256)                                         | `gh api repos/ada-url/ada/releases/latest` (each asset has a `digest`)                                                                                     |
 | libdatachannel, libjuice, usrsctp, plog, Mbed TLS     | `native/cmake/deps.cmake` (URL and sha256 of each)                                 | `gh api repos/paullouisageneau/libdatachannel/releases`; `gh api repos/Mbed-TLS/mbedtls/releases` (each asset has a `digest`)                              |
 | WPT URL test data                                     | `native/test/third_party/wpt-url/update.mjs` (`COMMIT`)                            | <https://github.com/web-platform-tests/wpt/tree/master/url>                                                                                                |
-| The web core of the library (`p2p-media-loader-core`) | `native/package.json` (exact version), `native/package-lock.json` (sha512)         | `npm view p2p-media-loader-core versions`; the web repository's tags and CHANGELOG.md                                                                      |
-| xmldom of `DOMParser` (`@xmldom/xmldom`)              | `native/package.json` (exact version), `native/package-lock.json` (sha512)         | `npm view @xmldom/xmldom versions`; its GitHub releases and CHANGELOG.md                                                                                   |
+| The web core of the library (`p2p-media-loader-core`) | `native/package-lock.json` (version, sha512); `native/package.json` (`^` range)    | `npm view p2p-media-loader-core versions`; the web repository's tags and CHANGELOG.md                                                                      |
+| xmldom of `DOMParser` (`@xmldom/xmldom`)              | `native/package-lock.json` (version, sha512); `native/package.json` (`^` range)    | `npm view @xmldom/xmldom versions`; its GitHub releases and CHANGELOG.md                                                                                   |
 | Node of CI                                            | `.github/workflows/build.yml` (`node-version`)                                     | the lowest Node that `README.md` names                                                                                                                     |
 | Ktor, kotlinx-coroutines, OkHttp (fetch, WebSocket)   | catalog `ktor`, `kotlinx-coroutines`, `okhttp`                                     | `gh api repos/ktorio/ktor/releases/latest`; Maven Central for kotlinx-coroutines and OkHttp                                                                |
 | kotlinx-serialization-json, atomicfu (JSON, locks)    | catalog `kotlinx-serialization`, `kotlinx-atomicfu`                                | `gh api repos/Kotlin/kotlinx.serialization/releases/latest`; `gh api repos/Kotlin/kotlinx-atomicfu/releases/latest`; the Kotlin version that each needs    |
@@ -325,7 +324,7 @@ joins.
    segment memory limit in the new bundle (`isAndroidWebview` and the
    limits in its segment memory storage): specs/engine.md, "Globals", says
    which limit the library's user agent gets.
-2. In `native/`: `npm install --save-exact --ignore-scripts
+2. In `native/`: `npm install --ignore-scripts
 p2p-media-loader-core@<version>`. Check that the lockfile's `integrity`
    is the one that `npm view p2p-media-loader-core@<version> dist.integrity`
    gives.
@@ -353,14 +352,14 @@ p2p-media-loader-core@<version>`. Check that the lockfile's `integrity`
 ## xmldom
 
 The engine's `DOMParser` is `@xmldom/xmldom`, which `native/package.json`
-pins exactly, apart from the core (specs/engine.md, "Globals"). The build
+names apart from the core (specs/engine.md, "Globals"). The build
 embeds the files of its `lib/` that `native/CMakeLists.txt` lists (`XMLDOM`).
 
 1. Read its CHANGELOG.md from the old version to the new one. Take the
    security fixes of the pinned line (0.8) at each update round. A new line
    (0.9 parses more strictly and reports errors in another way) is a decision
    of its own: ask the user.
-2. In `native/`: `npm install --save-exact --ignore-scripts
+2. In `native/`: `npm install --ignore-scripts
 @xmldom/xmldom@<version>`. Check the lockfile's `integrity` against
    `npm view @xmldom/xmldom@<version> dist.integrity`.
 3. Check that the files in `XMLDOM` are still the ones that

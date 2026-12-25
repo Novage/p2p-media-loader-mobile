@@ -80,8 +80,11 @@ applies from the next segment storage that the core makes (at the first
 load, and at the first after `destroy()`), and `trackerClientVersionPrefix`
 does not apply.
 
-As in JS, `httpErrorRetries` counts all the HTTP tries, not the retries
-after the first, so `0` makes the core load nothing over HTTP.
+As in JS, `httpErrorRetries` counts all the HTTP tries of a prefetch, not
+the retries after the first. A request of the player gets one HTTP try, and
+after it one try from a peer that has the segment: then `loadSegment` fails,
+and the player tries again by its own rules. `0` makes the core load nothing
+over HTTP.
 
 ### Functions in the settings
 
@@ -132,7 +135,7 @@ are dynamic in JS too: `applyDynamicConfig` can set or replace them, and
   URL or a token header, or null for the core's request. Where the request
   asks for part of the file, the core adds its `Range` header unless the
   app's headers have one: in JS, the app's `Request` must have it. A throw
-  fails that request, and the core tries again, as for an HTTP error. This
+  fails that request, as an HTTP error does. This
   is how the core's own requests get what Media3's `upstream` adds to the
   player's (KNOWN-ISSUES.md).
 - **`validateP2PSegment`** (`P2PSegmentValidator`): for each download that
@@ -142,7 +145,7 @@ are dynamic in JS too: `applyDynamicConfig` can set or replace them, and
   core's thread: they can take their time, as an async JS
   function does, and a call to `Core` from them does not deadlock. A
   function must return, such as with a timeout on its own I/O: one that
-  never returns holds its thread, and the core, which tries again, starts a
+  never returns holds its thread, and each later try starts a
   new call on another one. The core waits for the answer as for a Promise,
   with no time limit. The JS abort signal does not reach the function: the
   core drops a late answer, as in JS. `close()` does not interrupt a

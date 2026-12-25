@@ -32,7 +32,10 @@ public open class DynamicStreamConfig {
     public var httpNotReceivingBytesTimeoutMs: Long? = null
     public var httpFirstByteTimeoutMs: Long? = null
 
-    /** As in JS, the count of all HTTP tries: 0 makes the core load nothing over HTTP. */
+    /**
+     * As in JS, the count of all HTTP tries of a prefetch; a request of the player gets one. 0
+     * makes the core load nothing over HTTP.
+     */
     public var httpErrorRetries: Int? = null
     public var p2pErrorRetries: Int? = null
     public var rtcConfig: RtcConfig? = null

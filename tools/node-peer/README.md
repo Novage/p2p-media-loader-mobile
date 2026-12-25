@@ -154,9 +154,9 @@ logs.
 
 ## The core
 
-The core is the published npm package, at the exact version in
-`package.json`; the lockfile pins it. To use another release:
-`npm install -E p2p-media-loader-core@<version>`.
+The core is the published npm package, at the version that the lockfile
+pins; `package.json` gives a range (`^`). To use another release:
+`npm install p2p-media-loader-core@<version>`.
 
 To try a core that is not released, from a checkout of
 [P2P Media Loader](https://github.com/Novage/p2p-media-loader) (by default
@@ -173,5 +173,5 @@ refuses a checkout with uncommitted changes, and writes the branch and the
 commit it packed to `.core/SOURCE`. Another checkout: `npm run pack-core -- <path>`,
 or set `P2PML_WEB`. A run prints only the core's version, so the commit of a
 packed core is in `pack-core`'s output and in `.core/SOURCE`. Go back to a
-release with `npm install -E` as above; a packed core is for a trial, not for a
+release with `npm install` as above; a packed core is for a trial, not for a
 commit.
