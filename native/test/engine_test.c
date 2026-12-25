@@ -959,13 +959,15 @@ static void test_timer_ids_and_arguments(void) {
 static void test_timer_delays_are_converted_as_in_a_browser(void) {
   captured_log log = {0};
   run_script("const fired = [];"
-             "setTimeout(() => fired.push('30'), 30);"
-             "setTimeout(() => fired.push(\"'20'\"), '20');"
-             "setTimeout(() => fired.push('10'), 10);"
+             // A timer waits from its own call: the long delays keep the order when the thread
+             // pauses between two calls, as on a busy CI machine.
+             "setTimeout(() => fired.push('300'), 300);"
+             "setTimeout(() => fired.push(\"'200'\"), '200');"
+             "setTimeout(() => fired.push('100'), 100);"
              // Each is 0: WebIDL's `long` takes them modulo 2 ** 32.
              "for (const delay of [NaN, -5, Infinity, 2 ** 31, 2 ** 32, undefined, null])"
              "  setTimeout(() => fired.push(String(delay)), delay);"
-             "setTimeout(() => { console.log(fired.join()); closeEngine(); }, 50);"
+             "setTimeout(() => { console.log(fired.join()); closeEngine(); }, 500);"
              "try {"
              "  setTimeout(() => {}, { valueOf() { throw new Error('no delay'); } });"
              "} catch (e) { console.log(e.message); }",
@@ -973,7 +975,7 @@ static void test_timer_delays_are_converted_as_in_a_browser(void) {
   CHECK(log.count == 2);
   check_line(&log, 0, P2PML_LOG_INFO, "no delay", true);
   check_line(&log, 1, P2PML_LOG_INFO,
-             "NaN,-5,Infinity,2147483648,4294967296,undefined,null,10,'20',30", true);
+             "NaN,-5,Infinity,2147483648,4294967296,undefined,null,100,'200',300", true);
   free_log(&log);
 }
 
