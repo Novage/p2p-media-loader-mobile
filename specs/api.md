@@ -199,7 +199,10 @@ The function setting `customSegmentStorageFactory` is not in the API
   `processManifest`: its overload would be `(url, data)`, which reads as
   `(url, requestedUrl)`.
 - **Threads:** every call can come from any thread; the core's work is on
-  the engine thread.
+  the engine thread. The code after a suspending call runs where the
+  caller's dispatcher puts it. A caller with no dispatcher, or with
+  `Dispatchers.Unconfined`, goes on on a background thread, never on the
+  engine thread.
 - **Events:** the key of an event is an object with its JS name, of
   `CoreEvent` (`CoreEvent.OnSegmentLoaded`, ...), which gives the type of its
   details: `core.addEventListener(CoreEvent.OnSegmentLoaded) { details -> }`.

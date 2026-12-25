@@ -3,7 +3,6 @@ package com.novage.p2pml.core
 import kotlin.jvm.JvmOverloads
 import kotlinx.atomicfu.locks.SynchronizedObject
 import kotlinx.atomicfu.locks.synchronized
-import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
@@ -177,14 +176,11 @@ public class P2PSegmentContext(
  * JSON has `{"function": n}` in place of each. One function object is one number for each kind, so
  * that JS gets one function for it, as the JS core expects of a `swarmId` function shared by both
  * stream types. It takes functions while the core runs ([Core.applyDynamicConfig]): its lock guards
- * them. The async ones run on [dispatcher], one thread for each call at once: a function must
+ * them. The async ones run on background threads, one for each call at once: a function must
  * return, such as with a timeout on its own I/O, because one that never returns holds its thread. A
  * throw there, out of the app's function, goes to [failed].
  */
-internal class FunctionTable(
-    dispatcher: CoroutineDispatcher = ioDispatcher.limitedParallelism(ASYNC_FUNCTIONS),
-    private val failed: (Throwable) -> Unit = {},
-) {
+internal class FunctionTable(private val failed: (Throwable) -> Unit = {}) {
     // A function object of a kind, and its call from JSON to JSON.
     private class Function(
         val kind: Kind,
@@ -204,7 +200,8 @@ internal class FunctionTable(
     private val lock = SynchronizedObject()
     // By number. Under the lock.
     private val functions = ArrayList<Function>()
-    private val scope = CoroutineScope(SupervisorJob() + dispatcher)
+    private val scope =
+        CoroutineScope(SupervisorJob() + ioDispatcher.limitedParallelism(ASYNC_FUNCTIONS))
 
     fun marker(function: SwarmIdFunction) =
         marker(Kind.SWARM_ID, function) { json, _ ->

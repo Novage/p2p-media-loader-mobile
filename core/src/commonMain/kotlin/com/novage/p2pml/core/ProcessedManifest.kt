@@ -66,10 +66,6 @@ internal fun JsonObject.toProcessedManifest(): ProcessedManifest =
         },
     )
 
-/** The [StreamType] of the JS core's `StreamType` [text]. */
-internal fun streamTypeOf(text: String) =
-    if (text == "main") StreamType.MAIN else StreamType.SECONDARY
-
 private fun JsonObject.toProcessedStream() =
     ProcessedStream(
         key = text("key"),

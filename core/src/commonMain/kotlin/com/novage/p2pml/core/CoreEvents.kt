@@ -92,7 +92,7 @@ public sealed class CoreEvent<T>(internal val name: String, private val parse: (
             {
                 SegmentAbortDetails(
                     it.segment(),
-                    if (it.value("downloadSource") != null) it.downloadSource() else null,
+                    if (it.textOrNull("downloadSource") != null) it.downloadSource() else null,
                     it.textOrNull("peerId"),
                     it.text("infoHash"),
                     it.streamType("streamType"),
@@ -380,10 +380,8 @@ public data class TrackerWarningDetails(
     public val warning: EventError,
 )
 
-// The details come from the bridge's JSON (native/src/polyfills/player.js). A field that JS left
-// undefined is absent: null here, or the empty text where the core always gives one.
-
-internal fun JsonObject.streamType(name: String) = streamTypeOf(text(name))
+internal fun JsonObject.streamType(name: String) =
+    if (text(name) == "main") StreamType.MAIN else StreamType.SECONDARY
 
 private fun JsonObject.downloadSource() =
     if (text("downloadSource") == "p2p") DownloadSource.P2P else DownloadSource.HTTP

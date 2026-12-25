@@ -156,7 +156,7 @@ internal fun DynamicStreamConfig.toJson(
     functions: FunctionTable,
     static: Boolean = true,
 ): JsonObject {
-    val json = JsonFields()
+    val json = LinkedHashMap<String, JsonElement>()
     for (field in BOOLEANS + INTS + LONGS + DOUBLES) {
         json.putOpt(field.name, field.get(this))
     }
@@ -187,31 +187,24 @@ internal fun DynamicStreamConfig.toJson(
             json.putOpt("secondaryStream", secondaryStream?.toJson(functions, static = false))
         }
     }
-    return json.toObject()
+    return JsonObject(json)
 }
 
-/** The fields of a JSON object, without the ones that are null. */
-private class JsonFields {
-    private val fields = LinkedHashMap<String, JsonElement>()
-
-    /** Puts [value]: a JSON element, a text, a number or a Boolean. Nothing for null. */
-    fun putOpt(name: String, value: Any?) {
-        fields[name] =
-            when (value) {
-                null -> return
-                is JsonElement -> value
-                is String -> JsonPrimitive(value)
-                is Boolean -> JsonPrimitive(value)
-                is Number -> {
-                    // JsonPrimitive takes NaN, and its text is then not JSON.
-                    require(value.toDouble().isFinite()) { "$name is not finite: $value" }
-                    JsonPrimitive(value)
-                }
-                else -> error("Not a value of JSON: $name")
+/** Puts [value]: a JSON element, a text, a number or a Boolean. Nothing for null. */
+private fun MutableMap<String, JsonElement>.putOpt(name: String, value: Any?) {
+    this[name] =
+        when (value) {
+            null -> return
+            is JsonElement -> value
+            is String -> JsonPrimitive(value)
+            is Boolean -> JsonPrimitive(value)
+            is Number -> {
+                // JsonPrimitive takes NaN, and its text is then not JSON.
+                require(value.toDouble().isFinite()) { "$name is not finite: $value" }
+                JsonPrimitive(value)
             }
-    }
-
-    fun toObject() = JsonObject(fields)
+            else -> error("Not a value of JSON: $name")
+        }
 }
 
 private fun List<String>.toJson() = JsonArray(map(::JsonPrimitive))
@@ -243,12 +236,11 @@ internal fun <T : StreamConfig> T.readFrom(json: JsonObject, functions: Function
     announceTrackers = json.arrayOrNull("announceTrackers")?.strings()
     rtcConfig = json.objectOrNull("rtcConfig")?.toRtcConfig()
     swarmId = json.stringOrNull("swarmId")
-    swarmIdFunction = functions.functionOf(json.value("swarmId")) as? SwarmIdFunction
-    streamIdBuilder = functions.functionOf(json.value("streamIdBuilder")) as? StreamIdBuilder
-    segmentFilter = functions.functionOf(json.value("segmentFilter")) as? SegmentFilter
-    httpRequestSetup = functions.functionOf(json.value("httpRequestSetup")) as? HttpRequestSetup
-    validateP2PSegment =
-        functions.functionOf(json.value("validateP2PSegment")) as? P2PSegmentValidator
+    swarmIdFunction = functions.functionOf(json["swarmId"]) as? SwarmIdFunction
+    streamIdBuilder = functions.functionOf(json["streamIdBuilder"]) as? StreamIdBuilder
+    segmentFilter = functions.functionOf(json["segmentFilter"]) as? SegmentFilter
+    httpRequestSetup = functions.functionOf(json["httpRequestSetup"]) as? HttpRequestSetup
+    validateP2PSegment = functions.functionOf(json["validateP2PSegment"]) as? P2PSegmentValidator
     if (this is CoreConfig) {
         segmentMemoryStorageLimit = json.numberOrNull("segmentMemoryStorageLimit")
         trackerClientVersionPrefix = json.stringOrNull("trackerClientVersionPrefix")

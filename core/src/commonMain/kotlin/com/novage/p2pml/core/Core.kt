@@ -76,7 +76,7 @@ internal constructor(config: CoreConfig, newEngine: () -> CoreEngine?) : AutoClo
     // ones.
     private val functions =
         FunctionTable(failed = { e -> engine?.warn("An async function's answer was lost: $e") })
-    private val config = config.toJson(functions).toString()
+    private val config = config.toJson(functions)
     private val engine: CoreEngine? = newEngine()
     // With no engine, a session that takes no call: each call fails at once, as after a close.
     private val session: CoreSession =
@@ -97,7 +97,7 @@ internal constructor(config: CoreConfig, newEngine: () -> CoreEngine?) : AutoClo
         session.onCallAsync = { function, id, json, bytes ->
             functions.callAsync(function, json, bytes) { answer -> session.answerCall(id, answer) }
         }
-        session.send("start", listOf(this.config))
+        session.send("start", listOf(this.config.toString()))
     }
 
     /**
@@ -124,8 +124,7 @@ internal constructor(config: CoreConfig, newEngine: () -> CoreEngine?) : AutoClo
     @Throws(IllegalStateException::class, CancellationException::class)
     public suspend fun getConfig(): CoreConfig {
         val json = session.query("config")
-        return CoreConfig()
-            .readFrom(json?.let(::jsonObjectOf) ?: jsonObjectOf(config).inConfigShape(), functions)
+        return CoreConfig().readFrom(json?.let(::jsonObjectOf) ?: config.inConfigShape(), functions)
     }
 
     /**

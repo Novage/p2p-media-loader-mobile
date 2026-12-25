@@ -1,9 +1,12 @@
 package com.novage.p2pml.core
 
 import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.IO
 
 /**
- * `Dispatchers.IO`, which common code does not see. A limited view of it has threads of its own,
- * beyond the ones that the app's use of it can take.
+ * The dispatcher of the library's background work. A limited view of it has threads of its own,
+ * beyond the ones that the app's use of `Dispatchers.IO` can take.
  */
-internal expect val ioDispatcher: CoroutineDispatcher
+@Suppress("InjectDispatcher") // The one place that names it.
+internal val ioDispatcher: CoroutineDispatcher = Dispatchers.IO

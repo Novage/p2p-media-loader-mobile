@@ -1,10 +1,14 @@
 package com.novage.p2pml.player
 
+import com.novage.p2pml.core.ioDispatcher
 import kotlin.concurrent.Volatile
+import kotlin.coroutines.ContinuationInterceptor
 import kotlin.coroutines.resume
 import kotlinx.atomicfu.locks.SynchronizedObject
 import kotlinx.atomicfu.locks.synchronized
 import kotlinx.coroutines.CancellableContinuation
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.Runnable
 import kotlinx.coroutines.suspendCancellableCoroutine
 
 /** The bridge's answer to a call. */
@@ -54,6 +58,8 @@ internal class CoreSession(
     private var lastId = 0
     // The calls that have no answer yet.
     private val calls = HashMap<Int, CancellableContinuation<Answer>>()
+    // Where a caller goes on whose context does not dispatch. Threads that the app cannot use up.
+    private val offEngine = ioDispatcher.limitedParallelism(OFF_ENGINE_THREADS)
 
     /** An event with no answer. */
     fun send(name: String, texts: List<String?> = emptyList()) {
@@ -95,8 +101,10 @@ internal class CoreSession(
             // Not in a catch around the wait: a runBlocking that is interrupted can end before the
             // coroutine runs again.
             call.invokeOnCancellation {
-                synchronized(lock) { calls.remove(id) }
-                onCancel()
+                // Not for a call that has its answer, but whose caller did not run again yet: the
+                // abort of a load would then reach the next load of the same segment.
+                val open = synchronized(lock) { calls.remove(id) } != null
+                if (open) onCancel()
             }
         }
     }
@@ -126,7 +134,15 @@ internal class CoreSession(
 
     /** The bridge's answer to call [id], on the engine thread. */
     fun answer(id: Int, answer: Answer) {
-        synchronized(lock) { calls.remove(id) }?.resume(answer)
+        val call = synchronized(lock) { calls.remove(id) } ?: return
+        val dispatcher = call.context[ContinuationInterceptor] as? CoroutineDispatcher
+        if (dispatcher?.isDispatchNeeded(call.context) == true) {
+            call.resume(answer)
+        } else {
+            // A caller with no dispatcher, or with Dispatchers.Unconfined, goes on where the answer
+            // comes. On the engine thread, its next call would throw.
+            offEngine.dispatch(call.context, Runnable { call.resume(answer) })
+        }
     }
 
     /** After the engine closed: every open call fails. */
@@ -137,4 +153,9 @@ internal class CoreSession(
     }
 
     private fun closedFailure() = Answer.Failed("failed", "the engine did not take the call")
+
+    private companion object {
+        // The code of the callers runs there too, and can block.
+        const val OFF_ENGINE_THREADS = 64
+    }
 }

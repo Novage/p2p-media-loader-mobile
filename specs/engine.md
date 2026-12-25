@@ -518,8 +518,9 @@ playback state.
   fails every open call when its thread ends, and a call that comes after
   the close fails at once: no caller waits for an engine that has gone.
 - **A wait** suspends the caller's coroutine and holds no thread. A cancel of
-  that coroutine ends the wait; for a load, it also posts `abort`, after the
-  `load`.
+  that coroutine ends the wait; for a load that has no answer yet, it also
+  posts `abort`, after the `load`. The caller never goes on on the engine
+  thread, also when its context has no dispatcher.
 
 ## Modules
 

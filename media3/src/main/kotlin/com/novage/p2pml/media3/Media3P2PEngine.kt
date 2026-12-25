@@ -390,33 +390,34 @@ internal constructor(
         fun handOver() {
             val manifests =
                 synchronized(playlists) {
-                    playlists.values.map { { blocking { core.processManifest(it) } } }
+                    playlists.values.map { suspend { core.processManifest(it) } }
                 }
             if (!give(manifests)) return
             // Read after the playlists: an index that the source kept while they went to the core
             // could reach the core before its MPD, which then had no stream for it.
             give(
                 synchronized(playlists) {
-                    indexes.values.map { { blocking { core.processSegmentIndex(it) } } }
+                    indexes.values.map { suspend { core.processSegmentIndex(it) } }
                 }
             )
         }
 
         // Gives the core each of [calls] while the source has it. False when the hand-over ends.
-        private fun give(calls: List<() -> ProcessedManifest?>): Boolean = calls.all { call ->
-            isServed &&
-                try {
-                    call()?.let(::onManifest)
-                    true
-                } catch (_: InterruptedIOException) {
-                    // The engine closes.
-                    false
-                } catch (@Suppress("TooGenericExceptionCaught") _: Exception) {
-                    // A defect of the core's answer costs P2P for this playlist: a thread of
-                    // the library does not end the app. On a loading thread, Media3 handles it.
-                    true
-                }
-        }
+        private fun give(calls: List<suspend () -> ProcessedManifest?>): Boolean =
+            calls.all { call ->
+                isServed &&
+                    try {
+                        blocking { call() }?.let(::onManifest)
+                        true
+                    } catch (_: InterruptedIOException) {
+                        // The engine closes.
+                        false
+                    } catch (@Suppress("TooGenericExceptionCaught") _: Exception) {
+                        // A defect of the core's answer costs P2P for this playlist: a thread of
+                        // the library does not end the app. On a loading thread, Media3 handles it.
+                        true
+                    }
+            }
     }
 
     /**

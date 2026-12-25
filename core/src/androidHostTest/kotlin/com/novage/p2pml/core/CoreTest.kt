@@ -98,9 +98,9 @@ class CoreTest {
     private fun url(path: String) = server.url(path).toString()
 
     // As a player: the master and the media playlist as they came.
-    private fun giveManifests(target: Core = core) {
-        runBlocking { target.processManifest(url("/master.m3u8"), data = MASTER) }
-        runBlocking { target.processManifest(url("/media.m3u8"), data = MEDIA) }
+    private fun giveManifests(target: Core = core): Unit = runBlocking {
+        target.processManifest(url("/master.m3u8"), data = MASTER)
+        target.processManifest(url("/media.m3u8"), data = MEDIA)
     }
 
     // Loads on another thread, so that the test can abort, destroy or interrupt; the load's
@@ -120,7 +120,7 @@ class CoreTest {
         )
 
     @Test
-    fun theCoresEventsReachItsListenersOnTheEventThread() {
+    fun theCoresEventsReachItsListenersOffTheEngineThread() {
         val added = LinkedBlockingQueue<Pair<String, StreamAddedDetails>>()
         val loaded = LinkedBlockingQueue<SegmentLoadDetails>()
         val config = CompletableFuture<CoreConfig>()
@@ -331,9 +331,9 @@ class CoreTest {
             fun giveShow() {
                 runBlocking {
                     show.processManifest(url("/master.m3u8"), requested, MASTER_WITH_AUDIO)
+                    show.processManifest(url("/media.m3u8"), data = MEDIA)
+                    show.processManifest(url("/audio.m3u8"), data = AUDIO)
                 }
-                runBlocking { show.processManifest(url("/media.m3u8"), data = MEDIA) }
-                runBlocking { show.processManifest(url("/audio.m3u8"), data = AUDIO) }
             }
             giveShow()
             val (video, audio) = runBlocking { show.getStreams() }
@@ -673,10 +673,12 @@ class CoreTest {
 
     @Test
     fun aSegmentOfAnAudioRenditionIsOfASecondaryStream() {
-        runBlocking { core.processManifest(url("/master.m3u8"), data = MASTER_WITH_AUDIO) }
-        runBlocking { core.processManifest(url("/media.m3u8"), data = MEDIA) }
-        runBlocking { core.processManifest(url("/audio.m3u8"), data = AUDIO) }
-        val response = runBlocking { core.loadSegment(url("/audio0.ts")) }
+        val response = runBlocking {
+            core.processManifest(url("/master.m3u8"), data = MASTER_WITH_AUDIO)
+            core.processManifest(url("/media.m3u8"), data = MEDIA)
+            core.processManifest(url("/audio.m3u8"), data = AUDIO)
+            core.loadSegment(url("/audio0.ts"))
+        }
         assertContentEquals(segment, response.data)
         assertEquals(StreamType.SECONDARY, response.streamType)
     }
@@ -818,8 +820,7 @@ class CoreTest {
     }
 
     // A line for each abort that reaches the JS core. Its onSegmentAbort does not show one: the
-    // core
-    // can go on with a download that the player no longer waits for.
+    // core can go on with a download that the player no longer waits for.
     private fun logTheAborts() {
         val engine = assertNotNull(engine)
         engine.post {
@@ -941,7 +942,7 @@ class CoreTest {
         fallback.addEventListener(CoreEvent.OnStreamAdded) { fallbackEvents.put(it) }
         giveManifests(fallback)
         fallback.updatePlayback(PlaybackState(1.0, 1.0))
-        // An event would come later, on the event thread.
+        // An event would come later, on a background thread.
         assertEquals(null, fallbackEvents.poll(NO_EVENT_MS, TimeUnit.MILLISECONDS), "no core")
         val listener = CoreEventListener<StreamAddedDetails> {}
         fallback.addEventListener(CoreEvent.OnStreamAdded, listener)
