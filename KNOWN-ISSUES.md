@@ -57,6 +57,19 @@ that describes the behaviour, not here.
   client (`InformationalError: socket idle timeout`, `UND_ERR_INFO`, from
   `undici`). Seen once; the cause in Node is not known, and Node 24 was not
   tried. The tool is a peer for tests: the library does not use Node.
+- **The local server does not support every URL that starts with `//`.** Where
+  the server does not rewrite such a URL (an initialization segment, a key,
+  subtitles), the player asks for it with `http` in place of `https`, and the
+  playback can fail (specs/local-server.md, "What it does not rewrite"). By
+  design: the server rewrites only what it knows. The integrator gives
+  manifests with the scheme in these URLs. Segments and playlists with such
+  URLs work.
+- **Content steering to a new host can fail through the local server.** A
+  steering server can name a host that the master does not have (a pathway
+  clone). HLS.js then changes only the host name of the URL that it has: a
+  local URL keeps `http` and the local port, and the request to the new host
+  fails. What AVPlayer does is not known. Steering between the pathways that the
+  master lists is not affected (specs/local-server.md, "Content steering").
 - **The API is not complete.** `Core`'s settings do not have the JS
   function setting `customSegmentStorageFactory`
   (specs/api.md, "Functions in the settings"). There is no `:proxy` module

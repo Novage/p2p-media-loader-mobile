@@ -39,6 +39,12 @@ root-relative URL would then lose it, so the server would have to find and
 rewrite every such URL, also in tags that it does not know, or playback would
 fail.
 
+Two spellings of one origin are one origin: `https://CDN.example:443` and
+`https://cdn.example` have the same port. The server takes the scheme and the
+host in lower case and leaves out the scheme's default port, as the core does
+when it resolves a URL. So the real URL that the server makes from a local one is
+the URL that the core knows.
+
 ## What the server rewrites
 
 The server changes as little of a manifest as it can. It rewrites a URL only
@@ -54,8 +60,9 @@ and at least one of these is true:
 
 A rewrite replaces the origin with the local port of that origin, and keeps
 the path and the query. Every other byte of the manifest stays as the origin
-sent it. The core gets the original manifest with its real URL, so the swarm
-ID and the segment identity are those of every other peer.
+sent it, with one exception ("`PatchLocation`"). The core gets the original
+manifest with its real URL, so the swarm ID and the segment identity are those
+of every other peer.
 
 | Manifest           | Rewritten                                                                                 | What it leads to                                       |
 | ------------------ | ----------------------------------------------------------------------------------------- | ------------------------------------------------------ |
@@ -63,12 +70,61 @@ ID and the segment identity are those of every other peer.
 | HLS master         | `URI` of `EXT-X-MEDIA` with `TYPE=AUDIO` or `TYPE=VIDEO`                                  | The playlist of an audio or video rendition            |
 | HLS media playlist | The URI line of a segment                                                                 | A segment                                              |
 | MPD                | `BaseURL` of the MPD, a Period, and a video or audio AdaptationSet or its Representations | The base of segment URLs, or the file of `SegmentBase` |
-| MPD                | `media` of a `SegmentTemplate`, and of a `SegmentURL`, of a video or audio AdaptationSet  | Segments                                               |
+| MPD                | `media` of a `SegmentTemplate`, and of a `SegmentURL` in a `SegmentList`, at each level   | Segments                                               |
 | MPD                | `Location`                                                                                | The next MPD                                           |
 
 The list is what the core shares, and the manifests that lead to it. An audio
 or video rendition that no variant uses is rewritten too: the core ignores it,
 and a check for it would add code with no gain.
+
+"At each level" is a Period, and a video or audio AdaptationSet or its
+Representations: what is on a Period applies to all its AdaptationSets, also to
+those for text, as a `BaseURL` does.
+
+### Variables in HLS
+
+A playlist can define a variable and use it in a URL, such as `{$base}/a.ts`.
+The server puts the values in the URL first, and then looks if it is absolute.
+If it rewrites the URL, it writes the whole URL, with the values in it, at that
+place. If not, the URL stays as it is, with its variables.
+
+The server never changes an `EXT-X-DEFINE` tag. A variable can be only a part of
+a URL, such as the host, and URLs that the server does not rewrite can use it
+too.
+
+The server reads the variables that the core reads: those with `NAME` and
+`VALUE` in the same playlist. With another one (`IMPORT` or `QUERYPARAM`), the
+core does not know the segment's URL, and a rewrite would give no P2P.
+
+### `PatchLocation`
+
+The server removes the `PatchLocation` elements from an MPD. A player that
+follows one no longer loads the whole MPD at a refresh, only the changes. The
+core cannot read these: it would keep the old segments, and P2P would end in a
+live stream while the playback goes on. Without the element, the player loads the
+whole MPD, as it does for a stream that has none. The web library's adapters
+remove it for the same reason.
+
+### Content steering
+
+The server leaves the `EXT-X-CONTENT-STEERING` tag as it is, as the web
+library's integrations do. The variants of each pathway in the master are
+rewritten as all others, so a change between them keeps P2P. A steering server
+can also name a new host, which no manifest has. The server does not support
+this: the player can put the host in a local URL, whose scheme and port are not
+those of the new host, and the request then fails.
+
+### The response
+
+A manifest that the server gives to the player has other headers than the
+origin's:
+
+- **`Content-Length`** is the new length.
+- **`Content-Encoding`** is absent: the server reads the manifest as text, so it
+  gives it uncompressed.
+- **`Cache-Control: no-store`**, and no `ETag` and no `Last-Modified`. The
+  manifest has local ports, which a later stream does not have, so the player
+  must not use it again from a cache.
 
 ### What it does not rewrite
 
@@ -90,7 +146,15 @@ time of `UTCTiming` itself.
 A URL that is not rewritten still plays. An absolute one goes to its origin. A
 relative one, such as an initialization segment under a rewritten `BaseURL`,
 comes to the server, which passes the request to the origin as it is. So a
-URL that the server fails to rewrite costs P2P, and never the playback.
+URL that the server fails to rewrite costs P2P, and not the playback.
+
+**The exception is a URL that starts with `//`** and that the server does not
+rewrite, such as `//cdn.example/init.mp4`. It has no scheme, so the player takes
+`http` from the local URL, and the request can fail when the origin has only
+`https`. The server does not correct these URLs: it would have to find them in
+every tag, also in those that it does not know. A manifest for the local server
+does not use them for what the server does not rewrite: initialization segments,
+keys and subtitles.
 
 ## Rules from the other integrations
 

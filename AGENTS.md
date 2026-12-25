@@ -134,7 +134,7 @@ symlink needs `core.symlinks=true`.
 
 - **The local server rewrites as little of a manifest as it can:** only the
   absolute URLs that the core needs. A URL that it does not rewrite, such as
-  one for subtitles, goes to the origin: this costs P2P for that request, never
+  one for subtitles, goes to the origin: this costs P2P for that request, not
   the playback. See [`specs/local-server.md`](specs/local-server.md), "What
   the server rewrites".
 - **A request the core does not recognise goes to the network.** This is
