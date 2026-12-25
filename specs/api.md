@@ -249,11 +249,14 @@ engine.close()
 
 - **Playlists:** they load through `upstream`, and the core gets each one of
   the source that it serves (see below), with its URL after redirects, which its URIs resolve against, and the URL
-  that the player asked for, as the HLS.js engine gives them. The engine
-  asks for each playlist whole: it removes `_HLS_skip` from the request,
-  because the core reads a delta update as a whole playlist and would number
-  its segments wrongly. The playlist of a load that Media3 cancelled, such as
-  one of a source that it released, does not reach the core.
+  that the player asked for, as the HLS.js engine gives them. The core
+  reads HLS delta updates, so Media3 asks for them as without the engine. A
+  source that waits for the core, such as the next item's, asks for whole
+  playlists: the engine removes `_HLS_skip` from its requests. It keeps only
+  the latest text of each playlist for the core, and a delta update alone
+  does not have the segments that it skips. The playlist of a load that
+  Media3 cancelled, such as one of a source that it released, does not reach
+  the core.
 - **Segments:** a segment of the source that the core serves, which the core
   knows (`isSegmentLoadable`, with the request's byte range), loads through
   the core. Every other segment request,

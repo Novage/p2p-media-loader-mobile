@@ -67,7 +67,7 @@ internal interface SourceLink {
 
     /**
      * Keeps [playlist] as [key] for the source's hand-over: the URL that the player asked for (with
-     * no blocking reload parameters), or one key for a DASH source's MPD, which replaces the last.
+     * no `_HLS_` parameters), or one key for a DASH source's MPD, which replaces the last.
      */
     fun keep(key: String, playlist: Playlist)
 
@@ -145,7 +145,10 @@ internal class ManifestDataSource(
     }
 
     override fun open(dataSpec: DataSpec): Long {
-        val request = dataSpec.withoutDeltaUpdate()
+        // A source that waits for the core keeps only the latest text of a playlist: a delta update
+        // would leave the core without the skipped segments at the hand-over.
+        val request =
+            if (link.isServed) dataSpec else dataSpec.withUri(dataSpec.uri.without(DELTA_UPDATE))
         val response = readWhole(upstream, request)
         val uri = response.uri
         val url = uri.toString()
@@ -160,9 +163,9 @@ internal class ManifestDataSource(
                 uri.scheme?.lowercase() in HTTP_SCHEMES &&
                 isManifest
         ) {
-            // Kept before the check: a hand-over that starts after the check has it. Each blocking
-            // reload of LL-HLS asks for a new `_HLS_msn` and `_HLS_part`: one key keeps the latest.
-            val key = if (isDash) DASH_KEY else request.uri.without(BLOCKING_RELOAD).toString()
+            // Kept before the check: a hand-over that starts after the check has it. Each reload of
+            // LL-HLS can have other `_HLS_` parameters: one key keeps the latest.
+            val key = if (isDash) DASH_KEY else request.uri.without(DIRECTIVES).toString()
             link.keep(key, playlist)
             if (link.isServed) blocking { core.processManifest(playlist) }?.let(link::onManifest)
         }
@@ -394,28 +397,17 @@ internal fun retainIndexesOf(
     indexes.keys.retainAll { (url, range) -> requests.any { it.isIn(url, range) } }
 }
 
-// The query parameters of an LL-HLS blocking reload.
-private val BLOCKING_RELOAD = setOf("_HLS_msn", "_HLS_part")
+// HLS reserves these query parameters: they say which version of a playlist the player wants, not
+// which playlist.
+private const val DIRECTIVES = "_HLS_"
 
-// The query parameter of an HLS delta update.
-private val DELTA_UPDATE = setOf("_HLS_skip")
+// The directive that asks for a delta update.
+private const val DELTA_UPDATE = "_HLS_skip"
 
-/**
- * The request without `_HLS_skip`. Media3 asks for a delta update when the server offers one, and
- * the core reads a playlist as a whole one: it would number the segments of a delta wrongly. The
- * server then sends the whole playlist, which Media3 also takes. The other parameters stay as they
- * are written, as a signed URL needs.
- */
-@OptIn(UnstableApi::class)
-private fun DataSpec.withoutDeltaUpdate(): DataSpec {
-    val whole = uri.without(DELTA_UPDATE)
-    return if (whole === uri) this else buildUpon().setUri(whole).build()
-}
-
-/** The URI without the query parameters [names], or this URI when it has none of them. */
-private fun Uri.without(names: Set<String>): Uri {
+/** The URI without the query parameters whose name starts with [prefix]; the rest as written. */
+private fun Uri.without(prefix: String): Uri {
     val params = encodedQuery?.split('&').orEmpty()
-    val kept = params.filterNot { it.substringBefore('=') in names }
+    val kept = params.filterNot { it.startsWith(prefix) }
     if (kept.size == params.size) return this
     return buildUpon().encodedQuery(kept.joinToString("&").ifEmpty { null }).build()
 }

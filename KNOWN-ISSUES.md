@@ -203,11 +203,32 @@ that describes the behaviour, not here.
   the core the old MPD again. Playback does not change, as Media3 keeps its
   own MPD; P2P can ask for or announce older segments for one refresh. A fix
   keeps and gives an MPD only after Media3 accepts it.
-- **The Media3 engine asks for whole playlists.** The core reads a delta
-  update (`EXT-X-SKIP`) as a whole playlist and would number its segments
-  wrongly, so the engine removes `_HLS_skip` from each playlist request
-  (specs/api.md, "Media3"). A live stream with a long window then sends its
-  whole playlist at each reload. A fix reads delta updates in the core.
+- **The embedded core does not read HLS delta updates.** The Media3 engine
+  lets Media3 ask for them (specs/api.md, "Media3"), but the embedded core
+  (5.0.0-alpha.9) reads one (`EXT-X-SKIP`) as a whole playlist and numbers
+  its segments wrongly. On a live stream whose server offers delta updates,
+  peers can then get wrong segments from each other. The fix is in the web
+  project
+  ([Novage/p2p-media-loader#597](https://github.com/Novage/p2p-media-loader/pull/597));
+  this entry goes when the embedded core has it.
+- **A delta update can give live byte-range segments wrong ranges.** An
+  `EXT-X-BYTERANGE` with no offset continues from the segment before it. When
+  a delta update skips that segment, the core starts at byte 0 (seen with the
+  code of
+  [Novage/p2p-media-loader#597](https://github.com/Novage/p2p-media-loader/pull/597)):
+  segment 7 of 1000 bytes gets 0-999 in place of 7000-7999. Media3 asks for
+  the right range, which the core does not know, so the playback is right, but
+  the core can prefetch and share the wrong bytes under the segment's ID. The
+  next whole playlist corrects the ranges. It needs a server that offers delta
+  updates of such a playlist and writes no offset on the first listed segment,
+  which is not valid HLS: the segment before it must be in the same playlist.
+  Thus no fix is planned in the web core.
+- **A hand-over can give the core a delta update only.** A source that waits
+  for the core asks for whole playlists, but its latest kept text can be a
+  delta update: it lost the core and gets it back before its next reload, or a
+  reload ends before a hand-over that waits. The core then does not know the
+  skipped segments: they load without P2P, and a live delay can be shorter,
+  until the window moves on. Found in review, not observed.
 - **A resumed byte-range segment counts as a registry miss.** When a read
   from `upstream` fails, Media3 asks for the rest of the segment, and the
   Media3 engine asks the core with that partial range. The core does not

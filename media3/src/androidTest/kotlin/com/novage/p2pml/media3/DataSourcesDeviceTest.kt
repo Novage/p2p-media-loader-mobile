@@ -180,6 +180,9 @@ class DataSourcesDeviceTest {
     // The user agents of the requests of [path].
     private fun agentsOf(path: String) = requests.filter { it.path == path }.map { it.agent }
 
+    // The queries of the requests of [path].
+    private fun queriesOf(path: String) = requests.filter { it.path == path }.map { it.query }
+
     // The core asked for [path] first, and upstream once, after it.
     private fun assertCoreThenUpstream(path: String) {
         val agents = agentsOf(path)
@@ -216,12 +219,22 @@ class DataSourcesDeviceTest {
     }
 
     @Test
-    fun aPlaylistIsAskedForWhole() {
+    fun aServedSourceAsksForADeltaUpdateAsMedia3Does() {
         read(C.DATA_TYPE_MANIFEST, "/hls/media.m3u8?_HLS_msn=5&_HLS_skip=YES&a=b%20c")
-        val queries = requests.filter { it.path == "/hls/media.m3u8" }.map { it.query }
-        assertEquals(listOf<String?>("_HLS_msn=5&a=b%20c"), queries)
+        assertEquals(
+            listOf<String?>("_HLS_msn=5&_HLS_skip=YES&a=b%20c"),
+            queriesOf("/hls/media.m3u8"),
+        )
         assertTrue(core.canLoad(url("/hls/seg0.ts")))
-        // Kept with no parameters of a blocking reload: each reload replaces the last.
+        // Kept with no parameters of the reload: each reload replaces the last.
+        assertEquals(setOf(url("/hls/media.m3u8?a=b%20c")), link.kept.keys)
+    }
+
+    @Test
+    fun aSourceThatWaitsForTheCoreAsksForWholePlaylists() {
+        link.isServed = false
+        read(C.DATA_TYPE_MANIFEST, "/hls/media.m3u8?_HLS_msn=5&_HLS_skip=YES&a=b%20c")
+        assertEquals(listOf<String?>("_HLS_msn=5&a=b%20c"), queriesOf("/hls/media.m3u8"))
         assertEquals(setOf(url("/hls/media.m3u8?a=b%20c")), link.kept.keys)
     }
 
