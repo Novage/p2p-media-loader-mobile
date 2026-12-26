@@ -252,7 +252,9 @@ gives them, and the player decrypts them.
 | An AES-128 key with a relative URL  | Through the server, which passes it to the origin                           |
 
 `httpRequestSetup` applies only to a request that comes through the server. For
-the others, the app sets a header or a token in the player.
+the others, the app sets a header, a token or a cookie in the player. A service
+can protect an AES-128 key with a login cookie: for a key with a relative URL,
+the app gives the cookie with `httpRequestSetup` ("Cookies").
 
 Two rules for a key that comes through the server:
 
@@ -411,9 +413,31 @@ writes a token header or signs a URL in one place.
 - **A redirect can lead to another host.** The server calls the function for the
   new URL too. A function that adds a token to every request gives it to that
   host, so the app checks the host of `segmentUrl` first.
-- **Cookies** need it. The player sees the host `127.0.0.1`, so it does not
-  keep the cookies of the origin correctly. An app whose origin needs a cookie
-  sends it as a header.
+
+#### Cookies
+
+The server keeps no cookies. An app whose origin needs one gives it as a
+`Cookie` header with `httpRequestSetup`, for the core's segments and for the
+server's requests.
+
+The server removes `Set-Cookie` from the origin's responses, and `Cookie` from
+the player's requests. The player sees the host `127.0.0.1` for every origin,
+and a cookie does not belong to a port: the player would send the cookie of one
+origin to all of them.
+
+So a cookie that the origin sets during the playback has no effect. It is the
+same in the web library by default: a browser does not keep or send the cookies
+of another origin than the page's, unless the request asks for it.
+
+The library does not give the app the headers of a response, so the app cannot
+read such a cookie from it. When the origin sets the cookie once, the app can get
+it before the playback: it requests the manifest with its own HTTP client, reads
+`Set-Cookie`, and gives the cookie with `httpRequestSetup`. When the cookie
+expires during the playback, the app must request a new one before that.
+
+A request that does not come through the server, such as one for an
+initialization segment with an absolute URL, has the player's own cookies. The
+app sets them in the player.
 
 ### One stream at a time
 

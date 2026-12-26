@@ -60,25 +60,6 @@ without P2P.
 item, which `DefaultMediaSourceFactory` also adds (KNOWN-ISSUES.md,
 "`Media3P2PEngine` makes HLS and DASH sources only").
 
-### Cookies through the local server
-
-Some CDNs set a cookie with the first manifest or with a redirect, and need it
-in each later request. Through the local server
-([specs/local-server.md](specs/local-server.md)), the player sees the host
-`127.0.0.1` in place of the CDN:
-
-- It refuses a cookie that names the CDN's domain, so the later requests fail.
-- It can keep a cookie that names no domain. A cookie does not belong to a port,
-  so the player sends it to all the local ports, and the server would give it to
-  other origins.
-
-An app can send a cookie that it knows as a header, with `httpRequestSetup`. It
-does not know one that the CDN sets during the playback.
-
-**To decide:** whether the server keeps the cookies itself, for each origin, and
-removes them from what the player gets and sends. The core's own requests for
-segments then need the same cookies.
-
 ### A memory limit for a phone
 
 The core keeps the segments in memory, up to `segmentMemoryStorageLimit`. With

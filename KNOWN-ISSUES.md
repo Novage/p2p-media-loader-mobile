@@ -64,6 +64,12 @@ that describes the behaviour, not here.
   design: the server rewrites only what it knows. The integrator gives
   manifests with the scheme in these URLs. Segments and playlists with such
   URLs work.
+- **The local server does not keep the origin's cookies.** A stream whose CDN
+  sets a cookie during the playback, and needs it in the later requests, fails
+  through the local server. By design (specs/local-server.md, "Cookies"): the
+  app gives the cookies that it knows with `httpRequestSetup`. A player that
+  keeps cookies itself can play such a stream without the library. Ktor has a
+  cookie storage for Android and iOS, if an integrator needs it.
 - **Content steering to a new host can fail through the local server.** A
   steering server can name a host that the master does not have (a pathway
   clone). HLS.js then changes only the host name of the URL that it has: a
