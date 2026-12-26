@@ -310,17 +310,22 @@ task, so JS gets it on the engine thread, after the tasks before it.
   to 64 KiB. On Android, Ktor's OkHttp engine; one Ktor client per process.
   It follows redirects, except one from `https` to `http` (as Media3's
   `DefaultHttpDataSource` by default): `fetch` then gives the redirect's own
-  response. It has no cookies, no HTTP cache and no call timeout (the core
-  has its own timeouts, and aborts). A read that waits 30 s for bytes (also
-  for the response's headers) fails: far above the core's default timeouts (3
-  s with no bytes, 10 s to the first byte), it ends a read that stalled after
-  the core gave up, because a cancel does not stop a blocked read, and such a
-  read would hold its thread and socket for good. A core timeout that is set
-  above 30 s is cut to 30 s. It connects within 10 s, and starts up to 6
-  requests at once to one host (OkHttp's per-host limit counts a request until
-  its headers arrive, not while its body downloads). A response of
-  any status is a response. The engine for Kotlin delivers the events only
-  while its native engine exists, under the lock that the free takes.
+  response. When a redirect leads to another host, the client removes the
+  `Cookie` header, as a browser does not send a cookie to a host that it is
+  not for. A subdomain is another host too, because the header does not say if
+  the cookie is for the whole domain. Only an app's `httpRequestSetup` can set
+  that header. The client has no cookies of its own, no HTTP cache and no call
+  timeout (the core has its own timeouts, and aborts). A read that waits 30 s
+  for bytes (also for the response's headers) fails: far above the core's
+  default timeouts (3 s with no bytes, 10 s to the first byte), it ends a read
+  that stalled after the core gave up, because a cancel does not stop a
+  blocked read, and such a read would hold its thread and socket for good. A
+  core timeout that is set above 30 s is cut to 30 s. It connects within 10 s,
+  and starts up to 6 requests at once to one host (OkHttp's per-host limit
+  counts a request until its headers arrive, not while its body downloads). A
+  response of any status is a response. The engine for Kotlin delivers the
+  events only while its native engine exists, under the lock that the free
+  takes.
 - **Cleartext HTTP** follows the app's network security config: from
   `targetSdk` 28 on, Android refuses it unless the app allows it, and the
   request fails as a network error. The library's manifest asks only for

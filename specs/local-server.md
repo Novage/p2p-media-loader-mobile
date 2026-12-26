@@ -429,6 +429,12 @@ So a cookie that the origin sets during the playback has no effect. It is the
 same in the web library by default: a browser does not keep or send the cookies
 of another origin than the page's, unless the request asks for it.
 
+The core follows the redirects of its own requests, and a redirect to another
+host does not take the cookie with it ([engine.md](engine.md)). When that host
+needs a cookie, the core's request fails, and the server then loads the segment
+from the origin. The player gets the redirect and asks for the new URL, and
+`httpRequestSetup` can give the cookie of the new host for that request.
+
 The library does not give the app the headers of a response, so the app cannot
 read such a cookie from it. When the origin sets the cookie once, the app can get
 it before the playback: it requests the manifest with its own HTTP client, reads

@@ -134,10 +134,13 @@ are dynamic in JS too: `applyDynamicConfig` can set or replace them, and
   gives an `HttpRequest(url, headers)` of the app's own, such as a signed
   URL or a token header, or null for the core's request. Where the request
   asks for part of the file, the core adds its `Range` header unless the
-  app's headers have one: in JS, the app's `Request` must have it. A throw
-  fails that request, as an HTTP error does. This
-  is how the core's own requests get what Media3's `upstream` adds to the
-  player's (KNOWN-ISSUES.md).
+  app's headers have one: in JS, the app's `Request` must have it. The
+  app's headers can have a `Cookie`, which a browser does not allow. A
+  redirect to another host, also to a subdomain, does not take the cookie
+  or an `Authorization` header with it. It takes the app's other headers,
+  such as a token in a header of the app's own. A throw fails that request,
+  as an HTTP error does. This is how the core's own requests get what
+  Media3's `upstream` adds to the player's (KNOWN-ISSUES.md).
 - **`validateP2PSegment`** (`P2PSegmentValidator`): for each download that
   holds a peer's bytes, with `P2PSegmentContext(url, byteRange, data)`;
   false (or a throw) closes the connection to that peer.

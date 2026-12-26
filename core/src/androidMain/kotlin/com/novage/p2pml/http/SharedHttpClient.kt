@@ -26,6 +26,8 @@ internal object SharedHttpClient {
             // A response of any status is a response, as fetch gives it.
             expectSuccess = false
             followRedirects = true
+            // A redirect to another host does not get the app's cookie, as in a browser.
+            install(CookieHost)
             // With no pings, as a browser.
             install(WebSockets)
             engine {
