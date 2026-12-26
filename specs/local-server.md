@@ -189,12 +189,41 @@ places. So a stream that starts with a redirect to a CDN gets P2P as any other.
   first, and the one after the redirects, as from every integration
   ([api.md](api.md), "Media3"). The swarm ID comes from the first, so the
   viewers of a stream meet, whatever CDN each of them is sent to. The server
-  remembers the first URL for each redirect that it gives.
-- **It is always a temporary redirect** (302), whatever the origin's status is:
-  the player must not keep it for a later stream, whose ports are others.
+  keeps the first URL ("The first URL of a redirect").
+- **The server resolves `Location` itself,** against the real URL that it asked
+  for, and gives the player a whole local URL. `Location` can be relative, and
+  `httpRequestSetup` can send a request to another host than the one of the
+  player's URL. The player would then resolve it to the wrong origin.
+- **The player must not keep a redirect** for a later stream, whose ports are
+  others. So it is always a temporary one (302), whatever the origin's status
+  is, with `Cache-Control: no-store` and without the origin's cache headers.
 
 A segment that the core loads has no redirect for the player: the core's own
 request follows it.
+
+### The first URL of a redirect
+
+The player asks for the new URL in a request of its own, which does not say
+where it comes from. So the server keeps a note for each redirect that it gives:
+the first URL, and the latest URL that it leads to. When a manifest comes from
+that latest URL, the core gets it with the first one.
+
+- **One note for each first URL.** A live playlist can redirect at each refresh,
+  each time to a URL with a new token. The new URL replaces the one in the note,
+  so there are about as many notes as playlists, and they need no limit.
+- **A chain has one note.** When A leads to B, and B to C, the note is from A to
+  C: the server finds that B came from A.
+- **The parameters that start with `_HLS_` do not count** when the server
+  compares URLs, the first and the latest. A player of low-latency HLS adds them
+  with new values at each refresh, and each one would look like a new playlist.
+  The requests keep them.
+- **A note ends** when its latest URL gives a successful response that is not a
+  manifest, such as a key or subtitles. After an error the note stays, because
+  the player can ask again. When the stream closes, all its notes end.
+
+When a player asks for one playlist twice at the same time and gets two
+different URLs, the second replaces the first in the note. The core then gets
+one of the two responses without its first URL. The playback does not change.
 
 ## The segment index (`sidx`)
 
@@ -379,8 +408,11 @@ writes a token header or signs a URL in one place.
 - **What it gives:** its headers replace the player's of the same name. Its
   URL is for the request only: the core keeps the URL that the manifest has,
   so a signed URL does not change the segment identity.
+- **A redirect can lead to another host.** The server calls the function for the
+  new URL too. A function that adds a token to every request gives it to that
+  host, so the app checks the host of `segmentUrl` first.
 - **Cookies** need it. The player sees the host `127.0.0.1`, so it does not
-  keep or send the cookies of the origin. An app whose origin needs a cookie
+  keep the cookies of the origin correctly. An app whose origin needs a cookie
   sends it as a header.
 
 ### One stream at a time
