@@ -42,7 +42,8 @@ stand-in, the build is for Android only, and CI makes the rest on a Mac.
 `./gradlew` uses the JDK that `JAVA_HOME` or `PATH` names; to use Android Studio's own, on a Mac:
 `export JAVA_HOME="/Applications/Android Studio.app/Contents/jbr/Contents/Home"`.
 Set the SDK's path in `ANDROID_HOME` or in `local.properties` (`sdk.dir=…`), or
-open the project in Android Studio, which writes `local.properties`.
+open the project in Android Studio, which writes `local.properties`. On a Mac, the build also
+tests the API in Swift, with Swift 6.2 or later (Xcode 26 and its Command Line Tools).
 
 | Gradle module     | What it is                                                                                         |
 | ----------------- | -------------------------------------------------------------------------------------------------- |
