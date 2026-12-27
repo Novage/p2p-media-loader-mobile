@@ -6,6 +6,8 @@ import io.ktor.client.HttpClient
 import io.ktor.client.HttpClientConfig
 import io.ktor.client.engine.darwin.Darwin
 import io.ktor.client.engine.darwin.KtorNSURLSessionDelegate
+import io.ktor.client.plugins.api.SendingRequest
+import io.ktor.client.plugins.api.createClientPlugin
 import io.ktor.http.HttpHeaders
 import kotlin.time.Duration
 import kotlin.time.DurationUnit
@@ -37,6 +39,7 @@ internal actual fun platformHttpClient(
     HttpClient(Darwin) {
         configure()
         install(UrlEscapes)
+        install(WholeRanges)
         engine {
             // Nothing on the disk, and nothing that the app's own requests share.
             val configuration =
@@ -53,6 +56,20 @@ internal actual fun platformHttpClient(
                 NSURLSession.sessionWithConfiguration(configuration, ResponseCheck(delegate), null),
                 delegate,
             )
+        }
+    }
+
+/**
+ * Asks for no compression with `Range`, as OkHttp and browsers do. Apple's client asks for gzip
+ * also then, and takes a cut piece of a gzip stream for a whole body.
+ */
+private val WholeRanges =
+    createClientPlugin("WholeRanges") {
+        on(SendingRequest) { request, _ ->
+            val headers = request.headers
+            if (HttpHeaders.Range in headers && HttpHeaders.AcceptEncoding !in headers) {
+                headers[HttpHeaders.AcceptEncoding] = "identity"
+            }
         }
     }
 

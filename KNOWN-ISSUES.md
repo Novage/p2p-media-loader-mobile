@@ -54,6 +54,9 @@ that describes the behaviour, not here.
   the core or the player takes the part for the whole. Safari has the same
   client. A body with a length, and one that ends inside a chunk, fail as they
   must.
+- **A redirect to a URL with letters that are not escaped fails on iOS and
+  macOS.** Apple reads a header as Latin-1, so `Location: /bü.m3u8` leads to a
+  wrong URL. A correct server escapes them.
 - **The local server on iOS and macOS holds what a slow player did not take.**
   Ktor's client for Apple reads a body as fast as the network gives it. For a
   segment this is a few megabytes. For a film in one file, which the server

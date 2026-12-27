@@ -2,6 +2,7 @@ package com.novage.p2pml.http
 
 import com.novage.p2pml.testing.TestServer
 import io.ktor.client.request.get
+import io.ktor.client.request.header
 import io.ktor.client.statement.bodyAsText
 import io.ktor.http.contentLength
 import kotlin.io.encoding.Base64
@@ -34,6 +35,25 @@ class AppleHttpClientTest {
                 assertEquals("fine", SharedHttpClient.client.get(it.url("/")).bodyAsText())
             }
         }
+    }
+
+    @Test
+    fun aRequestWithARangeAsksForNoCompression() {
+        TestServer { respond("x") }
+            .use { server ->
+                runBlocking {
+                    val client = SharedHttpClient.client
+                    client.get(server.url("/")) { header("Range", "bytes=0-9") }
+                    client.get(server.url("/")) {
+                        header("Range", "bytes=0-9")
+                        header("Accept-Encoding", "br")
+                    }
+                }
+                assertEquals(
+                    listOf("identity", "br"),
+                    server.requests.map { it.headers["Accept-Encoding"] },
+                )
+            }
     }
 
     // By default, all sessions of an app share one storage.

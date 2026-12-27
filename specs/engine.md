@@ -347,7 +347,8 @@ task, so JS gets it on the engine thread, after the tasks before it.
   with the first byte of its body, and not with its headers; Apple adds
   `Accept-Language`, with the languages of the user; and a compressed body
   arrives decoded and with no length, also when the request did not ask for
-  it.
+  it. A request with `Range` asks for no compression (`WholeRanges`): Apple's
+  client would take a cut piece of a gzip stream for the whole body.
 - **A response that Ktor refuses** fails the request on iOS and macOS: one
   with a wrong header, such as a name with a space, and one that is not HTTP,
   after a redirect to `data:` or `file:`. Ktor throws there in a call from
