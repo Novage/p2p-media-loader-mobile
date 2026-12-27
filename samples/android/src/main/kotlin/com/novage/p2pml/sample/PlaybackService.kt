@@ -88,7 +88,7 @@ class PlaybackService : MediaSessionService() {
                 // core's threads need them as the player's loads do.
                 .setWakeMode(C.WAKE_MODE_NETWORK)
         // With p2p false, the same player with no engine: the baseline of a measurement.
-        engine = if (settings.p2p && !settings.proxy) newEngine(settings) else null
+        if (settings.p2p) startEngine()
         player = engine?.buildPlayer(this, builder) ?: builder.build()
         player.addListener(listener)
         if (settings.highest) {
@@ -106,9 +106,7 @@ class PlaybackService : MediaSessionService() {
         }
         val stream = settings.stream ?: STREAM_URL
         player.setMediaItem(
-            MediaItem.fromUri(
-                if (settings.p2p && settings.proxy) openOnLocalServer(stream) else stream
-            )
+            MediaItem.fromUri(proxyEngine?.let { openOnLocalServer(it, stream) } ?: stream)
         )
         player.prepare()
         player.play()
@@ -133,56 +131,42 @@ class PlaybackService : MediaSessionService() {
         handler.postDelayed(logTotals, TOTALS_INTERVAL_MS)
     }
 
-    private fun newEngine(settings: Settings): Media3P2PEngine {
-        val engine = Media3P2PEngine(Media3P2PEngineConfig(coreConfig(settings)))
-        listen(
-            object : Events {
-                override fun <T> on(event: CoreEvent<T>, listener: CoreEventListener<T>) =
-                    engine.addEventListener(event, listener)
-            }
-        )
-        return engine
+    private fun startEngine() {
+        val config = CoreConfig().apply { swarmId = settings.swarm }
+        if (settings.proxy) proxyEngine = ProxyP2PEngine(ProxyP2PEngineConfig(config))
+        else engine = Media3P2PEngine(Media3P2PEngineConfig(config))
+        // The core sends Kotlin only the events that a listener takes: with no listener, a
+        // measurement gives the library's own cost.
+        if (settings.totals) listen()
     }
 
     // The player is ExoPlayer with nothing of the library in it: it plays the URL that this gives.
-    private fun openOnLocalServer(url: String): String {
-        val engine = ProxyP2PEngine(ProxyP2PEngineConfig(coreConfig(settings)))
-        proxyEngine = engine
-        listen(
-            object : Events {
-                override fun <T> on(event: CoreEvent<T>, listener: CoreEventListener<T>) =
-                    engine.addEventListener(event, listener)
-            }
-        )
+    private fun openOnLocalServer(engine: ProxyP2PEngine, url: String): String {
         val stream = engine.openStream(url, ExoPlayerAdapter(player))
         Log.i(TAG, "local URL ${stream.localUrl}")
         return stream.localUrl
     }
 
-    private fun coreConfig(settings: Settings) = CoreConfig().apply { swarmId = settings.swarm }
-
-    // The events of either engine.
-    private interface Events {
-        fun <T> on(event: CoreEvent<T>, listener: CoreEventListener<T>)
+    // On the engine that there is.
+    private fun <T> on(event: CoreEvent<T>, listener: CoreEventListener<T>) {
+        engine?.addEventListener(event, listener)
+        proxyEngine?.addEventListener(event, listener)
     }
 
-    private fun listen(engine: Events) {
-        // The core sends Kotlin only the events that a listener takes: with no listener, a
-        // measurement gives the library's own cost.
-        if (!settings.totals) return
+    private fun listen() {
         // One HTTP chunk is one read of the body in JS, and one event of the bridge to it.
-        engine.on(CoreEvent.OnChunkDownloaded) {
+        on(CoreEvent.OnChunkDownloaded) {
             if (it.downloadSource == DownloadSource.HTTP) {
                 totals.http.addAndGet(it.bytesLength)
                 totals.httpChunks.incrementAndGet()
             } else totals.p2p.addAndGet(it.bytesLength)
         }
-        engine.on(CoreEvent.OnSegmentLoaded) {
+        on(CoreEvent.OnSegmentLoaded) {
             if (it.downloadSource == DownloadSource.HTTP) totals.httpSegments.incrementAndGet()
         }
-        engine.on(CoreEvent.OnChunkUploaded) { totals.uploaded.addAndGet(it.bytesLength) }
-        engine.on(CoreEvent.OnPeerConnect) { totals.peers.incrementAndGet() }
-        engine.on(CoreEvent.OnPeerClose) { totals.peers.decrementAndGet() }
+        on(CoreEvent.OnChunkUploaded) { totals.uploaded.addAndGet(it.bytesLength) }
+        on(CoreEvent.OnPeerConnect) { totals.peers.incrementAndGet() }
+        on(CoreEvent.OnPeerClose) { totals.peers.decrementAndGet() }
     }
 
     override fun onGetSession(controllerInfo: MediaSession.ControllerInfo): MediaSession = session
