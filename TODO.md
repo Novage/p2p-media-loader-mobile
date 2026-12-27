@@ -70,6 +70,9 @@ expects these things of AVPlayer, and none of them is tested on iOS:
   gave late looks too fast.
 - **Redirects.** That it follows one from a local port to another, and resolves
   the relative URLs of a manifest against the new one.
+- **Segments.** That it plays a segment whose response has no length, how long
+  it waits for the first byte of the body, and if it loads two segments of one
+  type at once (KNOWN-ISSUES.md).
 - **URLs.** That it asks for a playlist with the URL of the master, also when
   the URL has a space or a letter that is not ASCII.
 - **Content steering.** What it does when a steering server names a new host.

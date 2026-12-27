@@ -29,6 +29,9 @@ import kotlin.test.assertFailsWith
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.Duration.Companion.seconds
 import kotlin.time.measureTime
 import kotlinx.coroutines.asCoroutineDispatcher
 import kotlinx.coroutines.runBlocking
@@ -37,6 +40,8 @@ import mockwebserver3.MockResponse
 import mockwebserver3.MockWebServer
 import mockwebserver3.RecordedRequest
 import okio.Buffer
+import okio.GzipSink
+import okio.buffer
 
 // The public engine with the real core, a player on real sockets, and an origin.
 @Suppress("TooManyFunctions", "MagicNumber")
@@ -67,7 +72,7 @@ class ProxyP2PEngineTest {
         object : PlayerAdapter {
             override fun playbackState(): PlaybackState {
                 states.put(Thread.currentThread().name)
-                check(!isAdapterBroken)
+                if (isAdapterBroken) TODO("an adapter that is not written")
                 return PlaybackState(buffer, 1.0)
             }
 
@@ -96,11 +101,7 @@ class ProxyP2PEngineTest {
             "/live.m3u8" -> body.body(LIVE_MASTER)
             "/live/media.m3u8" -> body.body(LIVE)
             "/0.ts",
-            "/other.ts" -> {
-                body.body(Buffer().write(segment))
-                if (request.headers["Range"] == "bytes=0-") body.code(206)
-                if (segmentThrottle) body.throttleBody(20_000, 100, TimeUnit.MILLISECONDS)
-            }
+            "/other.ts" -> answerSegment(request, body)
             "/ranges.ts" -> {
                 val range = assertNotNull(request.headers["Range"]).substringAfter('=').split('-')
                 val part = segment.copyOfRange(range[0].toInt(), range[1].toInt() + 1)
@@ -110,6 +111,17 @@ class ProxyP2PEngineTest {
             else -> body.code(404)
         }
         return body.build()
+    }
+
+    private fun answerSegment(request: RecordedRequest, body: MockResponse.Builder) {
+        body.body(Buffer().write(segment))
+        if (request.headers["Accept-Encoding"] == "gzip" && isForAppOnly) {
+            val packed = Buffer()
+            GzipSink(packed).buffer().use { it.write(segment) }
+            body.addHeader("Content-Encoding", "gzip").body(packed)
+        }
+        if (request.headers["Range"] == "bytes=0-") body.code(206)
+        if (segmentThrottle) body.throttleBody(20_000, 100, TimeUnit.MILLISECONDS)
     }
 
     @AfterTest
@@ -186,8 +198,11 @@ class ProxyP2PEngineTest {
         val media = play()
         var coreTries = 0
         for (headers in listOf(emptyMap(), mapOf("Range" to "bytes=0-"))) {
-            val whole = get(media.sibling("0.ts"), headers)
+            val more = mapOf("Accept-Encoding" to "gzip", "If-None-Match" to "\"1\"")
+            val whole = get(media.sibling("0.ts"), headers + more)
             assertEquals(200, whole.status)
+            val sent = requests.last { it.url.encodedPath == "/0.ts" }.headers
+            assertEquals(listOf(null, null), listOf(sent["If-None-Match"], sent["Range"]))
             assertContentEquals(segment, whole.body)
             // The core tried it first, each time.
             val tried = requests.count { it.url.encodedPath == "/0.ts" && !isPlayers(it) }
@@ -226,6 +241,29 @@ class ProxyP2PEngineTest {
         val now = measureTime { get(url) }
         assertTrue(now < load / 4, "$load, then $now")
         assertEquals(1, asked("/0.ts"))
+    }
+
+    @Test
+    fun aStateThatIsNoNumberCostsNoSegment() {
+        buffer = Double.NaN
+        val url = play().sibling("0.ts")
+        repeat(3) { assertContentEquals(segment, get(url).body) }
+    }
+
+    @Test
+    fun aSegmentGoesAtOnceWhenTheBufferGetsShort() {
+        // The viewer seeks after half of the segment.
+        val writes = CopyOnWriteArrayList<Int>()
+        val body = BodyWriter { _, _, size -> writes += size }
+        val time = measureTime {
+            runBlocking {
+                body.writeIn(10.seconds, segment) {
+                    if (writes.size < 4) 30.seconds else Duration.ZERO
+                }
+            }
+        }
+        assertEquals(segment.size, writes.sum())
+        assertTrue(time in 150.milliseconds..5.seconds, "$time")
     }
 
     @Test

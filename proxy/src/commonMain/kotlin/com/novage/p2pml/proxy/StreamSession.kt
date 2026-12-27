@@ -85,16 +85,21 @@ internal class StreamSession(
     }
 
     private fun askPlayer() {
-        val state = ofAdapter { playbackState() } ?: return
+        val state =
+            ofAdapter {
+                playbackState().also {
+                    check(it.bufferAhead.isFinite() && it.rate.isFinite()) { it }
+                }
+            } ?: return
         playback = Playback(state, TimeSource.Monotonic.markNow())
         core.updatePlayback(state)
     }
 
-    // An exception of the app's adapter would end the app here.
+    // What the app's adapter throws would end the app here.
     private fun <T> ofAdapter(call: PlayerAdapter.() -> T): T? =
         try {
             adapter.call()
-        } catch (@Suppress("TooGenericExceptionCaught") e: Exception) {
+        } catch (@Suppress("TooGenericExceptionCaught") e: Throwable) {
             core.warn("The player adapter failed: $e")
             null
         }
@@ -149,7 +154,7 @@ internal class StreamSession(
                     null
                 }
             if (segment != null) {
-                body.writeIn(timeFor(segment) - start.elapsedNow(), segment.data)
+                body.writeIn(timeFor(segment) - start.elapsedNow(), segment.data, ::buffered)
             } else {
                 // When the origin fails too, the body breaks off, and the player's next request
                 // for the segment gets the origin's own answer.
@@ -170,8 +175,7 @@ internal class StreamSession(
             bandwidth = segment.bandwidth
         }
         if (bandwidth == 0.0) return Duration.ZERO
-        val time = (segment.data.size * BITS_PER_BYTE / bandwidth).seconds
-        return if (time < buffered()) time else Duration.ZERO
+        return (segment.data.size * BITS_PER_BYTE / bandwidth).seconds
     }
 
     // The player's buffer now, from its last state.
@@ -192,12 +196,20 @@ internal class StreamSession(
 
 private val WRITE_INTERVAL = 50.milliseconds
 
-/** Writes [bytes] evenly over [time], the last ones at its end; at once when no time is left. */
-internal suspend fun BodyWriter.writeIn(time: Duration, bytes: ByteArray) {
+/**
+ * Writes [bytes] evenly over [time], the last ones at its end; at once when no time is left, or
+ * when the rest of it is longer than what the player has [buffered].
+ */
+internal suspend fun BodyWriter.writeIn(
+    time: Duration,
+    bytes: ByteArray,
+    buffered: () -> Duration,
+) {
     val start = TimeSource.Monotonic.markNow()
     val count = (time / WRITE_INTERVAL).toInt().coerceIn(1, bytes.size.coerceAtLeast(1))
     for (i in 1..count) {
-        delay(time * i / count - start.elapsedNow())
+        val elapsed = start.elapsedNow()
+        if (time - elapsed < buffered()) delay(time * i / count - elapsed)
         val from = (bytes.size.toLong() * (i - 1) / count).toInt()
         val to = (bytes.size.toLong() * i / count).toInt()
         write(bytes, from, to - from)

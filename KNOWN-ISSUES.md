@@ -86,6 +86,17 @@ that describes the behaviour, not here.
   URL. The integrator writes the host in its usual form. A fix needs a Punycode
   encoder. In the same way, a URL with a character that some players encode and
   others do not, such as `|`, can give no P2P, or another swarm.
+- **A player of the local server can time out while the core loads a segment.**
+  The server has no byte to send until the core has the whole segment. A slow
+  download, or a wait for a peer while the buffer is long, can take longer than
+  the player's read timeout, which is 8 s in ExoPlayer. The player then asks
+  again, and the core's download goes on. On a phone with one peer, 1080p and a
+  fast network, each wait was below 0.6 s. An app sets a longer timeout where its
+  player has one (`DefaultHttpDataSource.Factory.setReadTimeoutMs`).
+- **A player that loads two segments of one type at once costs traffic with the
+  local server.** The core has one load for each stream type, and a new one ends
+  the open one. The server then loads the first segment from the origin again.
+  ExoPlayer loads one at a time.
 - **The local server refuses a request with a line above 8192 characters,** such
   as a very long URL: it closes the connection. It is a fixed limit of Ktor's
   parser, and many web servers have the same one.
@@ -212,7 +223,9 @@ that describes the behaviour, not here.
 - **The embedded core does not read HLS delta updates.** The Media3 engine
   lets Media3 ask for them (specs/api.md, "Media3"), but the embedded core
   (5.1.0) reads one (`EXT-X-SKIP`) as a whole playlist and numbers
-  its segments wrongly. On a live stream whose server offers delta updates,
+  its segments wrongly. The local server too passes the player's request for one
+  (`_HLS_skip`) to the origin, and the answer to the core. On a live stream whose
+  server offers delta updates,
   peers can then get wrong segments from each other. The fix is in the web
   project
   ([Novage/p2p-media-loader#597](https://github.com/Novage/p2p-media-loader/pull/597));

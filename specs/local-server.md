@@ -343,8 +343,9 @@ not know it at that time.
   the server uses the last bandwidth of the main stream for each segment, also
   for one of an audio rendition, as the Media3 engine does.
 - **At once, when a delay can stop the playback:** when the player's buffer
-  (`playbackState()`) is shorter than the time that the server would take. Also
-  when the core has no bandwidth yet.
+  (`playbackState()`) is shorter than the time that the rest of the segment
+  would take. The server looks at it for each piece that it sends, because the
+  viewer can seek. Also when the core has no bandwidth yet.
 - **What comes from the origin** goes to the player as it arrives.
 
 **The server does not use the player's quality settings.** AVPlayer takes no
@@ -499,7 +500,8 @@ core does not know the segment, the origin answers the request.
 
 **A fault of the core costs P2P, and not the playback.** The headers are out when
 the core fails to load a segment ("Bandwidth"), so the server requests it from
-the origin and sends these bytes as the body. When the origin does not have it
+the origin and sends these bytes as the body. This request asks for no compressed
+body, because the headers did not name one. When the origin does not have it
 either, the body breaks off. The player requests the segment again, as after a
 fault of the network, and that request goes to the origin alone: the player gets
 its status, such as a 404, or its redirect.

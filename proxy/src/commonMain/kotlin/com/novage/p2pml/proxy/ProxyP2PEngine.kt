@@ -49,7 +49,8 @@ public fun interface PlayerAdapter {
     /**
      * Places the player in a live stream: how far behind the live edge it plays, and how much it
      * buffers. Called when the core has the values, and at each change; never for a stream that is
-     * not live. A player with no such settings leaves it out: it plays, with less P2P.
+     * not live. A player with no such settings leaves it out: it plays, with less P2P. An app that
+     * plays one stream after another in one player removes these settings itself.
      */
     public fun setLiveDelay(delay: LiveDelay) {}
 }
@@ -104,7 +105,8 @@ internal constructor(
 
     /**
      * The settings that the engine uses, as `HlsJsP2PEngine.getConfig()`: the core's, with its
-     * defaults.
+     * defaults. It has the app's functions in `mainStream` and `secondaryStream` only, so a config
+     * for another engine needs its own `httpRequestSetup`: the server uses the one of the core.
      */
     @Throws(IllegalStateException::class, CancellationException::class)
     public suspend fun getConfig(): ProxyP2PEngineConfig = ProxyP2PEngineConfig(core.getConfig())

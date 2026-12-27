@@ -6,7 +6,6 @@ import io.ktor.client.statement.bodyAsChannel
 import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpMethod
 import io.ktor.http.HttpStatusCode
-import io.ktor.http.contentLength
 import io.ktor.utils.io.ByteReadChannel
 import io.ktor.utils.io.availableForRead
 import io.ktor.utils.io.peek
@@ -61,7 +60,7 @@ internal class StreamServer(
         val playlist = playlists.requestOf(request.url)
         when {
             playlist != null ->
-                origin.load(request, WHOLE_TEXT) { url, answer ->
+                origin.load(request, WHOLE_BODY) { url, answer ->
                     if (!redirect(request, playlist, url, answer, response)) {
                         answerPlaylist(request, playlist, answer, response)
                     }
@@ -84,10 +83,11 @@ internal class StreamServer(
         body: BodyWriter,
     ) {
         // A 200 is the whole file, also for a player that asked for it with a range from 0.
-        val dropped = if (status == HttpStatusCode.OK) setOf(HttpHeaders.Range) else emptySet()
+        val dropped =
+            if (status == HttpStatusCode.OK) WHOLE_BODY else WHOLE_BODY - HttpHeaders.Range
         origin.load(request, dropped) { _, answer ->
             check(answer.status == status) { "The origin answered ${answer.status.value}" }
-            answer.bodyAsChannel().writeTo(body)
+            answer.checkWhole(answer.bodyAsChannel().writeTo(body))
         }
     }
 
@@ -104,11 +104,7 @@ internal class StreamServer(
             response.send(answer.status.value, headers, length = null)
         } else if (answer.status == HttpStatusCode.OK && isPlaylist(channel.start())) {
             val bytes = channel.toByteArray()
-            val length = answer.contentLength() ?: bytes.size.toLong()
-            // HTTP/2 can end a body early with no error.
-            check(bytes.size.toLong() == length) {
-                "The playlist had ${bytes.size} bytes of $length"
-            }
+            answer.checkWhole(bytes.size.toLong())
             val text = bytes.decodeToString()
             response.send(answer.status.value, headers, localText(request, playlist, text))
         } else {
@@ -170,8 +166,8 @@ internal class StreamServer(
         const val PLAYLIST_START = 1024
         val NO_STORE = HttpHeaders.CacheControl to "no-store"
 
-        // What asks for a part of a response, or for none when it did not change.
-        val WHOLE_TEXT =
+        // What asks for a part of a body, for a compressed one, or for none when it did not change.
+        val WHOLE_BODY =
             setOf(
                 HttpHeaders.AcceptEncoding,
                 HttpHeaders.Range,

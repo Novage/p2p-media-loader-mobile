@@ -75,16 +75,25 @@ internal suspend fun LocalResponse.pass(response: HttpResponse, channel: ByteRea
     }
 }
 
-/** Writes the body of an origin's response as it comes. */
-internal suspend fun ByteReadChannel.writeTo(body: BodyWriter) {
+/** Fails when a body of [size] bytes is not whole: HTTP/2 can end one early with no error. */
+internal fun HttpResponse.checkWhole(size: Long) {
+    val length = contentLength() ?: size
+    check(size == length) { "The body had $size bytes of $length" }
+}
+
+/** Writes the body of an origin's response as it comes, and gives its size. */
+internal suspend fun ByteReadChannel.writeTo(body: BodyWriter): Long {
     val buffer = ByteArray(CHUNK_BYTES)
+    var size = 0L
     while (true) {
         val count = readAvailable(buffer, 0, buffer.size)
         if (count < 0) break
         body.write(buffer, 0, count)
+        size += count
     }
     // The network cut the body off.
     closedCause?.let { throw it }
+    return size
 }
 
 // These headers except [names], the ones that belong to one connection, and the ones for web pages.
