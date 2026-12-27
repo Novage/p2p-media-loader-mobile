@@ -139,6 +139,24 @@ class HttpBridgeTest {
         assertEquals(listOf("response 404 ${server.url("/missing")}", "end"), events.all())
     }
 
+    // A CDN signs the query, and reads a "+" in it as a space.
+    @Test
+    fun theEscapesOfTheUrlStayAsTheyAre() {
+        answer = {
+            if (request.path == "/moved") {
+                respond(status = 302, headers = listOf("Location" to "/b[2]%2B?$SIGNED"))
+            } else {
+                respond("x")
+            }
+        }
+        start(server.url("/a[1]%2F%2B;1?$SIGNED"))
+        events.all()
+        start(server.url("/moved"))
+        events.all()
+        val targets = server.requests.map { it.target.replace("%5B", "[").replace("%5D", "]") }
+        assertEquals(listOf("/a[1]%2F%2B;1?$SIGNED", "/moved", "/b[2]%2B?$SIGNED"), targets)
+    }
+
     @Test
     fun aRequestWithNoBytesFailsAfterTheReadTimeout() {
         ownClient = newHttpClient(SHORT_TIMEOUT)
@@ -163,6 +181,7 @@ class HttpBridgeTest {
         const val CUT_BYTES = 1024
         const val SLOW_BYTES = 1024
         val PERIOD = 20.milliseconds
+        const val SIGNED = "ids[]=1&sig=a%2Bb+c%3D&k"
         val SHORT_TIMEOUT = 500.milliseconds
         const val OK = 200
         const val PARTIAL_CONTENT = 206

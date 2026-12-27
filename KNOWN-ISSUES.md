@@ -278,13 +278,15 @@ that describes the behaviour, not here.
   server give Ktor the URL as the WHATWG parser writes it, and Ktor parses it
   again before OkHttp sends it: a repeated query name is regrouped
   (`?a=1&b=2&a=3` goes out as `?a=1&a=3&b=2`), an empty pair is dropped
-  (`?x=1&&y=2`, `?=x&k`), and OkHttp encodes `|` and `^` in a path. A URL that
-  a CDN signed over its exact text, or a cache key that uses it, can then fail
-  where a browser succeeds. Ktor refuses a query with a `%` that is no correct
-  escape (`?b=50%`): the request fails, and the local server gives the player
-  a 502. A fix that sent the exact URL through an OkHttp interceptor needed
-  OkHttp to follow the redirects, which blocked those from http to https; it
-  was removed. See specs/engine.md, "The platform's network clients".
+  (`?x=1&&y=2`, `?=x&k`), and OkHttp encodes `|` and `^` in a path. On iOS and
+  macOS, characters that Apple's URL does not take, such as `[` in a query,
+  are escaped (`UrlEscapes`). A URL that a CDN signed over its exact text, or
+  a cache key that uses it, can then fail where a browser succeeds. Ktor
+  refuses a query with a `%` that is no correct escape (`?b=50%`): the request
+  fails, and the local server gives the player a 502. A fix that sent the
+  exact URL through an OkHttp interceptor needed OkHttp to follow the
+  redirects, which blocked those from http to https; it was removed. See
+  specs/engine.md, "The platform's network clients".
 - **Some request headers make a fetch fail.** OkHttp refuses a header value
   with a character above U+007F, which `Headers` accepts up to U+00FF, and
   Ktor refuses the headers that it sets itself: `Content-Length`,

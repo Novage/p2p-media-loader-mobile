@@ -343,7 +343,8 @@ task, so JS gets it on the engine thread, after the tasks before it.
   cookies and no cache. What differs: the 30 s with no bytes also limit the
   connection, which has no limit of its own there (the core stops a request
   that has no byte after 10 s); a cancel stops a read at once; up to 6
-  connections are open to one host, each until its body ends; Apple adds
+  connections are open to one host, each until its body ends; a response comes
+  with the first byte of its body, and not with its headers; Apple adds
   `Accept-Language`, with the languages of the user; and a compressed body
   arrives decoded and with no length, also when the request did not ask for
   it.

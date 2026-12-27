@@ -36,6 +36,7 @@ internal actual fun platformHttpClient(
 ): HttpClient =
     HttpClient(Darwin) {
         configure()
+        install(UrlEscapes)
         engine {
             // Nothing on the disk, and nothing that the app's own requests share.
             val configuration =
