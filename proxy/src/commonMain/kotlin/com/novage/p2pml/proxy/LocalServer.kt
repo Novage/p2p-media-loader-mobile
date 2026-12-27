@@ -116,9 +116,9 @@ internal class LocalServer(
                 } while (!isLast)
                 output.flushAndClose()
             }
-        } catch (@Suppress("TooGenericExceptionCaught") _: Exception) {
+        } catch (@Suppress("TooGenericExceptionCaught") _: Throwable) {
             // The player left, or a response broke off: the connection closes, and the player sees
-            // that. An exception here would end the app.
+            // that. A throw here would end the app.
             currentCoroutineContext().ensureActive()
         }
     }
@@ -151,9 +151,11 @@ internal class LocalServer(
             LocalRequest(request.method, HttpUrl(origin, target), CIOHeaders(request.headers))
         try {
             answer(local, response)
-        } catch (@Suppress("TooGenericExceptionCaught") e: Exception) {
+        } catch (@Suppress("TooGenericExceptionCaught") e: Throwable) {
+            // Also an error of the app's function.
             currentCoroutineContext().ensureActive()
-            warn("The local server could not answer a request: $e")
+            // Without the query of a URL, which can have a token.
+            warn("The local server could not answer a request: ${"$e".replace(QUERY, "?...")}")
             // The player must not take a part of a body for the whole.
             if (response.isStarted) throw e
             response.send(HttpStatusCode.BadGateway.value)
@@ -165,5 +167,6 @@ internal class LocalServer(
     private companion object {
         const val HOST = "127.0.0.1"
         const val ACCEPT_RETRY_MS = 100L
+        val QUERY = Regex("\\?[^\\s\\],]+")
     }
 }

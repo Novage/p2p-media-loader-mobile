@@ -10,7 +10,12 @@ import com.novage.p2pml.core.LiveDelay
 import com.novage.p2pml.core.PlaybackState
 import java.io.IOException
 import java.net.HttpURLConnection
+import java.net.InetSocketAddress
+import java.net.Proxy
+import java.net.ProxySelector
 import java.net.Socket
+import java.net.SocketAddress
+import java.net.URI
 import java.net.URL
 import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.Executors
@@ -277,6 +282,15 @@ class ProxyP2PEngineTest {
     @Test
     fun withNoServerThePlayerGetsTheRealUrl() {
         assertEquals("file:///a.m3u8", engine.openStream("file:///a.m3u8", adapter).localUrl)
+        // A network whose proxy also takes the requests to this device.
+        val selector = ProxySelector.getDefault()
+        try {
+            ProxySelector.setDefault(EveryHostByProxy)
+            val url = engine.openStream("$base/master.m3u8", adapter).localUrl
+            assertEquals("$base/master.m3u8", url)
+        } finally {
+            ProxySelector.setDefault(selector)
+        }
         engine.close()
         assertEquals("$base/master.m3u8", engine.openStream("$base/master.m3u8", adapter).localUrl)
         engine = newEngine(isOwn = null)
@@ -306,6 +320,13 @@ class ProxyP2PEngineTest {
         )
         get(local)
         assertEquals("2", requests.last().headers["X-App"])
+    }
+
+    private object EveryHostByProxy : ProxySelector() {
+        override fun select(uri: URI) =
+            listOf(Proxy(Proxy.Type.HTTP, InetSocketAddress.createUnresolved("proxy.example", 80)))
+
+        override fun connectFailed(uri: URI, address: SocketAddress, error: IOException) = Unit
     }
 
     private companion object {

@@ -62,6 +62,16 @@ class HttpUrlTest {
     }
 
     @Test
+    fun aRedirectFromHttpsToHttpHasNoLocalUrl() {
+        val url = assertNotNull(httpUrlOf("https://a.example/1.ts"))
+        assertEquals("https://b.example/2", redirectTarget("//b.example/2", url).toString())
+        assertNull(redirectTarget("http://b.example/2", url))
+        val plain = assertNotNull(httpUrlOf("http://a.example/1.ts"))
+        assertEquals("http://b.example/2", redirectTarget("http://b.example/2", plain).toString())
+        assertEquals("https://b.example/2", redirectTarget("https://b.example/2", plain).toString())
+    }
+
+    @Test
     fun aPlaylistHasOneKeyWhateverThePlayerDoesWithItsUrl() {
         val key = keyOf("https://cdn.example/a b/\u00e9|1.m3u8?t=x y&n=1")
         for (request in
@@ -76,6 +86,7 @@ class HttpUrlTest {
         assertEquals(keyOf("https://a.example/a/../b"), keyOf("https://a.example/b"))
         // The parameters of a refresh leave no empty query.
         assertEquals(keyOf("https://a.example/a"), keyOf("https://a.example/a?_HLS_msn=5"))
+        assertEquals(keyOf("https://a.example/a?"), keyOf("https://a.example/a?_HLS_msn=5"))
         for (other in
             listOf(
                 "https://cdn.example/a b/\u00e9|1.m3u8?t=x y&n=2",

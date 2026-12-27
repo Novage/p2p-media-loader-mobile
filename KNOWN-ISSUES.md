@@ -84,7 +84,11 @@ that describes the behaviour, not here.
   address that is not in its short form, plays with no P2P: the core writes such a
   host in another way (Punycode), so the server and the core have two names for one
   URL. The integrator writes the host in its usual form. A fix needs a Punycode
-  encoder.
+  encoder. In the same way, a URL with a character that some players encode and
+  others do not, such as `|`, can give no P2P, or another swarm.
+- **The local server refuses a request with a line above 8192 characters,** such
+  as a very long URL: it closes the connection. It is a fixed limit of Ktor's
+  parser, and many web servers have the same one.
 - **The API is not complete.** `Core`'s settings do not have the JS
   function setting `customSegmentStorageFactory`
   (specs/api.md, "Functions in the settings"), nor two settings that the web

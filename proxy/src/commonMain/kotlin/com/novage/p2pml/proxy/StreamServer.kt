@@ -2,10 +2,13 @@ package com.novage.p2pml.proxy
 
 import com.novage.p2pml.internal.ConnectionCheck
 import io.ktor.client.statement.HttpResponse
-import io.ktor.client.statement.bodyAsBytes
+import io.ktor.client.statement.bodyAsChannel
 import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpMethod
 import io.ktor.http.HttpStatusCode
+import io.ktor.utils.io.ByteReadChannel
+import io.ktor.utils.io.peek
+import io.ktor.utils.io.toByteArray
 import kotlinx.coroutines.CoroutineDispatcher
 
 /** The core, as [StreamServer] uses it: with real URLs only. */
@@ -55,7 +58,7 @@ internal class StreamServer(
     private suspend fun answer(request: LocalRequest, response: LocalResponse) {
         val playlist = playlists.requestOf(request.url)
         when {
-            playlist != null && request.method == HttpMethod.Get ->
+            playlist != null ->
                 origin.load(request, WHOLE_TEXT) { url, answer ->
                     if (!redirect(request, playlist, url, answer, response)) {
                         answerPlaylist(request, playlist, answer, response)
@@ -66,7 +69,9 @@ internal class StreamServer(
             } -> {}
             else ->
                 origin.load(request) { url, answer ->
-                    if (!redirect(request, playlist, url, answer, response)) response.pass(answer)
+                    if (!redirect(request, playlist = null, url, answer, response)) {
+                        response.pass(answer, answer.bodyAsChannel())
+                    }
                 }
         }
     }
@@ -80,7 +85,7 @@ internal class StreamServer(
         val dropped = if (status == HttpStatusCode.OK) setOf(HttpHeaders.Range) else emptySet()
         origin.load(request, dropped) { _, answer ->
             check(answer.status == status) { "The origin answered ${answer.status.value}" }
-            answer.writeTo(body)
+            answer.bodyAsChannel().writeTo(body)
         }
     }
 
@@ -90,12 +95,30 @@ internal class StreamServer(
         answer: HttpResponse,
         response: LocalResponse,
     ) {
-        val bytes = answer.bodyAsBytes()
-        val text = bytes.decodeToString()
-        if (answer.status != HttpStatusCode.OK || !isPlaylist(text)) {
-            response.send(answer.status.value, answer.headersForPlayer(), bytes)
-            return
+        val headers = answer.headersForPlayer(CACHE) + NO_STORE
+        val channel = answer.bodyAsChannel()
+        if (request.method == HttpMethod.Head) {
+            // The length is not the one of the playlist that the player gets.
+            response.send(answer.status.value, headers, length = null)
+        } else if (answer.status == HttpStatusCode.OK && isPlaylist(channel.start())) {
+            val text = channel.toByteArray().decodeToString()
+            response.send(answer.status.value, headers, localText(request, playlist, text))
+        } else {
+            // Not read whole: it can be a film, whose URL the app gave.
+            response.pass(answer, channel)
         }
+    }
+
+    // The bytes are still in the channel after it.
+    private suspend fun ByteReadChannel.start() =
+        peek(PLAYLIST_START)?.toByteArray()?.decodeToString().orEmpty()
+
+    // Gives a playlist to the core, and then its text for the player.
+    private suspend fun localText(
+        request: LocalRequest,
+        playlist: Playlists.Request,
+        text: String,
+    ): ByteArray {
         val links = PlaylistLinks(text, request.url)
         playlists.add(links.playlists)
         // Before the player has it: its next request can be for a segment that the playlist names.
@@ -105,8 +128,7 @@ internal class StreamServer(
             text,
         )
         val ports = links.origins.associateWith { server.localOf(it) }
-        val local = links.rewrite(ports::getValue).encodeToByteArray()
-        response.send(answer.status.value, answer.headersForPlayer(CACHE) + NO_STORE, local)
+        return links.rewrite(ports::getValue).encodeToByteArray()
     }
 
     // Gives a redirect of the origin to the player; false when the answer is not one.
@@ -120,11 +142,11 @@ internal class StreamServer(
         val location = answer.headers[HttpHeaders.Location]
         if (answer.status !in REDIRECTS || location == null) return false
         // Not from the player's URL: httpRequestSetup can send the request to another host.
-        val target = httpUrlOf(url)?.let { resolve(location, it) }
+        val target = httpUrlOf(url)?.let { redirectTarget(location, it) }
         if (target != null && playlist != null) {
             playlists.redirected(request.url, playlist, target)
         }
-        // The server has no port for another scheme: the player does what it can.
+        // Without a local URL for it, the player does what it can.
         val local = target?.let { localOf(it) } ?: location
         response.send(
             HttpStatusCode.Found.value,
@@ -134,6 +156,8 @@ internal class StreamServer(
     }
 
     private companion object {
+        // A byte order mark, "#EXTM3U", and a few blank lines before it.
+        const val PLAYLIST_START = 16
         val NO_STORE = HttpHeaders.CacheControl to "no-store"
 
         // What asks for a part of a response, or for none when it did not change.

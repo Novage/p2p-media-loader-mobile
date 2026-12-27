@@ -279,6 +279,11 @@ places. So a stream that starts with a redirect to a CDN gets P2P as any other.
   others. So it is always a temporary one (302), whatever the origin's status
   is, with `Cache-Control: no-store` and without the origin's other headers.
 
+- **From `https` to `http`,** the player gets the origin's own `Location`, and no
+  local URL. The server does not request it, so that the app's headers, such as a
+  token, do not go out in clear text. The player decides if it follows, and what
+  is behind it has no P2P. The core refuses such a redirect too.
+
 A segment that the core loads has no redirect for the player: the core's own
 request follows it.
 
@@ -425,8 +430,9 @@ engine.close()
 **Where the server cannot run, the player plays without P2P.** `localUrl` is then
 the real `manifestUrl`, and the app does nothing special. This is so with no
 native code (32-bit x86), on iOS ([KNOWN-ISSUES.md](../KNOWN-ISSUES.md)), for a
-URL that is not `http` or `https`, when the ports do not open, and after
-`close()` of the engine. The engine does not call the adapter then.
+URL that is not `http` or `https`, when the ports do not open, after `close()`
+of the engine, and on a network whose proxy settings send the requests to
+`127.0.0.1` to the proxy too (a Wi-Fi with a proxy and an empty bypass list). The engine does not call the adapter then.
 
 `openStream` gives an object, not the URL alone, so that what belongs to a
 stream has a place, and a later addition does not change the call.
@@ -553,6 +559,9 @@ a playlist it also leaves out `Range`, `Accept-Encoding` and the headers that as
 if something changed, because it needs the whole text. When a player sends no
 `Accept-Encoding`, the server asks for `identity`, so that the player gets the
 bytes as it asked for them.
+
+The app's function can replace a header, but not the ones that a playlist request
+leaves out, and it gets no range for such a request.
 
 **The answers.** The player gets the origin's status, headers and body as they
 come, except for a manifest and a redirect (above), the headers of one

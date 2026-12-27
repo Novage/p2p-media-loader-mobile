@@ -163,7 +163,7 @@ internal constructor(
         caller: CoroutineDispatcher,
     ): ProxyStream? {
         val client = sharedHttpClient()
-        val url = httpUrlOf(manifestUrl)
+        val url = httpUrlOf(manifestUrl)?.takeIf { isLocalhostReachable() }
         if (check == null || client == null || url == null) return null
         val opened = StreamSession(core, adapter, caller)
         return try {

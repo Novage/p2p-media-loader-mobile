@@ -219,7 +219,7 @@ class StreamServerTest {
             code(307)
             addHeader("Location", "$bUrl/master.m3u8")
         }
-        answer("/master.m3u8", "#EXTM3U\n")
+        answer("/master.m3u8", PLAYLIST)
         answer("/1.ts") {
             code(302)
             addHeader("Location", "/2.ts")
@@ -232,11 +232,9 @@ class StreamServerTest {
         assertEquals("$port/cdn/master.m3u8?u=1", first["Location"])
         val second = assertNotNull(get("$port/cdn/master.m3u8?u=1")["Location"])
         assertTrue(!second.startsWith(port) && !second.startsWith(bUrl), second)
-        assertEquals("#EXTM3U\n", get(second).text)
+        assertEquals(PLAYLIST, get(second).text)
         assertEquals(
-            listOf<List<String?>>(
-                listOf("$bUrl/master.m3u8", "$aUrl/live/master.m3u8", "#EXTM3U\n")
-            ),
+            listOf<List<String?>>(listOf("$bUrl/master.m3u8", "$aUrl/live/master.m3u8", PLAYLIST)),
             playlists.toList(),
         )
         assertEquals("$port/2.ts", get("$port/1.ts")["Location"])
@@ -253,13 +251,13 @@ class StreamServerTest {
                 mapOf("X-Token" to "t", "User-Agent" to "app"),
             )
         }
-        answer("/master.m3u8", "#EXTM3U\n")
+        answer("/master.m3u8", PLAYLIST)
         answer("/moved") {
             code(302)
             addHeader("Location", "next")
         }
         val local = open("$aUrl/master.m3u8")
-        assertEquals("#EXTM3U\n", get(local, mapOf("User-Agent" to "player")).text)
+        assertEquals(PLAYLIST, get(local, mapOf("User-Agent" to "player")).text)
         val request = b.takeRequest()
         assertEquals("/master.m3u8?signed", request.target)
         assertEquals("t", request.headers["X-Token"])
@@ -283,16 +281,24 @@ class StreamServerTest {
 
     @Test
     fun whatIsNotAPlaylistPassesAsItIs() {
-        answer("/manifest", "<MPD>$bUrl</MPD>") { addHeader("ETag", "\"1\"") }
+        answer("/manifest", "<MPD>$bUrl</MPD>") {
+            addHeader("ETag", "\"1\"")
+            // Not a correct name, but an origin can send it.
+            addHeaderLenient("X-Cache(edge)", "hit")
+        }
         val local = open("$aUrl/manifest")
         val mpd = get(local)
         assertEquals("<MPD>$bUrl</MPD>", mpd.text)
         assertEquals("\"1\"", mpd["ETag"])
+        assertEquals("hit", mpd["X-Cache(edge)"])
         answer("/manifest", "#EXTM3U\n$bUrl/a.ts") { code(503) }
         val error = get(local)
         assertEquals(503, error.status)
         assertEquals("#EXTM3U\n$bUrl/a.ts", error.text)
         assertTrue(playlists.isEmpty())
+        // The player gets the start of a film before its end.
+        answer("/manifest", "x".repeat(LONG)) { onResponseBody(SocketEffect.CloseSocket()) }
+        assertBreaksOff(local)
     }
 
     @Test
@@ -331,6 +337,63 @@ class StreamServerTest {
         assertContentEquals(data, get("$local/1.ts").body)
         assertEquals(404, get("$local/2.ts").status)
         assertEquals("/2.ts", a.takeRequest().target)
+    }
+
+    @Test
+    fun aThrowOfTheAppsFunctionIsABadGateway() {
+        setup = HttpRequestSetup { throw NotImplementedError("$aUrl/master.m3u8?token=x failed") }
+        assertEquals(502, get(open("$aUrl/master.m3u8")).status)
+        val warning = warnings.single()
+        assertTrue("/master.m3u8?... failed" in warning, warning)
+    }
+
+    @Test
+    fun aBodyShorterThanItsLengthBreaksOff() {
+        segment = { _, response ->
+            response.send(200, emptyList(), length = 9) { it.write("x".encodeToByteArray(), 0, 1) }
+            true
+        }
+        assertBreaksOff(open("$aUrl/master.m3u8").replace("master.m3u8", "1.ts"))
+    }
+
+    @Test
+    fun aPlaylistThatBreaksOffIsNotGiven() {
+        answer("/master.m3u8", "#EXTM3U\n" + "#\n".repeat(50_000)) {
+            onResponseBody(SocketEffect.CloseSocket())
+        }
+        // A 200 that breaks off, when the network broke before the server read the start.
+        val status = runCatching { get(open("$aUrl/master.m3u8")).status }.getOrDefault(502)
+        assertEquals(502, status)
+        assertEquals(emptyList(), playlists.toList())
+    }
+
+    @Test
+    fun aHeadRequestForAPlaylistHasNoLengthOfTheOrigin() {
+        answer("/master.m3u8", PLAYLIST) { addHeader("ETag", "\"1\"") }
+        val head = get(open("$aUrl/master.m3u8"), method = "HEAD")
+        assertEquals(
+            listOf<Any?>(200, null, null),
+            listOf(head.status, head["Content-Length"], head["ETag"]),
+        )
+        assertEquals("no-store", head["Cache-Control"])
+        assertEquals(emptyList(), playlists.toList())
+    }
+
+    @Test
+    fun aRequestForAPlaylistAsksForItsWholeText() {
+        answer("/master.m3u8", PLAYLIST)
+        val ranges = CopyOnWriteArrayList<RequestByteRange?>()
+        setup = HttpRequestSetup {
+            ranges += it.requestByteRange
+            HttpRequest(it.segmentUrl, mapOf("Accept-Encoding" to "gzip", "X-App" to "1"))
+        }
+        get(open("$aUrl/master.m3u8"), mapOf("Range" to "bytes=0-"))
+        assertEquals(listOf<RequestByteRange?>(null), ranges.toList())
+        val asked = a.takeRequest()
+        assertEquals("1", asked.headers["X-App"])
+        // The client's own, which it also decodes.
+        assertEquals("gzip", asked.headers["Accept-Encoding"])
+        assertEquals(1, playlists.size)
     }
 
     @Test
@@ -403,6 +466,7 @@ class StreamServerTest {
     }
 
     private companion object {
+        const val PLAYLIST = "#EXTM3U\n#EXTINF:4,\n1.ts\n"
         const val LONG = 300_000
     }
 }

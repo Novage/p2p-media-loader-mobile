@@ -75,6 +75,15 @@ private fun withoutDots(target: String): String {
     return kept.joinToString("/", prefix = "/") + query
 }
 
+/**
+ * Where a redirect of [url] to [location] leads; null when no local URL can stand for it: another
+ * scheme, or one from https to http, which the server does not follow for the player.
+ */
+internal fun redirectTarget(location: String, url: HttpUrl): HttpUrl? =
+    resolve(location, url)?.takeUnless {
+        url.origin.startsWith("https:") && it.origin.startsWith("http:")
+    }
+
 /** This URL of a playlist without the parameters that a player adds; the others as written. */
 internal fun HttpUrl.withoutPlayerParameters(): HttpUrl {
     val parameters = target.substringAfter('?', "").split('&')
@@ -93,7 +102,7 @@ internal fun HttpUrl.withoutPlayerParameters(): HttpUrl {
  * encoded, whichever of the two forms the URL has.
  */
 internal fun playlistKey(url: HttpUrl): String =
-    url.origin + encoded(withoutDots(url.withoutPlayerParameters().target))
+    url.origin + encoded(withoutDots(url.withoutPlayerParameters().target)).removeSuffix("?")
 
 private fun encoded(text: String): String = buildString {
     for (byte in text.encodeToByteArray()) {
