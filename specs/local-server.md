@@ -281,8 +281,8 @@ places. So a stream that starts with a redirect to a CDN gets P2P as any other.
 
 - **From `https` to `http`,** the player gets the origin's own `Location`, and no
   local URL. The server does not request it, so that the app's headers, such as a
-  token, do not go out in clear text. The player decides if it follows, and what
-  is behind it has no P2P. The core refuses such a redirect too.
+  token, do not go out in clear text. The player follows it when the app allows
+  cleartext for that host, and what is behind it has no P2P. The core refuses such a redirect too.
 
 A segment that the core loads has no redirect for the player: the core's own
 request follows it.

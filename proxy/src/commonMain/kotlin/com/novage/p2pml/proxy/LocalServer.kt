@@ -167,6 +167,6 @@ internal class LocalServer(
     private companion object {
         const val HOST = "127.0.0.1"
         const val ACCEPT_RETRY_MS = 100L
-        val QUERY = Regex("\\?[^\\s\\],]+")
+        val QUERY = Regex("\\?\\S+")
     }
 }

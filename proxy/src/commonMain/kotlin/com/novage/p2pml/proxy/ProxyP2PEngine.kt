@@ -139,8 +139,8 @@ internal constructor(
      * player.
      *
      * Where the local server cannot run, `localUrl` is [manifestUrl], and the player plays without
-     * P2P: on 32-bit x86 and on iOS (KNOWN-ISSUES.md), for a URL that is not `http` or `https`, and
-     * after [close].
+     * P2P: on 32-bit x86 and on iOS (KNOWN-ISSUES.md), for a URL that is not `http` or `https`, on
+     * a network whose proxy also takes the requests to `127.0.0.1`, and after [close].
      *
      * @throws IllegalStateException on a thread with no event loop (a `Looper` on Android): the
      *   engine calls [adapter] on this thread.
@@ -163,10 +163,11 @@ internal constructor(
         caller: CoroutineDispatcher,
     ): ProxyStream? {
         val client = sharedHttpClient()
-        val url = httpUrlOf(manifestUrl)?.takeIf { isLocalhostReachable() }
+        val url = httpUrlOf(manifestUrl)
         if (check == null || client == null || url == null) return null
         val opened = StreamSession(core, adapter, caller)
         return try {
+            if (!isLocalhostReachable()) error("The network's proxy takes its requests")
             val local = opened.open(url, check, Origin(client) { setup })
             session = opened
             ProxyStream(local, opened::close)

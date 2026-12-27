@@ -33,7 +33,11 @@ internal class LocalResponse(private val output: ByteWriteChannel, private val i
         val isChunked = hasBody && length == null
         val head = buildString {
             append("HTTP/1.1 $status ${HttpStatusCode.fromValue(status).description}\r\n")
-            for ((name, value) in headers) append("$name: $value\r\n")
+            for ((name, value) in headers) {
+                val line = "$name: $value"
+                // HTTP/2 can carry a line end in a header, which would start another header here.
+                if (line.none { it in LINE_ENDS }) append("$line\r\n")
+            }
             // Against an HTML page of the origin in the app's WebView (specs/local-server.md).
             append("Content-Security-Policy: sandbox\r\n")
             if (length != null && status !in NO_BODY) {
@@ -82,6 +86,7 @@ internal class LocalResponse(private val output: ByteWriteChannel, private val i
 
     private companion object {
         const val HEX = 16
+        const val LINE_ENDS = "\r\n"
         val NO_BODY = setOf(HttpStatusCode.NoContent.value, HttpStatusCode.NotModified.value)
     }
 }

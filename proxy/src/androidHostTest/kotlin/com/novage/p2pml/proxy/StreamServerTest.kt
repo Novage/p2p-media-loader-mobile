@@ -341,7 +341,9 @@ class StreamServerTest {
 
     @Test
     fun aThrowOfTheAppsFunctionIsABadGateway() {
-        setup = HttpRequestSetup { throw NotImplementedError("$aUrl/master.m3u8?token=x failed") }
+        setup = HttpRequestSetup {
+            throw NotImplementedError("$aUrl/master.m3u8?ip=1,2&token=x failed")
+        }
         assertEquals(502, get(open("$aUrl/master.m3u8")).status)
         val warning = warnings.single()
         assertTrue("/master.m3u8?... failed" in warning, warning)
@@ -365,6 +367,23 @@ class StreamServerTest {
         val status = runCatching { get(open("$aUrl/master.m3u8")).status }.getOrDefault(502)
         assertEquals(502, status)
         assertEquals(emptyList(), playlists.toList())
+    }
+
+    @Test
+    fun aPlaylistCanStartWithBlankLines() {
+        answer("/master.m3u8", "\r\n".repeat(50) + PLAYLIST)
+        get(open("$aUrl/master.m3u8"))
+        assertEquals(1, playlists.size)
+    }
+
+    @Test
+    fun aHeaderCannotStartAnotherOne() {
+        segment = { _, response ->
+            response.send(200, listOf("X-A" to "1\r\nX-B: 2", "X-C" to "3"))
+            true
+        }
+        val got = get(open("$aUrl/master.m3u8").replace("master.m3u8", "1.ts"))
+        assertEquals(listOf(null, null, "3"), listOf(got["X-A"], got["X-B"], got["X-C"]))
     }
 
     @Test

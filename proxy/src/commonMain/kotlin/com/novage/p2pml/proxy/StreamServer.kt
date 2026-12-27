@@ -6,7 +6,9 @@ import io.ktor.client.statement.bodyAsChannel
 import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpMethod
 import io.ktor.http.HttpStatusCode
+import io.ktor.http.contentLength
 import io.ktor.utils.io.ByteReadChannel
+import io.ktor.utils.io.availableForRead
 import io.ktor.utils.io.peek
 import io.ktor.utils.io.toByteArray
 import kotlinx.coroutines.CoroutineDispatcher
@@ -101,7 +103,13 @@ internal class StreamServer(
             // The length is not the one of the playlist that the player gets.
             response.send(answer.status.value, headers, length = null)
         } else if (answer.status == HttpStatusCode.OK && isPlaylist(channel.start())) {
-            val text = channel.toByteArray().decodeToString()
+            val bytes = channel.toByteArray()
+            val length = answer.contentLength() ?: bytes.size.toLong()
+            // HTTP/2 can end a body early with no error.
+            check(bytes.size.toLong() == length) {
+                "The playlist had ${bytes.size} bytes of $length"
+            }
+            val text = bytes.decodeToString()
             response.send(answer.status.value, headers, localText(request, playlist, text))
         } else {
             // Not read whole: it can be a film, whose URL the app gave.
@@ -109,9 +117,11 @@ internal class StreamServer(
         }
     }
 
-    // The bytes are still in the channel after it.
-    private suspend fun ByteReadChannel.start() =
-        peek(PLAYLIST_START)?.toByteArray()?.decodeToString().orEmpty()
+    // The bytes are still in the channel after it. A shorter body is in it whole.
+    private suspend fun ByteReadChannel.start(): String {
+        val bytes = peek(PLAYLIST_START) ?: peek(availableForRead)
+        return bytes?.toByteArray()?.decodeToString().orEmpty()
+    }
 
     // Gives a playlist to the core, and then its text for the player.
     private suspend fun localText(
@@ -156,8 +166,8 @@ internal class StreamServer(
     }
 
     private companion object {
-        // A byte order mark, "#EXTM3U", and a few blank lines before it.
-        const val PLAYLIST_START = 16
+        // There can be blank lines before "#EXTM3U".
+        const val PLAYLIST_START = 1024
         val NO_STORE = HttpHeaders.CacheControl to "no-store"
 
         // What asks for a part of a response, or for none when it did not change.
