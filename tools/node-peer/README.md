@@ -146,10 +146,11 @@ first, for a longer time than the Mac's run:
 npm start -- --swarm <id> --minutes 5
 ```
 
-Then, from the repository root, with the same ID:
+Then, from the repository root, with the same ID (`--rerun`: Gradle does not
+know the variables, and would skip a second run):
 
 ```bash
-P2PML_SWARM=<id> P2PML_MINUTES=3 ./gradlew :core:macosArm64Test --tests '*NodePeerTest*' -i
+P2PML_SWARM=<id> P2PML_MINUTES=3 ./gradlew :core:macosArm64Test --rerun --tests '*NodePeerTest*' -i
 ```
 
 ## How the core runs
