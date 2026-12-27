@@ -109,6 +109,7 @@ internal constructor(
      * The settings that the engine uses, as `HlsJsP2PEngine.getConfig()`: the core's, with its
      * defaults. It has the app's functions in `mainStream` and `secondaryStream` only, so a config
      * for another engine needs its own `httpRequestSetup`: the server uses the one of the core.
+     * After [close], it has no functions.
      */
     @Throws(IllegalStateException::class, CancellationException::class)
     public suspend fun getConfig(): ProxyP2PEngineConfig = ProxyP2PEngineConfig(core.getConfig())

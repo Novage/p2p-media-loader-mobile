@@ -4,8 +4,8 @@ package com.novage.p2pml.core
  * A listener of one event in Swift, for the `addEventListener(listener:)` of [Core] and of
  * `ProxyP2PEngine`: it calls its function with the details of each event, one at a time, on a
  * thread of the library. In Swift 6, write `@Sendable` at the function: one that belongs to the
- * main actor ends the app when it is called. Keep the listener to remove it later. Added twice, it
- * is called twice.
+ * main actor ends the app when it is called. Keep the listener to remove it later; its function
+ * then needs `[weak self]`. Added twice, it is called twice.
  *
  * Swift has it in place of [CoreEventListener]: Kotlin's generic functions and interfaces lose
  * their type on the way to Swift, and a generic class keeps it.

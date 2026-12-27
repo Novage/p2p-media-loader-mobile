@@ -105,7 +105,7 @@ internal constructor(
 
     /**
      * The settings that the engine uses, as `HlsJsP2PEngine.getConfig()`: the core's, with its
-     * defaults.
+     * defaults. After [close], it has no functions.
      *
      * @throws InterruptedIOException when the waiting thread is interrupted.
      */

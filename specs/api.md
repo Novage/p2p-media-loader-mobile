@@ -451,19 +451,21 @@ differences:
   an object: read its `boolValue`.
 - **No defaults:** Swift gives each argument, such as `byteRange: nil`.
 - **The functions in the settings** are protocols, which a class of the app
-  implements. They cannot throw. The core calls them on threads of its own, so in a
-  project whose default is the main actor, the class is `nonisolated`: else Swift 6
-  ends the app at the first call.
+  implements. They cannot throw. The core calls them on threads of its own, so the class
+  must not belong to the main actor, also not with `@preconcurrency`: Swift 6 ends the
+  app at the first call. In a project whose default is the main actor, the class is
+  `nonisolated`.
 - **A player adapter** is called on the thread that opened the stream, so its class can
   belong to the main actor. Where that is not the project's default, Swift 6 wants
   `class Adapter: @preconcurrency PlayerAdapter`.
 - **Settings** take plain values (`config.p2pMaxPeers = 10`), and an object for a
-  variable: `KotlinInt(int: Int32(count))`, `KotlinBoolean(bool: isOff)`,
-  `KotlinDouble(double: seconds)`. A setting that Swift reads is an object too: compare
-  it (`== 10`), or read its `intValue`.
+  variable: `KotlinInt(int: Int32(count))`, `KotlinLong(longLong: Int64(ms))`,
+  `KotlinDouble(double: seconds)`, `KotlinBoolean(bool: isOff)`. A setting
+  that Swift reads is an object too: compare it (`== 10`), or read its `intValue`.
 - **The end:** call `close()`, and not only in a `deinit`. Until then, the engine holds
   its listeners, functions and player adapter. If one of them holds the owner of the
-  engine, the owner has no `deinit`: write `[weak self]`.
+  engine, the owner has no `deinit`: write `[weak self]`. A listener that its owner
+  keeps in a property needs it in each case: `close()` does not end that cycle.
 - **`Stream`** is also a class of Foundation: write `P2PMediaLoader.Stream`.
 - **Swift's check of concurrency** does not know that these classes are safe on each
   thread. An app writes `@preconcurrency import P2PMediaLoader`.
