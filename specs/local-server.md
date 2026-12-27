@@ -519,9 +519,11 @@ origin alone: the player gets its status, such as a 404, or its redirect.
 
 **The server asks for the rest of a segment itself.** When the origin's connection
 breaks after some bytes, the player cannot do it: the response has no length, and
-AVPlayer stops for good. So the server requests the rest as a range and continues
-the same body, once a second and 30 times at most. When it gets no rest, the body
-breaks off ([KNOWN-ISSUES.md](../KNOWN-ISSUES.md)).
+AVPlayer stops for good. So the server requests the rest as a range, once a second,
+and continues the same body until it has the whole segment. The body breaks off
+when no byte comes for 60 s, or at an answer that another request would not change,
+such as a 404 or one from an origin with no ranges
+([KNOWN-ISSUES.md](../KNOWN-ISSUES.md)).
 
 ### The swarm ID
 

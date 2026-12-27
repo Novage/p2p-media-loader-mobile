@@ -134,3 +134,13 @@ private val PLAYER_ONLY = setOf(HttpHeaders.Host, HttpHeaders.Cookie)
 // What an origin says to a browser of itself, and not of a local port.
 private val ORIGIN_ONLY =
     setOf(HttpHeaders.SetCookie, "Set-Cookie2", "Alt-Svc", "Content-Security-Policy")
+
+// What asks for a part of a body, for a compressed one, or for none when it did not change.
+internal val WHOLE_BODY =
+    setOf(
+        HttpHeaders.AcceptEncoding,
+        HttpHeaders.Range,
+        HttpHeaders.IfRange,
+        HttpHeaders.IfNoneMatch,
+        HttpHeaders.IfModifiedSince,
+    )

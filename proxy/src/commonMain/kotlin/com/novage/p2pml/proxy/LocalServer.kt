@@ -49,7 +49,11 @@ internal class LocalServer(
     // On Apple platforms, it throws when the app has more than 1024 files open.
     private val selector =
         SelectorManager(
-            dispatcher + CoroutineExceptionHandler { _, e -> warn("The local server stopped: $e") }
+            dispatcher +
+                CoroutineExceptionHandler { _, e ->
+                    warn("The local server stopped: $e")
+                    close()
+                }
         )
     private val mutex = Mutex()
     // By origin. Under the mutex.
@@ -91,7 +95,8 @@ internal class LocalServer(
             } else {
                 socket.close()
                 // Once: another app could fill the log.
-                if (!hasRefused) warn("The local server refused a connection of another process")
+                if (!hasRefused)
+                    warn("The local server refused a connection: not known as one of this app")
                 hasRefused = true
             }
         }

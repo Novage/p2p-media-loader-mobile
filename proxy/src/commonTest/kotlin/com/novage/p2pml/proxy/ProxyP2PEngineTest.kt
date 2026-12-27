@@ -82,7 +82,11 @@ class ProxyP2PEngineTest {
             "/live/media.m3u8" -> respond(LIVE)
             "/0.ts",
             "/other.ts" -> answerSegment()
-            "/cut.ts" -> answerCut()
+            "/cut.ts",
+            "/short.ts",
+            "/whole.ts",
+            "/wrong.ts" -> answerCut()
+            "/late.ts" -> answerLate()
             "/ranges.ts" -> {
                 val range = assertNotNull(request.headers["Range"]).substringAfter('=').split('-')
                 val part = segment.copyOfRange(range[0].toInt(), range[1].toInt() + 1)
@@ -93,19 +97,29 @@ class ProxyP2PEngineTest {
         }
     }
 
-    // Each time a part of the file, and then a cut. The second answer has other bytes.
+    // Each time a part of the file, and then a cut. The rest is another one for each path.
     private suspend fun Exchange.answerCut() {
-        val range = request.headers["Range"]?.substringAfter('=')?.split('-')
-        val isWrong = requests.count { it.path == "/cut.ts" && isPlayers(it) } == 2
-        val from = range?.first()?.toInt()?.takeUnless { isWrong } ?: 0
-        val to = range?.last()?.toIntOrNull()?.plus(1) ?: segment.size
-        val part = segment.copyOfRange(from, to)
-        val name = "Content-Range" to "bytes $from-${to - 1}/${segment.size}"
+        val asked = request.headers["Range"].takeIf { request.path != "/whole.ts" }
+        val range = asked?.substringAfter('=')?.split('-')
+        val from = range?.first()?.toInt()?.takeIf { request.path != "/wrong.ts" } ?: 0
+        val last = range?.last()?.toIntOrNull()?.plus(1) ?: segment.size
+        val isShort = range != null && request.path == "/short.ts"
+        val part = segment.copyOfRange(from, if (isShort) minOf(last, from + CUT_BYTES) else last)
+        val name = "Content-Range" to "bytes $from-${from + part.size - 1}/${segment.size}"
         start(if (range == null) 200 else 206, listOf("Content-Length" to "${part.size}", name))
         val size = minOf(part.size, CUT_BYTES)
         write(part.copyOfRange(0, size))
         delay(CUT_WAIT_MS)
         if (size < part.size) cut()
+    }
+
+    // All the bytes, and a cut before the last chunk.
+    private suspend fun Exchange.answerLate() {
+        val part = segment.copyOfRange(1000, 151_000)
+        start(206, listOf("Transfer-Encoding" to "chunked"))
+        write("${part.size.toString(16)}\r\n".encodeToByteArray() + part)
+        delay(CUT_WAIT_MS)
+        cut()
     }
 
     private suspend fun Exchange.answerSegment() {
@@ -236,13 +250,29 @@ class ProxyP2PEngineTest {
             listOf(
                 null,
                 "bytes=80000-",
-                "bytes=80000-",
                 "bytes=160000-",
                 "bytes=1000-150999",
                 "bytes=81000-150999",
             ),
             requests.filter { it.path == "/cut.ts" && isPlayers(it) }.map { it.headers["Range"] },
         )
+    }
+
+    @Test
+    fun theServerKnowsTheEndOfTheSegment() {
+        isForAppOnly = true
+        val media = play()
+        fun asked(path: String) = requests.count { it.path == path && isPlayers(it) }
+        assertContentEquals(segment, get(media.sibling("short.ts")).body)
+        assertEquals(3, asked("/short.ts"))
+        val late = get(media.sibling("late.ts"), mapOf("Range" to "bytes=1000-150999"))
+        assertContentEquals(segment.copyOfRange(1000, 151_000), late.body)
+        assertEquals(1, asked("/late.ts"))
+        // The origin has no ranges, or sends other bytes: there is no rest.
+        for (path in listOf("/whole.ts", "/wrong.ts")) {
+            assertTrue(runCatching { get(media.sibling(path.drop(1))) }.isFailure)
+            assertEquals(2, asked(path))
+        }
     }
 
     @Test
@@ -400,7 +430,10 @@ class ProxyP2PEngineTest {
             "#EXTM3U\n#EXT-X-VERSION:7\n#EXT-X-TARGETDURATION:4\n#EXT-X-MEDIA-SEQUENCE:0\n" +
                 "#EXT-X-PLAYLIST-TYPE:VOD\n#EXTINF:4.0,\n0.ts\n#EXTINF:4.0,\nmissing.ts\n" +
                 "#EXTINF:4.0,\n#EXT-X-BYTERANGE:1000@1000\nranges.ts\n#EXTINF:4.0,\ncut.ts\n" +
-                "#EXTINF:4.0,\n#EXT-X-BYTERANGE:150000@1000\ncut.ts\n#EXT-X-ENDLIST\n"
+                "#EXTINF:4.0,\n#EXT-X-BYTERANGE:150000@1000\ncut.ts\n#EXTINF:4.0,\nshort.ts\n" +
+                "#EXTINF:4.0,\nwhole.ts\n#EXTINF:4.0,\nwrong.ts\n" +
+                "#EXTINF:4.0,\n#EXT-X-BYTERANGE:150000@1000\nlate.ts\n" +
+                "#EXT-X-ENDLIST\n"
         const val LIVE_MASTER = "#EXTM3U\n#EXT-X-STREAM-INF:BANDWIDTH=1280000\nlive/media.m3u8\n"
         val LIVE =
             "#EXTM3U\n#EXT-X-VERSION:3\n#EXT-X-TARGETDURATION:4\n#EXT-X-MEDIA-SEQUENCE:100\n" +

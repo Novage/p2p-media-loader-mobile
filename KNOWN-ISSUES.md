@@ -118,8 +118,8 @@ that describes the behaviour, not here.
   macOS 27 waited 90 s, the longest wait tested, with no new request.
 - **AVPlayer can stop when the local server does not get the rest of a segment.**
   When the core fails to load a segment, and the origin's connection then breaks
-  in the middle of it, the server requests the rest of it, 30 times at most. When
-  this fails too, or the origin does not support ranges, the body breaks off.
+  in the middle of it, the server requests the rest of it. When no byte comes for
+  60 s, or the origin does not support ranges, the body breaks off.
   AVPlayer (tested on macOS 27) does not request the segment again: it plays on
   without the rest, or waits and does not start again.
 - **AVPlayer does not play a URL with a space through the local server.** It sends
@@ -131,6 +131,13 @@ that describes the behaviour, not here.
   AVPlayer joins the requests for the initialization segment and for the first
   segment when one follows the other in the file. The core does not know this
   range, so it comes from the origin.
+- **The local server does not run in an Apple app with more than 1024 open files.**
+  It is a limit of Ktor's sockets. The app gets a local URL, but the port is closed
+  at once, and the log has a warning. An app that raised its limit of open files
+  can give the player the real URL.
+- **On Apple platforms, the library does not see a proxy script that the network
+  announces itself (WPAD).** When such a script sends `127.0.0.1` to a proxy, a
+  stream of the local server does not play. Not seen on a real network.
 - **A network change can stop a stream of the local server.** When the device
   moves to a network whose proxy also takes the requests to `127.0.0.1`, the
   player's next connection goes to that proxy. The app opens the stream again,
