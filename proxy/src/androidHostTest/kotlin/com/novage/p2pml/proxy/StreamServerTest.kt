@@ -6,9 +6,7 @@ import com.novage.p2pml.core.HttpRequestSetupContext
 import com.novage.p2pml.core.RequestByteRange
 import com.novage.p2pml.internal.sharedHttpClient
 import io.ktor.http.HttpStatusCode
-import java.io.IOException
 import java.net.Socket
-import java.net.SocketTimeoutException
 import java.net.URL
 import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.CountDownLatch
@@ -17,7 +15,7 @@ import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
-import kotlin.test.assertFailsWith
+import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
@@ -297,7 +295,7 @@ class StreamServerTest {
         assertEquals("#EXTM3U\n$bUrl/a.ts", error.text)
         assertTrue(playlists.isEmpty())
         // The player gets the start of a film before its end.
-        answer("/manifest", "x".repeat(LONG)) { onResponseBody(SocketEffect.CloseSocket()) }
+        answer("/manifest", "x".repeat(LONG)) { breakOff() }
         assertBreaksOff(local)
     }
 
@@ -305,24 +303,37 @@ class StreamServerTest {
     fun aBodyThatBreaksOffIsNotWhole() {
         val local = open("$aUrl/master.m3u8").substringBefore("/master")
         val long = "x".repeat(LONG)
-        answer("/length", long) { onResponseBody(SocketEffect.CloseSocket()) }
+        answer("/length", long) { breakOff() }
         assertBreaksOff("$local/length")
         responses["/chunked"] =
-            MockResponse.Builder()
-                .chunkedBody(long, 1000)
-                .onResponseBody(SocketEffect.CloseSocket())
-                .build()
+            MockResponse.Builder().chunkedBody(long, 1000).apply { breakOff() }.build()
         assertBreaksOff("$local/chunked")
         a.close()
         assertEquals(502, get("$local/gone").status)
     }
 
-    // The player has the start of the body, and sees at once that the rest does not come.
+    // In the middle of the body, and a moment after its start, so that the server reads the start
+    // before the break.
+    private fun MockResponse.Builder.breakOff() {
+        onResponseBody(SocketEffect.CloseSocket())
+        throttleBody(LONG / 3L, 200, TimeUnit.MILLISECONDS)
+    }
+
+    // The player has the start of the body, and sees at once that the rest does not come. Read from
+    // the socket: HttpURLConnection of JDK 17 can give a part of a body with no error.
     private fun assertBreaksOff(url: String) {
-        val body = URL(url).openConnection().apply { readTimeout = TIMEOUT_MS }.getInputStream()
-        assertEquals('x'.code, body.read())
-        val error = assertFailsWith<IOException> { body.readBytes() }
-        assertTrue(error !is SocketTimeoutException, "$error")
+        val target = URL(url)
+        val answer = raw(target.port, request(target.port, "GET ${target.file}"))
+        val (head, body) = answer.split("\r\n\r\n", limit = 2)
+        assertTrue(head.startsWith("HTTP/1.1 200 "), head)
+        assertTrue("x" in body, "No start of the body")
+        val length = Regex("Content-Length: (\\d+)").find(head)?.groupValues?.get(1)?.toInt()
+        if (length != null) {
+            assertTrue(body.length < length, "${body.length} of $length")
+        } else {
+            assertTrue("Transfer-Encoding: chunked" in head, head)
+            assertFalse(body.endsWith("0\r\n\r\n"), "The last chunk came")
+        }
     }
 
     @Test
