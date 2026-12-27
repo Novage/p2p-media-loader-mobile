@@ -8,11 +8,5 @@ import com.novage.p2pml.engine.nativeOrNull
 public actual fun newConnectionCheck(): ConnectionCheck? = nativeOrNull {
     // Loads the library: no connection has port 0.
     NativeEngine.isOwnConnection(0, 0)
-    ConnectionCheck { serverPort, clientAddress, clientPort ->
-        // Another app can have the port of the player at another address, such as 127.0.0.2.
-        clientAddress.contentEquals(LOOPBACK) &&
-            NativeEngine.isOwnConnection(serverPort, clientPort)
-    }
+    loopbackCheck(NativeEngine::isOwnConnection)
 }
-
-private val LOOPBACK = byteArrayOf(127, 0, 0, 1)

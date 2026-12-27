@@ -28,9 +28,10 @@ jobs:
           - os: ubuntu-24.04
             tasks: build
           - os: macos-26
+            # The last one compiles appleMain as the code that its targets share.
             tasks: >-
-              macosArm64Test iosSimulatorArm64Test
-              compileKotlinIosArm64 compileTestKotlinIosArm64
+              macosArm64Test iosSimulatorArm64Test compileTestKotlinIosArm64
+              compileAppleMainKotlinMetadata
     runs-on: ${{ matrix.os }}
     timeout-minutes: 30
     steps:

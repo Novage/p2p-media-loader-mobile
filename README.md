@@ -31,14 +31,14 @@ Android Studio's sync runs CMake without Gradle's tasks: on a new clone, run
 download of about 60 MB, about 125 MB once extracted into `native/.deps`,
 which `clean` keeps). CMake makes that download: it takes a
 proxy only from the `https_proxy` variable, not from Gradle's settings.
-On a Mac with Apple silicon and Xcode, the build also makes the library for
-iOS and macOS, and tests it on macOS and in the iOS simulator. The first such
-build downloads the Kotlin/Native compiler, about 1.6 GB on the disk, in
-`~/.konan`. Without Xcode, the Command Line Tools are enough for macOS alone,
-with a stand-in for `xcodebuild` that gives Kotlin a version number:
-`export PATH="$PWD/tools/no-xcode:$PATH"`. JetBrains does not support this, so
-an update of Kotlin can break it. On other computers, and without the stand-in,
-the build is for Android only, and CI makes the rest on a Mac.
+On a Mac with Apple silicon and Xcode, with an iOS simulator, the build also
+makes the library for iOS and macOS, and tests it on macOS and in the iOS
+simulator. The first such build downloads the Kotlin/Native compiler, about 1.6
+GB on the disk, in `~/.konan`. Without Xcode, the Command Line Tools are enough
+for macOS alone, with a stand-in for `xcodebuild` that gives Kotlin a version
+number: `export PATH="$PWD/tools/no-xcode:$PATH"`. JetBrains does not support
+this, so an update of Kotlin can break it. On other computers, and without the
+stand-in, the build is for Android only, and CI makes the rest on a Mac.
 `./gradlew` uses the JDK that `JAVA_HOME` or `PATH` names; to use Android Studio's own, on a Mac:
 `export JAVA_HOME="/Applications/Android Studio.app/Contents/jbr/Contents/Home"`.
 Set the SDK's path in `ANDROID_HOME` or in `local.properties` (`sdk.dir=…`), or

@@ -177,7 +177,7 @@ function(add_webrtc)
   # usrsctp: no debug code (its own default is on).
   set(sctp_debug OFF)
   # The C test on the host, also with no network: candidates on the loopback.
-  # Never for Android, whose descriptions go to other peers.
+  # Never for Android or Apple, whose descriptions go to other peers.
   set(ENABLE_LOCALHOST_ADDRESS ${P2PML_HOST})
   add_subdirectory(${DEPS_DIR}/libdatachannel libdatachannel EXCLUDE_FROM_ALL SYSTEM)
 endfunction()

@@ -106,8 +106,7 @@ loses it, and neither does one in the query, which every relative URL loses.
 
 **On iOS, the way is open** ([TODO.md](../TODO.md), "Check AVPlayer with the local
 server"): AVPlayer can load in a process of the system, and the check of the
-process would then refuse it. Until then, the server uses the check of the
-process, which is the same code (`peer.c`), and macOS shows that it works there.
+process would then refuse it.
 
 **Without a check, the server does not run.** A platform can have none, such as
 32-bit x86, where the library's native code is missing. `ProxyStream.localUrl` is

@@ -38,7 +38,7 @@ fun xcrun(vararg arguments: String): Boolean =
 
 val appleTargets = buildList {
     if (System.getProperty("os.name").startsWith("Mac")) {
-        if (xcrun("--find", "xcodebuild")) add("macosArm64")
+        if (xcrun("--no-cache", "--find", "xcodebuild")) add("macosArm64")
         else logger.warn("No Xcode: this build has no Apple targets. See README.md, \"Build\".")
         if (xcrun("--sdk", "iphoneos", "--show-sdk-path")) {
             add("iosArm64")

@@ -2,7 +2,8 @@ import javax.inject.Inject
 
 plugins { alias(libs.plugins.android.library) }
 
-// The native code: QuickJS and the engine in one shared library, libp2pml.so.
+// The native code: QuickJS and the engine in one library, libp2pml.so for
+// Android and libp2pml.a for Kotlin/Native.
 // A module of its own, because the KMP Android library plugin has no native
 // build; :core depends on it.
 android {
@@ -36,11 +37,8 @@ android {
     }
 }
 
-/**
- * Builds the native code for this computer with the SDK's CMake and the NDK's clang-tidy: the JNI
- * library for the JVM tests of :core, and the C tests (see CMakeLists.txt).
- */
-abstract class HostNativeBuild : DefaultTask() {
+/** Configures CMakeLists.txt with the SDK's CMake and Ninja, and builds it. */
+abstract class CmakeBuild : DefaultTask() {
     @get:Inject abstract val exec: ExecOperations
 
     @get:InputFiles
@@ -56,6 +54,27 @@ abstract class HostNativeBuild : DefaultTask() {
     val cmakePath: String
         get() = cmakeBin.get().asFile.path
 
+    // Not an output: ctest writes its logs in the host build's, which would make that task out of
+    // date after each run of the C tests.
+    @get:LocalState abstract val buildDir: DirectoryProperty
+
+    protected fun cmakeBuild(options: List<String>) {
+        val cmake = cmakeBin.file("cmake").get().asFile.path
+        val out = buildDir.get().asFile.path
+        exec.exec {
+            commandLine(cmake, "-S", sourceDir.get().asFile.path, "-B", out, "-G", "Ninja")
+            args("-DCMAKE_MAKE_PROGRAM=${cmakeBin.file("ninja").get().asFile.path}")
+            args(options)
+        }
+        exec.exec { commandLine(cmake, "--build", out) }
+    }
+}
+
+/**
+ * Builds the native code for this computer with the SDK's CMake and the NDK's clang-tidy: the JNI
+ * library for the JVM tests of :core, and the C tests (see CMakeLists.txt).
+ */
+abstract class HostNativeBuild : CmakeBuild() {
     @get:InputFile
     @get:PathSensitive(PathSensitivity.NONE)
     abstract val jniHeader: RegularFileProperty
@@ -63,10 +82,6 @@ abstract class HostNativeBuild : DefaultTask() {
     @get:InputFile
     @get:PathSensitive(PathSensitivity.NONE)
     abstract val clangTidy: RegularFileProperty
-
-    // Not an output: ctest writes its logs here, which would make this task out of date after each
-    // run of the C tests.
-    @get:LocalState abstract val buildDir: DirectoryProperty
 
     @get:OutputFile abstract val jniLibrary: RegularFileProperty
 
@@ -77,28 +92,16 @@ abstract class HostNativeBuild : DefaultTask() {
     @get:OutputFile abstract val peerTestProgram: RegularFileProperty
 
     @TaskAction
-    fun build() {
-        val cmake = cmakeBin.file("cmake").get().asFile.path
-        val out = buildDir.get().asFile.path
-        exec.exec {
-            commandLine(
-                cmake,
-                "-S",
-                sourceDir.get().asFile.path,
-                "-B",
-                out,
-                "-G",
-                "Ninja",
-                "-DCMAKE_MAKE_PROGRAM=${cmakeBin.file("ninja").get().asFile.path}",
+    fun build() =
+        cmakeBuild(
+            listOf(
                 // Asserts on: QuickJS checks for leaked objects when it frees a runtime.
                 "-DCMAKE_BUILD_TYPE=Debug",
                 "-DP2PML_HOST=ON",
                 "-DP2PML_JNI_H=${jniHeader.get().asFile.path}",
                 "-DP2PML_CLANG_TIDY=${clangTidy.get().asFile.path}",
             )
-        }
-        exec.exec { commandLine(cmake, "--build", out) }
-    }
+        )
 }
 
 /** Runs the C tests of the host build. */
@@ -139,56 +142,27 @@ abstract class HostNativeTest : DefaultTask() {
  * Builds the engine and what it needs as one static library, for the Kotlin/Native target [sdk] and
  * [minVersion] (see CMakeLists.txt, P2PML_APPLE).
  */
-abstract class AppleNativeBuild : DefaultTask() {
-    @get:Inject abstract val exec: ExecOperations
-
-    @get:InputFiles
-    @get:PathSensitive(PathSensitivity.RELATIVE)
-    abstract val sources: ConfigurableFileCollection
-
-    @get:Internal abstract val sourceDir: DirectoryProperty
-
-    @get:Internal abstract val cmakeBin: DirectoryProperty
-
-    // Its path names the CMake version, so a new version builds again.
-    @get:Input
-    val cmakePath: String
-        get() = cmakeBin.get().asFile.path
-
+abstract class AppleNativeBuild : CmakeBuild() {
     @get:Input abstract val sdk: Property<String>
 
     @get:Input abstract val minVersion: Property<String>
 
-    @get:LocalState abstract val buildDir: DirectoryProperty
-
     @get:OutputFile abstract val library: RegularFileProperty
 
     @TaskAction
-    fun build() {
-        val cmake = cmakeBin.file("cmake").get().asFile.path
-        val out = buildDir.get().asFile.path
-        exec.exec {
-            commandLine(
-                cmake,
-                "-S",
-                sourceDir.get().asFile.path,
-                "-B",
-                out,
-                "-G",
-                "Ninja",
-                "-DCMAKE_MAKE_PROGRAM=${cmakeBin.file("ninja").get().asFile.path}",
+    fun build() =
+        cmakeBuild(
+            listOfNotNull(
                 // As the Android release: optimized, with the symbols for a crash report.
                 "-DCMAKE_BUILD_TYPE=RelWithDebInfo",
                 "-DP2PML_APPLE=ON",
                 // CMake's own default on a Mac, where its name would mean a cross-compilation.
-                *(if (sdk.get() == "macosx") arrayOf() else arrayOf("-DCMAKE_SYSTEM_NAME=iOS")),
+                "-DCMAKE_SYSTEM_NAME=iOS".takeIf { sdk.get() != "macosx" },
                 "-DCMAKE_OSX_SYSROOT=${sdk.get()}",
                 "-DCMAKE_OSX_ARCHITECTURES=arm64",
                 "-DCMAKE_OSX_DEPLOYMENT_TARGET=${minVersion.get()}",
             )
-        }
-        exec.exec { commandLine(cmake, "--build", out) }
-    }
+        )
 }
 
 // The npm packages whose files CMakeLists.txt embeds, the web core's bundle and xmldom's files: at
