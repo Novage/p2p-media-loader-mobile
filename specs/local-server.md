@@ -674,10 +674,13 @@ player.replaceCurrentItem(with: AVPlayerItem(url: URL(string: stream.localUrl)!)
     offset. While a playlist grows, the core's delay grows with it, and the player
     would go back to the same place at each segment.
   - **An item gets no values while the player joins the stream:** when it knows the
-    playlist and has no place yet. AVPlayer would then go to its own place, near the
-    live edge, and wait there with a full buffer until the edge is as far away as the
-    offset says. The adapter sets the values at its next report, and the player
-    jumps.
+    playlist and has no place yet. With an offset that is larger than its own, AVPlayer
+    would go to its own place, near the live edge, and wait there with a full buffer
+    until the edge is that far away. The adapter sets the values at its next report,
+    and the player jumps to the place and loads there.
+  - **A seek stays inside the item's `seekableTimeRanges`,** as Apple's controls do it.
+    AVPlayer ends this range at the offset, not at the live edge. After a seek past it,
+    the player waits in the same way (KNOWN-ISSUES.md).
   - **An item that the player gets later** has the values when it is ready and
     live. An item that is not live never gets them.
   - `maxLiveLatency` is not used: AVPlayer has nothing for it. After a pause that is

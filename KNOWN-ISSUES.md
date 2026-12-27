@@ -135,6 +135,11 @@ that describes the behaviour, not here.
   and later goes far back in it has only 8 to 12 s ahead, not the 56 s of a long
   playlist. A short network fault can then stop the picture, and most requests are
   urgent, so they go to HTTP.
+- **AVPlayer stops after a seek past the end of its `seekableTimeRanges`.** With the
+  live delay that `AVPlayerAdapter` sets, this range ends at that delay behind the live
+  edge. A seek inside it plays at once. An app that calculates a position nearer to the
+  edge itself gets a still picture until the edge is far enough away, up to about 50 s
+  for a playlist of a minute.
 - **Apple's player controls can end an app on macOS 27.** The macOS demo crashed in
   5 of 18 starts with a live playlist of two or three segments, also when AVPlayer
   played the origin's URL without the library: AVKit sets up its time slider

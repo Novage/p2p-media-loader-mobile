@@ -64,13 +64,14 @@ public class AVPlayerAdapter(private val player: AVPlayer) : PlayerAdapter {
         // Once: each new offset is a jump in the picture. While a playlist grows, the core's delay
         // grows with it, and the player would go back to the same place each time.
         if (item == placedItem?.get()) return
-        // Not while the player joins: it knows the playlist, and has no place yet. It would go to
-        // its own place, and wait there until the live edge is as far away as the core asks, half a
-        // minute and more. The next report places the item.
+        // Not while the player joins: it knows the playlist, and has no place yet. With a larger
+        // offset than its own, it would go to its own place, and wait there until the live edge is
+        // that far away, half a minute and more. The next report places the item.
         val isJoining =
             !item.isReady &&
-                !item.recommendedTimeOffsetFromLive.seconds.isNaN() &&
-                item.currentTime().seconds == 0.0
+                item.currentTime().seconds == 0.0 &&
+                // False for NaN, before the player knows the playlist.
+                delay.delay > item.recommendedTimeOffsetFromLive.seconds
         if (isJoining) return
         placedItem = WeakReference(item)
         // The player sets the recommended offset when nobody set one.

@@ -133,14 +133,28 @@ class AVPlayerAdapterTest {
         assertEquals(8.0, item.preferredForwardBufferDuration)
     }
 
-    @Test
-    fun aDelayThatComesWhileThePlayerJoinsDoesNotStopIt() {
+    // Plays, and returns while the player joins: it knows the playlist, and has no place yet.
+    private fun playFromFar(): AVPlayerItem {
         // From a server that is near, the player has its place at once.
         val item = play("$base/far/live.m3u8")
         waitUntil("the playlist") {
             !CMTimeGetSeconds(item.recommendedTimeOffsetFromLive).isNaN()
         }
         assertEquals(0.0, CMTimeGetSeconds(item.currentTime()), "the player has its place already")
+        return item
+    }
+
+    @Test
+    fun aShortDelayIsSetWhileThePlayerJoins() {
+        val item = playFromFar()
+        // The player never waits for less than it recommends: a playlist of two segments.
+        adapter.setLiveDelay(delay(8.0))
+        assertEquals(8.0, item.offset, NEAR)
+    }
+
+    @Test
+    fun aDelayThatComesWhileThePlayerJoinsDoesNotStopIt() {
+        val item = playFromFar()
         adapter.setLiveDelay(delay(36.0))
         // Else it waits until the edge is 36 s away: 24 s.
         waitUntil("plays") { adapter.playbackState().rate == 1.0 && item.offset > 0 }
