@@ -678,8 +678,8 @@ player.replaceCurrentItem(with: AVPlayerItem(url: URL(string: stream.localUrl)!)
     would go to its own place, near the live edge, and wait there with a full buffer
     until the edge is that far away. The adapter sets the values at its next report,
     and the player jumps to the place and loads there.
-  - **A seek stays inside the item's `seekableTimeRanges`,** as Apple's controls do it.
-    AVPlayer ends this range at the offset, not at the live edge. After a seek past it,
+  - **A seek of the app stays inside the item's `seekableTimeRanges`,** also the one of a
+    button that skips forward. AVPlayer ends this range at the offset, not at the live edge. After a seek past it,
     the player waits in the same way (KNOWN-ISSUES.md).
   - **An item that the player gets later** has the values when it is ready and
     live. An item that is not live never gets them.
