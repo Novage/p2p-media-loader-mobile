@@ -1,6 +1,5 @@
 package com.novage.p2pml.core
 
-import kotlin.experimental.ExperimentalObjCRefinement
 import kotlin.jvm.JvmOverloads
 import kotlin.native.HiddenFromObjC
 import kotlinx.atomicfu.locks.SynchronizedObject
@@ -171,7 +170,7 @@ public class P2PSegmentContext(
     public val url: String,
     public val byteRange: ByteRange?,
     // Swift has a `Data`.
-    @OptIn(ExperimentalObjCRefinement::class) @property:HiddenFromObjC public val data: ByteArray,
+    @property:HiddenFromObjC public val data: ByteArray,
 )
 
 /**

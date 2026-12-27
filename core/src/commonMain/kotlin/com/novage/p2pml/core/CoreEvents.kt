@@ -1,6 +1,5 @@
 package com.novage.p2pml.core
 
-import kotlin.experimental.ExperimentalObjCRefinement
 import kotlin.native.HiddenFromObjC
 import kotlinx.serialization.json.JsonObject
 
@@ -212,7 +211,6 @@ public sealed class CoreEvent<T>(internal val name: String, private val parse: (
 }
 
 /** Takes the details of an event: a listener of [Core.addEventListener]. */
-@OptIn(ExperimentalObjCRefinement::class)
 @HiddenFromObjC
 public fun interface CoreEventListener<T> {
     public fun onEvent(details: T)

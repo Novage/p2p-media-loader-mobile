@@ -19,6 +19,8 @@ kotlin {
 
     compilerOptions {
         allWarningsAsErrors = true
+        // @HiddenFromObjC and @HidesFromObjC: what Swift does not see.
+        optIn.add("kotlin.experimental.ExperimentalObjCRefinement")
         // Kotlin calls them a beta: the parts of the engine that each platform has its own of.
         freeCompilerArgs.add("-Xexpect-actual-classes")
     }

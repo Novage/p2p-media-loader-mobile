@@ -10,8 +10,7 @@ import kotlinx.cinterop.usePinned
 import platform.Foundation.NSData
 import platform.Foundation.create
 
-// Swift has these in place of the Kotlin arrays, which it can only read one byte at a time. Each
-// read makes a copy.
+// Swift has these in place of the Kotlin arrays, which it can only read one byte at a time.
 
 /** The whole segment. Each read makes a copy. */
 @ObjCName("data")

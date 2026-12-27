@@ -20,6 +20,7 @@ kotlin {
     compilerOptions {
         allWarningsAsErrors = true
         optIn.add("com.novage.p2pml.internal.InternalP2pmlApi")
+        optIn.add("kotlin.experimental.ExperimentalObjCRefinement")
     }
 
     android {
@@ -108,7 +109,7 @@ tasks.withType<Test>().configureEach {
 // Without type resolution, it would analyse the same code a second time.
 tasks.named("detekt") { enabled = false }
 
-// The API as Swift sees it, on a Mac: compiles src/swiftTest with the framework, and runs it.
+// The API as Swift sees it, on a Mac.
 if ("macosArm64" in appleTargets) {
     val framework = layout.buildDirectory.dir("bin/macosArm64/releaseFramework")
     val program = layout.buildDirectory.file("swiftTest/ApiTest")
@@ -125,11 +126,13 @@ if ("macosArm64" in appleTargets) {
             val output = program.get().asFile.path
             commandLine(
                 "sh",
-                "-euc",
-                // The types of Ktor come with a declaration that has no @InternalP2pmlApi.
-                "if grep -m 1 Ktor \"\$1\"/*.framework/Headers/*.h; then exit 1; fi; " +
+                "-c",
+                // The types of other libraries come with a declaration that has no
+                // @InternalP2pmlApi.
+                "! grep -m 1 -E 'Ktor|Kotlinx' \"\$1\"/*.framework/Headers/*.h && " +
                     "swiftc -swift-version 5 -warnings-as-errors -parse-as-library " +
-                    "-target arm64-apple-macos12.0 -F \"\$1\" -framework P2PMediaLoader " +
+                    "-target arm64-apple-macos${libs.versions.macos.min.get()} " +
+                    "-F \"\$1\" -framework P2PMediaLoader " +
                     "-Xlinker -rpath -Xlinker \"\$1\" -o \"\$2\" \"\$3\"/*.swift && \"\$2\"",
                 "swiftTest",
                 folder,

@@ -6,7 +6,6 @@ import com.novage.p2pml.internal.InternalP2pmlApi
 import com.novage.p2pml.player.Answer
 import com.novage.p2pml.player.CoreSession
 import kotlin.coroutines.cancellation.CancellationException
-import kotlin.experimental.ExperimentalObjCRefinement
 import kotlin.jvm.JvmOverloads
 import kotlin.native.HiddenFromObjC
 import kotlinx.serialization.json.jsonObject
@@ -34,7 +33,7 @@ public enum class StreamType {
 public class SegmentResponse(
     /** The whole segment. */
     // Swift has a `Data`.
-    @OptIn(ExperimentalObjCRefinement::class) @property:HiddenFromObjC public val data: ByteArray,
+    @property:HiddenFromObjC public val data: ByteArray,
     /** The bandwidth that the core measured for it, in bits per second. */
     public val bandwidth: Double,
     /**
@@ -111,14 +110,12 @@ internal constructor(config: CoreConfig, newEngine: () -> CoreEngine?) : AutoClo
      * With no core, nothing calls it.
      */
     // Swift has EventListener.
-    @OptIn(ExperimentalObjCRefinement::class)
     @HiddenFromObjC
     public fun <T> addEventListener(event: CoreEvent<T>, listener: CoreEventListener<T>) {
         events.add(event, listener)
     }
 
     /** Stops [listener] for [event], as the JS core's `removeEventListener`. Any thread. */
-    @OptIn(ExperimentalObjCRefinement::class)
     @HiddenFromObjC
     public fun <T> removeEventListener(event: CoreEvent<T>, listener: CoreEventListener<T>) {
         events.remove(event, listener)
