@@ -2,6 +2,7 @@ package com.novage.p2pml.engine
 
 import androidx.test.platform.app.InstrumentationRegistry
 import com.novage.p2pml.core.libraryUserAgent
+import com.novage.p2pml.testing.NodePeerScripts
 import java.util.concurrent.LinkedBlockingQueue
 import java.util.concurrent.TimeUnit
 import kotlin.test.AfterTest

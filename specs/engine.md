@@ -114,13 +114,15 @@ does not have. They are in C or in the built-in JS polyfills (see
   or that starts after it, writes nothing and throws the close's error.
 - **`window`**, which is `globalThis`.
 - **`navigator`**, with only `userAgent`: a string that the platform gives
-  when it creates the engine. JS cannot assign either of them, as in a
-  browser (in strict code, an assignment throws a `TypeError`). On Android it
-  is `P2PMediaLoaderMobile/<library version> (Android <release>)`, and on iOS
-  and macOS it has their name and version, such as `(iOS 18.1)`
-  (`UserAgent.kt`). The core reads it for the default of its segment memory
-  limit, `segmentMemoryStorageLimit`: "Android" without "Chrome" or "Firefox"
-  is an Android WebView to the core, 1024 MiB. The core's logger, the `debug`
+  when it creates the engine. JS cannot assign either of them, as in a browser
+  (in strict code, an assignment throws a `TypeError`). On Android it is
+  `P2PMediaLoaderMobile/<library version> (Android <release>)`, and on iOS and
+  macOS it has their name and version, such as `(iPhone; iOS 18.1)` and
+  `(macOS 15.1)` (`UserAgent.kt`). The core reads it for the default of its
+  segment memory limit, `segmentMemoryStorageLimit`: "Android" without
+  "Chrome" or "Firefox" is an Android WebView to the core, 1024 MiB, and
+  "iPhone" has the same limit. So an iPad has "iPhone" in it too. macOS has
+  the default of a desktop browser, 4096 MiB. The core's logger, the `debug`
   package, adds `%c` colour codes to its lines for "AppleWebKit/" or
   "Firefox/", which `console` does not substitute; this value has neither.
 - **`TextEncoder` and `TextDecoder`** of the WHATWG Encoding Standard, for

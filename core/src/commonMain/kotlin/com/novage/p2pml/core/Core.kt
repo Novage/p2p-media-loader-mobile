@@ -57,9 +57,8 @@ public class CoreRequestError(public val type: String, message: String) : Except
  * The core runs in a JS engine with a thread of its own: [close] ends it. The synchronous functions
  * of its settings run on that thread: a call that waits for the core throws [IllegalStateException]
  * there, and a wait for the core on another thread stops the core for good. The async ones run on
- * background threads. Without an engine (on iOS, and on 32-bit x86: see KNOWN-ISSUES.md), there is
- * no core: no segment is loadable, the functions are never called, and the player loads every
- * request itself.
+ * background threads. Without an engine (on 32-bit x86: see KNOWN-ISSUES.md), there is no core: no
+ * segment is loadable, the functions are never called, and the player loads every request itself.
  *
  * @throws IllegalArgumentException when a config of [CoreConfig] has both `swarmId` and
  *   `swarmIdFunction`, or a number that is not finite.

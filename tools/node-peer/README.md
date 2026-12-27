@@ -137,6 +137,21 @@ HTTP and P2P and its uploaded bytes. Compare them with this tool's summary,
 which gives MiB with two decimals (labelled MB).
 The arguments `minutes` and `stream` change the phone's run.
 
+## A Mac in the swarm
+
+`NodePeerTest` does the same with the library's core on macOS. Start this tool
+first, for a longer time than the Mac's run:
+
+```bash
+npm start -- --swarm <id> --minutes 5
+```
+
+Then, from the repository root, with the same ID:
+
+```bash
+P2PML_SWARM=<id> P2PML_MINUTES=3 ./gradlew :core:macosArm64Test --tests '*NodePeerTest*' -i
+```
+
 ## How the core runs
 
 The tool loads the core's self-contained HLS bundle,

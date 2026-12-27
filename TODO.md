@@ -107,8 +107,9 @@ as the one on Android does not.
 ### A memory limit for a phone
 
 The core keeps the segments in memory, up to `segmentMemoryStorageLimit`. With
-no setting, the limit on Android is 1024 MiB, because the core takes our user
-agent for an Android WebView ([specs/engine.md](specs/engine.md)). On VOD the
+no setting, the limit on Android and iOS is 1024 MiB, because the core reads
+our user agent as it reads one of a WebView or an iPhone
+([specs/engine.md](specs/engine.md)). On VOD the
 core loads up to 100 minutes ahead of the player, and less as the storage
 fills. So a long VOD can use much of that memory, and the system can stop the
 app.

@@ -15,6 +15,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.job
 import kotlinx.coroutines.launch
@@ -45,6 +46,11 @@ class TestServer(private val answer: suspend Exchange.() -> Unit) : AutoCloseabl
     /** The requests until now, in the order in which they came. */
     val requests: List<TestRequest>
         get() = received.value
+
+    /** Waits for a request of [path], also one that came before. */
+    suspend fun awaitRequest(path: String) {
+        received.first { requests -> requests.any { it.path == path } }
+    }
 
     init {
         scope.launch {

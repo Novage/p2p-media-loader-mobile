@@ -26,4 +26,7 @@ class TestQueue<T> {
     fun nextOrNull(wait: Duration): T? = runBlocking {
         withTimeoutOrNull(wait) { values.receive() }
     }
+
+    /** What came until now, without a wait. */
+    fun all(): List<T> = generateSequence { values.tryReceive().getOrNull() }.toList()
 }

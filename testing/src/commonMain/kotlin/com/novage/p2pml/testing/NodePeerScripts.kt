@@ -1,8 +1,7 @@
-package com.novage.p2pml.engine
+package com.novage.p2pml.testing
 
-import org.json.JSONObject
-
-// The script of NodePeerDeviceTest: the core plays a live HLS stream with no player. It is a
+// The script of NodePeerDeviceTest and, on macOS, NodePeerTest: the core plays a live HLS stream
+// with no player. It is a
 // reduced copy of tools/node-peer's headless player:
 // - It plays the main stream with the highest bitrate, as the Node peer does. So both peers
 //   announce the same infohash in the swarm of SWARM_ID.
@@ -14,12 +13,19 @@ import org.json.JSONObject
 // it logs "failed: <error>". Unlike the Node peer, it reloads the playlist a target duration after
 // the last reload ends, not on HLS.js's schedule. It tries a failed segment again every second,
 // with no limit. It does not check the live window.
-internal object NodePeerScripts {
+object NodePeerScripts {
     fun driver(swarmId: String, streamUrl: String, seconds: Long) =
-        "const SWARM_ID = ${JSONObject.quote(swarmId)};\n" +
-            "const STREAM_URL = ${JSONObject.quote(streamUrl)};\n" +
+        "const SWARM_ID = ${quote(swarmId)};\n" +
+            "const STREAM_URL = ${quote(streamUrl)};\n" +
             "const SECONDS = $seconds;\n" +
             body
+
+    private fun quote(text: String): String {
+        require(text.none { it == '"' || it == '\\' || it == '\n' }) {
+            "not for a JS string: $text"
+        }
+        return "\"$text\""
+    }
 
     private val body =
         """
