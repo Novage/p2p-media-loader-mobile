@@ -658,9 +658,18 @@ let stream = try engine.openStream(manifestUrl: url, adapter: AVPlayerAdapter(pl
 player.replaceCurrentItem(with: AVPlayerItem(url: URL(string: stream.localUrl)!))
 ```
 
-- **`AVPlayerAdapter` is part of the library.** It reads the loaded time ranges
-  and the rate, and sets the live delay on the player's item. An app with
+- **`AVPlayerAdapter` is part of the library,** for iOS and macOS. It reads the
+  loaded time ranges and the rate, and sets the live delay on the player's item:
+  `configuredTimeOffsetFromLive` and `preferredForwardBufferDuration`. An app with
   AVPlayer writes no adapter.
+  - **A value that the app set stays.** The adapter changes only one that nobody
+    set, or that it set itself.
+  - **A change of the delay below one segment is not used:** AVPlayer jumps in the
+    picture at each new offset.
+  - **An item that the player gets later** has the values when it is ready and
+    live. An item that is not live never gets them.
+  - `maxLiveLatency` is not used: AVPlayer has nothing for it. After a pause that is
+    longer than the playlist, it goes on at the oldest segment.
 - **An adapter of the app's own** is a class with both methods: Swift does not
   see the empty `setLiveDelay` of the Kotlin interface, and cannot give a
   closure for it.

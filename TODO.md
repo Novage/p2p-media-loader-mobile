@@ -63,27 +63,25 @@ item, which `DefaultMediaSourceFactory` also adds (KNOWN-ISSUES.md,
 ### Check AVPlayer with the local server
 
 The design of the local server ([specs/local-server.md](specs/local-server.md))
-expects these things of AVPlayer, and none of them is tested on iOS. "On macOS 27"
-is a result of AVPlayer there, with a test server that sends segments as the
-local server does:
+expects these things of AVPlayer. On macOS 27 they are tested, with the local
+server and a live stream that has separate audio. On iOS none of them is:
 
-- **Bandwidth.** What it measures from a segment that comes after a wait. If it
-  counts from the first byte and not from its request, a segment that the core
-  gave late looks too fast. On macOS 27 it counts from the headers: with a wait
-  of 2 s after them, it measured 16 Mbit/s, and 71 Mbit/s when the headers came
-  after the wait.
-- **Redirects.** That it follows one from a local port to another, and resolves
-  the relative URLs of a manifest against the new one.
-- **Segments.** That it plays a segment whose response has no length, how long
-  it waits for the first byte of the body, and if it loads two segments of one
-  type at once (KNOWN-ISSUES.md). On macOS 27 it plays them, waits 90 s or more
-  without a new request, and loads one segment at a time (a stream with no
-  separate audio).
-- **A segment that breaks off.** If it plays on without the rest, as on macOS 27
-  (KNOWN-ISSUES.md).
-- **URLs.** That it asks for a playlist with the URL of the master, also when
-  the URL has a space or a letter that is not ASCII.
-- **Content steering.** What it does when a steering server names a new host.
+- **Bandwidth.** It counts from the headers of a response. With an origin of
+  10 Mbit/s it measured 7.6 Mbit/s, and with one of 2.4 Mbit/s it measured 2.4 and
+  changed to the lower quality with no stall.
+- **Redirects.** It follows one from a local port to another, and resolves the
+  relative URLs of a playlist against the new one.
+- **Segments.** It plays a segment whose response has no length, waits 90 s or
+  more for the first byte without a new request, and loads one segment of each
+  type at a time.
+- **A segment that breaks off.** It does not request the rest (KNOWN-ISSUES.md).
+- **URLs.** It asks for a playlist with the URL of the master, and an escaped URL
+  stays as it is.
+- **Live delay.** An offset that is set during the playback moves the player with
+  no seek and no stall.
+
+**Not tested on any platform: content steering.** What AVPlayer does when a
+steering server names a new host.
 
 **How the server knows the app's own player on iOS** is chosen with these checks
 ("Who can use the ports" in the design). They need an iPhone, also one with the
