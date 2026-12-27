@@ -8,6 +8,7 @@ import com.novage.p2pml.core.PlaybackState
 import com.novage.p2pml.testing.Exchange
 import com.novage.p2pml.testing.TestQueue
 import com.novage.p2pml.testing.TestServer
+import kotlin.math.abs
 import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -43,7 +44,7 @@ class AVPlayerAdapterTest {
 
     private suspend fun Exchange.answer() {
         val path = request.path
-        val live = (started.elapsedNow() / SEGMENT).toInt()
+        val live = (started.elapsedNow().inWholeSeconds / SEGMENT).toInt()
         when {
             path == "/vod.m3u8" -> respond(playlist(0 until COUNT) + "#EXT-X-ENDLIST\n")
             path == "/live.m3u8" -> respond(playlist(live until live + COUNT))
@@ -60,8 +61,10 @@ class AVPlayerAdapterTest {
         origin.close()
     }
 
+    private fun item(url: String) = AVPlayerItem(assertNotNull(NSURL.URLWithString(url)))
+
     private fun play(url: String): AVPlayerItem {
-        val item = AVPlayerItem(assertNotNull(NSURL.URLWithString(url)))
+        val item = item(url)
         player.replaceCurrentItemWithPlayerItem(item)
         player.play()
         return item
@@ -103,20 +106,13 @@ class AVPlayerAdapterTest {
     @Test
     fun aLiveStreamGetsTheDelayOfTheCore() {
         val engine = ProxyP2PEngine(ProxyP2PEngineConfig(testConfig()))
-        val delays = TestQueue<LiveDelay>()
-        val watched =
-            object : PlayerAdapter by adapter {
-                override fun setLiveDelay(delay: LiveDelay) {
-                    adapter.setLiveDelay(delay)
-                    delays.put(delay)
-                }
-            }
-        val stream = engine.openStream("$base/live.m3u8", watched)
+        val stream = engine.openStream("$base/live.m3u8", adapter)
         val item = play(stream.localUrl)
-        waitUntil("plays") { adapter.playbackState().rate == 1.0 }
-        val delay = delays.next()
-        assertEquals(delay.delay, item.offset, NEAR)
-        assertEquals(delay.playerBuffer, item.preferredForwardBufferDuration)
+        // What the core gives for 10 segments of 4 s.
+        waitUntil("placed") {
+            adapter.playbackState().rate == 1.0 && abs(item.offset - 36.0) < NEAR
+        }
+        assertEquals(32.0, item.preferredForwardBufferDuration)
         stream.close()
         engine.close()
     }
@@ -141,12 +137,13 @@ class AVPlayerAdapterTest {
         val vod = play("$base/vod.m3u8")
         waitUntil("vod") { vod.status == AVPlayerItemStatusReadyToPlay }
         adapter.playbackState()
+        adapter.setLiveDelay(delay(24.0))
         assertEquals(0.0, vod.preferredForwardBufferDuration)
     }
 
     @Test
     fun theSettingsOfTheAppStay() {
-        val item = AVPlayerItem(assertNotNull(NSURL.URLWithString("$base/live.m3u8")))
+        val item = item("$base/live.m3u8")
         item.configuredTimeOffsetFromLive = CMTimeMakeWithSeconds(24.0, 1000)
         item.preferredForwardBufferDuration = 5.0
         player.replaceCurrentItemWithPlayerItem(item)
@@ -158,17 +155,17 @@ class AVPlayerAdapterTest {
     private fun delay(seconds: Double) = LiveDelay(seconds, 4.0, seconds - 4, seconds * 2)
 
     private companion object {
-        val SEGMENT = 4.seconds
+        const val SEGMENT = 4 // Seconds.
         val LIMIT = 20.seconds
         const val COUNT = 10
         const val STEP = 0.02
         const val NEAR = 0.01
-        const val FRAMES = 125 // 4 s: a frame has 1024 samples, at 32 kHz.
+        const val FRAMES = SEGMENT * 32_000 / 1024 // A frame has 1024 samples, at 32 kHz.
 
         fun playlist(numbers: IntRange) = buildString {
-            append("#EXTM3U\n#EXT-X-VERSION:3\n#EXT-X-TARGETDURATION:4\n")
+            append("#EXTM3U\n#EXT-X-VERSION:3\n#EXT-X-TARGETDURATION:$SEGMENT\n")
             append("#EXT-X-MEDIA-SEQUENCE:${numbers.first}\n")
-            for (number in numbers) append("#EXTINF:4.0,\n$number.aac\n")
+            for (number in numbers) append("#EXTINF:$SEGMENT,\n$number.aac\n")
         }
 
         fun bytes(hex: String) = hex.hexToByteArray()
@@ -176,7 +173,7 @@ class AVPlayerAdapterTest {
         // A segment of AAC with its time in an ID3 tag, as HLS packs audio.
         fun silence(number: Int): ByteArray {
             val owner = "com.apple.streaming.transportStreamTimestamp".encodeToByteArray() + 0
-            val time = (number * SEGMENT.inWholeSeconds * 90_000).toHexString()
+            val time = (number * SEGMENT * 90_000L).toHexString()
             val size = owner.size + Long.SIZE_BYTES
             val frame = "PRIV".encodeToByteArray() + bytes("000000") + size.toByte() + bytes("0000")
             val id3 = "ID3".encodeToByteArray() + bytes("040000000000") + (size + 10).toByte()

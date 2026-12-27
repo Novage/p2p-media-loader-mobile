@@ -40,16 +40,14 @@ import platform.Foundation.NSValue
  */
 public class AVPlayerAdapter(private val player: AVPlayer) : PlayerAdapter {
     private var liveDelay: LiveDelay? = null
-    // The item that has our values, and the values.
+    // The item that has our values, and the values. The app decides how long an item lives.
     private var placedItem: WeakReference<AVPlayerItem>? = null
     private var placed: LiveDelay? = null
 
     override fun playbackState(): PlaybackState {
         val item = player.currentItem ?: return PlaybackState(0.0, 0.0)
         // An app can load the asset, and with it the playlist, before the player has the item.
-        val isReadyLive =
-            item.status == AVPlayerItemStatusReadyToPlay && item.duration.seconds.isNaN()
-        if (isReadyLive && item != placedItem?.get()) place(item)
+        if (item.isReady) place(item)
         val isPlaying = player.timeControlStatus == AVPlayerTimeControlStatusPlaying
         return PlaybackState(bufferAhead(item), if (isPlaying) player.rate.toDouble() else 0.0)
     }
@@ -61,6 +59,8 @@ public class AVPlayerAdapter(private val player: AVPlayer) : PlayerAdapter {
 
     private fun place(item: AVPlayerItem) {
         val delay = liveDelay ?: return
+        // An item that is not live can still be there when the core has the values of the next one.
+        if (item.isReady && !item.duration.seconds.isNaN()) return
         val last = placed.takeIf { item == placedItem?.get() }
         // Each new offset is a jump in the picture.
         if (last != null && abs(delay.delay - last.delay) < delay.segment) return
@@ -69,7 +69,8 @@ public class AVPlayerAdapter(private val player: AVPlayer) : PlayerAdapter {
         // The player sets the recommended offset when nobody set one.
         val offset = item.configuredTimeOffsetFromLive.seconds
         val isFree = offset.isNaN() || offset isNear item.recommendedTimeOffsetFromLive.seconds
-        if (isFree || last != null && offset isNear last.delay) {
+        val isOurs = last != null && offset isNear last.delay
+        if (isFree || isOurs) {
             item.configuredTimeOffsetFromLive = CMTimeMakeWithSeconds(delay.delay, TIMESCALE)
         }
         val buffer = item.preferredForwardBufferDuration
@@ -78,23 +79,24 @@ public class AVPlayerAdapter(private val player: AVPlayer) : PlayerAdapter {
         }
     }
 
-    // The end of the loaded range that holds the playhead.
+    // A range that starts after the playhead does not count: there is a gap before it.
     private fun bufferAhead(item: AVPlayerItem): Double {
         val now = item.currentTime().seconds
-        return item.loadedTimeRanges
-            .maxOfOrNull { range ->
-                (range as NSValue).CMTimeRangeValue.useContents {
-                    val start = start.readValue().seconds
-                    val end = start + duration.readValue().seconds
-                    if (start <= now + TOLERANCE) end - now else 0.0
-                }
+        return item.loadedTimeRanges.fold(0.0) { ahead, range ->
+            (range as NSValue).CMTimeRangeValue.useContents {
+                val start = start.readValue().seconds
+                val end = start + duration.readValue().seconds
+                if (start <= now + TOLERANCE) maxOf(ahead, end - now) else ahead
             }
-            ?.coerceAtLeast(0.0) ?: 0.0
+        }
     }
 
     private companion object {
         const val TIMESCALE = 1000
         const val TOLERANCE = 0.1
+
+        val AVPlayerItem.isReady: Boolean
+            get() = status == AVPlayerItemStatusReadyToPlay
 
         val CValue<CMTime>.seconds: Double
             get() = CMTimeGetSeconds(this)
