@@ -63,7 +63,7 @@ item, which `DefaultMediaSourceFactory` also adds (KNOWN-ISSUES.md,
 ### Check AVPlayer with the local server
 
 The design of the local server ([specs/local-server.md](specs/local-server.md))
-expects these things of AVPlayer, and none of them is tested:
+expects these things of AVPlayer, and none of them is tested on iOS:
 
 - **Bandwidth.** What it measures from a segment that comes after a wait. If it
   counts from the first byte and not from its request, a segment that the core
@@ -73,6 +73,21 @@ expects these things of AVPlayer, and none of them is tested:
 - **URLs.** That it asks for a playlist with the URL of the master, also when
   the URL has a space or a letter that is not ASCII.
 - **Content steering.** What it does when a steering server names a new host.
+
+**How the server knows the app's own player on iOS** is chosen with these checks
+("Who can use the ports" in the design). They need an iPhone, also one with the
+oldest iOS that the library supports: apps in the simulator run on the Mac.
+
+1. **The process of the connection,** as on Android. It works if AVPlayer opens
+   its connections in the process of the app. On macOS 27 it does.
+2. **If not, a secret in the user part of the URL,** most likely:
+   `http://p2p:<secret>@127.0.0.1:41234/`. The server answers 401 to a request
+   without it. On macOS 27, AVPlayer then sends it, also for root-relative URLs,
+   keys, and a second port after a redirect. To check: real playback, and players
+   other than AVPlayer.
+3. **A secret host name** (`http://<secret>.localhost:41234/`) works with each
+   player, but only since iOS 26 on each network, as Apple's code for macOS 26
+   shows. Before it, a DNS server gets the name, and some do not know it.
 
 The library's HTTP client on iOS also needs a check: it must have no cookie
 storage of its own, and must not send a cookie to another host after a redirect,

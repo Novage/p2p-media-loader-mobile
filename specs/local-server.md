@@ -51,6 +51,46 @@ host in lower case and leaves out the scheme's default port, as the core does
 when it resolves a URL. So the real URL that the server makes from a local one is
 the URL that the core knows.
 
+## Who can use the ports
+
+Every app on the phone can connect to a port of `127.0.0.1`, and in some browsers
+a web page can too. The server adds what the app gives in `httpRequestSetup` to
+its requests, such as the user's token. So with no check, another app could load
+the content of this user, or any other URL of the origin that takes the token,
+and never need to know the token.
+
+So the server answers only the app's own player, and refuses every other
+connection or request. How it knows the player is one function of the platform;
+the rest of the server is common code.
+
+**On Android, the process of the connection.** The server looks if the other end
+of the connection is a socket of its own process, and closes the connection if it
+is not.
+
+- The check is in C: it compares the ports of the process's own sockets. Java has
+  no public call for it. It runs once for each connection.
+- It needs nothing from the player or the app, and the local URL has no secret.
+- The player must run in the process of the engine, as Media3 and other players in
+  an app do.
+
+Two other ways do not work there:
+
+- **A secret in the user part of the URL** (`http://p2p:<secret>@127.0.0.1:41234/`).
+  Media3 does not read it, and Android's HTTP client does not send it after a 401.
+- **A secret host name** (`http://<secret>.localhost:41234/`). Android knows only
+  the name `localhost` itself, and asks a DNS server for a name under it: some
+  servers answer `127.0.0.1`, and others that there is no such name.
+
+A secret in the path does not work on any platform, because a root-relative URL
+loses it, and neither does one in the query, which every relative URL loses.
+
+**On iOS, the way is open** ([TODO.md](../TODO.md), "Check AVPlayer with the local
+server"): AVPlayer can load in a process of the system, and the check of the
+process would then refuse it.
+
+This does not protect against a changed app or a phone whose user has root
+access: they can read the token itself.
+
 ## Which requests are for a playlist
 
 The server knows from the URL that a request is for a playlist of the stream,
@@ -292,10 +332,8 @@ Two rules for a key that comes through the server:
 
 - **The server only passes it on.** It does not keep the key, write it to a log
   or give it to the core, and no peer gets it.
-- **Another app must not get it.** Every app on the phone can connect to a port
-  of `127.0.0.1`, and the server adds the app's token to its requests to the
-  origin. So the server must refuse a request that does not come from the
-  app's own player.
+- **Another app must not get it:** the server answers only the app's own player
+  ("Who can use the ports").
 
 P2P does not fit content whose segment bytes differ for each viewer, such as
 encryption for each session or a personal watermark: a peer has other bytes for
@@ -407,7 +445,7 @@ names the swarm: the real URL of the manifest that the app gives to
 `http://127.0.0.1:41234/live/master.m3u8?token=1`, it is
 `https://cdn.example/live/master.m3u8`.
 
-A swarm ID with `127.0.0.1` or a local port would differ on each phone and at
+A swarm ID with a local host or port would differ on each phone and at
 each start, and no two viewers would meet. With the original URL, a phone and a
 browser that play the same URL meet with no setting.
 
@@ -453,7 +491,7 @@ The server keeps no cookies. An app whose origin needs one gives it as a
 server's requests.
 
 The server removes `Set-Cookie` from the origin's responses, and `Cookie` from
-the player's requests. The player sees the host `127.0.0.1` for every origin,
+the player's requests. The player sees one local host for every origin,
 and a cookie does not belong to a port: the player would send the cookie of one
 origin to all of them.
 
@@ -490,6 +528,8 @@ next stream when it starts to play it.
   blocks it for a player that follows the app's network security config, so
   the app allows cleartext for `127.0.0.1` there. The library does not change
   the app's config.
+- **One process on Android.** The player runs in the process of the engine: the
+  server refuses a player in another process of the app.
 - **Casting.** A receiver cannot reach the phone's local port. The app gives it
   the real URL ([scope.md](scope.md)).
 
