@@ -13,7 +13,9 @@ import com.novage.p2pml.internal.newConnectionCheck
 import com.novage.p2pml.internal.sharedHttpClient
 import kotlin.concurrent.Volatile
 import kotlin.coroutines.cancellation.CancellationException
+import kotlin.experimental.ExperimentalObjCRefinement
 import kotlin.jvm.JvmOverloads
+import kotlin.native.HiddenFromObjC
 import kotlinx.atomicfu.locks.SynchronizedObject
 import kotlinx.atomicfu.locks.synchronized
 import kotlinx.coroutines.CoroutineDispatcher
@@ -82,7 +84,7 @@ internal constructor(
 public class ProxyP2PEngine
 internal constructor(
     config: ProxyP2PEngineConfig,
-    private val core: Core,
+    internal val core: Core,
     private val check: ConnectionCheck? = newConnectionCheck(),
     // The dispatcher of the thread that calls it.
     private val callerDispatcher: () -> CoroutineDispatcher = ::callerDispatcher,
@@ -127,11 +129,16 @@ internal constructor(
     }
 
     /** The core's events, as `HlsJsP2PEngine.addEventListener`: see [Core.addEventListener]. */
+    // Swift has EventListener.
+    @OptIn(ExperimentalObjCRefinement::class)
+    @HiddenFromObjC
     public fun <T> addEventListener(event: CoreEvent<T>, listener: CoreEventListener<T>) {
         core.addEventListener(event, listener)
     }
 
     /** As `HlsJsP2PEngine.removeEventListener`: see [Core.removeEventListener]. */
+    @OptIn(ExperimentalObjCRefinement::class)
+    @HiddenFromObjC
     public fun <T> removeEventListener(event: CoreEvent<T>, listener: CoreEventListener<T>) {
         core.removeEventListener(event, listener)
     }

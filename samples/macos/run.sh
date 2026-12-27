@@ -32,5 +32,6 @@ codesign --force --sign - "$app/Contents/Frameworks/P2PMediaLoader.framework" "$
 
 if [ "${1:-}" = "--build-only" ]; then exit; fi
 log="$build/logs/$(date +%Y%m%d-%H%M%S)-$$.log"
-open -n "$app" --args -log "$log" "$@"
+# After a crash, macOS would ask first if it may open the windows again.
+open -n "$app" --args -ApplePersistenceIgnoreState YES -log "$log" "$@"
 echo "Log: $log"

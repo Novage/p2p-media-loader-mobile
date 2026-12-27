@@ -655,10 +655,11 @@ next stream when it starts to play it.
 
 ### On iOS
 
-The API is the same in Swift, and the server is common code.
+The API is the same in Swift ([api.md](api.md), "In Swift"), and the server is common
+code.
 
 ```swift
-let engine = ProxyP2PEngine(config: ProxyP2PEngineConfig(core: CoreConfig()))
+let engine = try ProxyP2PEngine(config: ProxyP2PEngineConfig(core: CoreConfig()))
 let stream = try engine.openStream(manifestUrl: url, adapter: AVPlayerAdapter(player: player))
 player.replaceCurrentItem(with: AVPlayerItem(url: URL(string: stream.localUrl)!))
 ```

@@ -55,6 +55,7 @@ kotlin {
             baseName = "P2PMediaLoader"
             isStatic = false
             export(project(":core"))
+            binaryOption("bundleId", "com.novage.p2pml")
         }
     }
 
@@ -106,3 +107,33 @@ tasks.withType<Test>().configureEach {
 
 // Without type resolution, it would analyse the same code a second time.
 tasks.named("detekt") { enabled = false }
+
+// The API as Swift sees it, on a Mac: compiles src/swiftTest with the framework, and runs it.
+if ("macosArm64" in appleTargets) {
+    val framework = layout.buildDirectory.dir("bin/macosArm64/releaseFramework")
+    val program = layout.buildDirectory.file("swiftTest/ApiTest")
+    val sources = layout.projectDirectory.dir("src/swiftTest")
+    val swiftTest =
+        tasks.register<Exec>("swiftTest") {
+            description = "Compiles a program in Swift with the framework, and runs it."
+            group = "verification"
+            dependsOn("linkReleaseFrameworkMacosArm64")
+            inputs.dir(framework)
+            inputs.dir(sources)
+            outputs.file(program)
+            val folder = framework.get().asFile.path
+            val output = program.get().asFile.path
+            commandLine(
+                "sh",
+                "-euc",
+                "swiftc -swift-version 5 -warnings-as-errors -parse-as-library " +
+                    "-target arm64-apple-macos12.0 -F \"\$1\" -framework P2PMediaLoader " +
+                    "-Xlinker -rpath -Xlinker \"\$1\" -o \"\$2\" \"\$3\"/*.swift && \"\$2\"",
+                "swiftTest",
+                folder,
+                output,
+                sources.asFile.path,
+            )
+        }
+    tasks.named("check") { dependsOn(swiftTest) }
+}

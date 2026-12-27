@@ -86,54 +86,54 @@ final class Playback: ObservableObject {
 
 extension Playback {
     private func listen(to engine: ProxyP2PEngine) {
-        on(engine, CoreEventOnChunkDownloaded.shared) { (chunk: ChunkDownloadedDetails) in
+        on(CoreEventOnChunkDownloaded.shared, of: engine) { this, chunk in
             if chunk.downloadSource == .p2p {
-                self.counted.p2p += chunk.bytesLength
+                this.counted.p2p += chunk.bytesLength
             } else {
-                self.counted.http += chunk.bytesLength
+                this.counted.http += chunk.bytesLength
             }
         }
-        on(engine, CoreEventOnChunkUploaded.shared) { (chunk: ChunkUploadedDetails) in
-            self.counted.uploaded += chunk.bytesLength
+        on(CoreEventOnChunkUploaded.shared, of: engine) { this, chunk in
+            this.counted.uploaded += chunk.bytesLength
         }
-        on(engine, CoreEventOnPeerConnect.shared) { (peer: PeerDetails) in
-            self.counted.peers += 1
-            self.note("peer connected: \(peer.peerId)")
+        on(CoreEventOnPeerConnect.shared, of: engine) { this, peer in
+            this.counted.peers += 1
+            this.note("peer connected: \(peer.peerId)")
         }
-        on(engine, CoreEventOnPeerClose.shared) { (peer: PeerDetails) in
-            self.counted.peers -= 1
-            self.note("peer closed: \(peer.peerId)")
+        on(CoreEventOnPeerClose.shared, of: engine) { this, peer in
+            this.counted.peers -= 1
+            this.note("peer closed: \(peer.peerId)")
         }
-        on(engine, CoreEventOnSegmentLoaded.shared) { (load: SegmentLoadDetails) in
-            self.log.write("segment \(load.downloadSource) \(load.bytesLength) \(load.segment.url)")
+        on(CoreEventOnSegmentLoaded.shared, of: engine) { this, load in
+            this.log.write("segment \(load.downloadSource) \(load.bytesLength) \(load.segment.url)")
         }
-        on(engine, CoreEventOnSegmentError.shared) { (failure: SegmentErrorDetails) in
-            self.note("segment failed, \(failure.downloadSource): \(failure.error.message)")
+        on(CoreEventOnSegmentError.shared, of: engine) { this, failure in
+            this.note("segment failed, \(failure.downloadSource): \(failure.error.message)")
         }
-        on(engine, CoreEventOnPeerError.shared) { (failure: PeerErrorDetails) in
-            self.note("peer error: \(failure.error.message)")
+        on(CoreEventOnPeerError.shared, of: engine) { this, failure in
+            this.note("peer error: \(failure.error.message)")
         }
-        on(engine, CoreEventOnTrackerError.shared) { (failure: TrackerErrorDetails) in
-            self.note("tracker error: \(failure.error.message)")
+        on(CoreEventOnTrackerError.shared, of: engine) { this, failure in
+            this.note("tracker error: \(failure.error.message)")
         }
-        on(engine, CoreEventOnSegmentRegistryMiss.shared) { (miss: SegmentRegistryMissDetails) in
-            self.log.write("not known by the core: \(miss.url)")
+        on(CoreEventOnSegmentRegistryMiss.shared, of: engine) { this, miss in
+            this.log.write("not known by the core: \(miss.url)")
         }
     }
 
-    /// The core's events come on a thread of the library. After `close`, the last ones can still
-    /// be on their way to the main thread.
-    private func on<Event: AnyObject, Details>(
-        _ engine: ProxyP2PEngine, _ event: Event, _ body: @escaping (Details) -> Void
+    /// Calls `body` on the main thread: the core's events come on a thread of the library. After
+    /// `close`, the last ones of an engine can still be on their way.
+    private func on<Details>(
+        _ event: CoreEvent<Details>, of engine: ProxyP2PEngine,
+        _ body: @escaping (Playback, Details) -> Void
     ) {
-        let listener = Listener { [weak self, weak engine] details in
+        let listener = EventListener(event: event) { [weak self, weak engine] details in
             DispatchQueue.main.async {
                 guard let self, let engine, engine === self.engine else { return }
-                if let details = details as? Details { body(details) }
+                body(self, details)
             }
         }
-        engine.addEventListener(
-            event: unsafeDowncast(event, to: CoreEvent<AnyObject>.self), listener: listener)
+        engine.addEventListener(listener: listener)
     }
 
     private func observe(_ item: AVPlayerItem) {
@@ -174,17 +174,5 @@ extension Playback {
         log.write(event)
         events.append(event)
         events = events.suffix(50)
-    }
-}
-
-private final class Listener: CoreEventListener {
-    private let body: (Any?) -> Void
-
-    init(_ body: @escaping (Any?) -> Void) {
-        self.body = body
-    }
-
-    func onEvent(details: Any?) {
-        body(details)
     }
 }

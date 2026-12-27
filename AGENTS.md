@@ -88,6 +88,9 @@ its own, tested with web peers in the same swarm.
     "Build"), so that the build also tests the library on macOS. Without it,
     the build is for Android only, and does not see common code that uses
     Android or Java. iOS is then compiled only by CI: say so in the report.
+  - For a change to the public API of `:core` or `:proxy`: look at it as Swift
+    sees it (specs/api.md, "In Swift"), add it to `proxy/src/swiftTest`, and run
+    `samples/macos/run.sh --build-only`.
   - For a change to `native/` or to the engine: also
     `./gradlew :core:connectedAndroidDeviceTest` on a connected device.
     For a change to `media3/` or to `Core`: also

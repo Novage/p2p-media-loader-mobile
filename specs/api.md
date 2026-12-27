@@ -26,7 +26,7 @@ class whose name clashes.
 What `:core` shares with the other modules, and an app does not use, is in
 `com.novage.p2pml.internal`. It is public only because Kotlin's `internal`
 ends at a module: each declaration there has `@InternalP2pmlApi`, and code
-that uses it without an opt-in does not compile.
+that uses it without an opt-in does not compile. Swift does not see it.
 
 ## Two levels
 
@@ -201,8 +201,7 @@ The function setting `customSegmentStorageFactory` is not in the API
   the core derives them (from the live window, and from the platform).
   JSON has no `undefined`, so after `applyDynamicConfig` sets one of them,
   the core keeps a value until it closes.
-- **Swift:** each call that can throw declares its exceptions (`@Throws`),
-  which Swift gets as an `Error`: one that is not declared ends the app.
+- **Swift:** "In Swift" below.
 - **Java:** a `suspend` function takes a `Continuation` in Java, so an app
   uses the core's calls that give a value from Kotlin. `Media3P2PEngine` has
   none: its `getConfig()` blocks, so call it off the main thread. The calls
@@ -413,6 +412,47 @@ engine.close()
   HLS.js counts only its main fragments. Until the core gives a bandwidth
   (no core, P2P off, or before its first main segment), the estimate is a
   `DefaultBandwidthMeter`'s, which times the transfers of `upstream`.
+
+## In Swift
+
+`:core` and `:proxy` are one framework, `P2PMediaLoader`, for iOS and macOS. It is a
+dynamic one, so that the Mbed TLS and libdatachannel in it do not clash with an
+app's own. The calls, names and meanings are the ones of Kotlin, with these
+differences:
+
+- **Events:** Kotlin's generic functions and interfaces lose their type on the way
+  to Swift, and generic classes keep it. So Swift has a class, `EventListener`, in
+  place of `CoreEventListener`:
+
+  ```swift
+  let listener = EventListener(event: CoreEventOnChunkDownloaded.shared) { chunk in
+      print(chunk.downloadSource, chunk.bytesLength)
+  }
+  engine.addEventListener(listener: listener)
+  ```
+
+  An event is `CoreEventOnChunkDownloaded.shared`, and not
+  `CoreEvent.OnChunkDownloaded`: Swift has no types in a generic class of
+  Objective-C.
+
+- **Errors:** each call that can throw declares its exceptions (`@Throws`), which
+  Swift gets as an `Error`: one that is not declared ends the app. The exception is
+  in it: `(error as NSError).userInfo["KotlinException"] as? CoreRequestError`.
+- **The bytes of a segment** are a `Data`. Each read of the property makes a copy, so
+  read it once.
+- **Suspending functions** are `async`.
+- **No defaults:** Swift gives each argument, such as `byteRange: nil`.
+- **The functions in the settings** are protocols, which a class of the app
+  implements. They cannot throw.
+- **Settings** take plain values (`config.p2pMaxPeers = 10`). A setting that Swift
+  reads is an object: compare it (`== 10`), or read its `intValue`.
+- **`Stream`** is also a class of Foundation: write `P2PMediaLoader.Stream`.
+- **Swift's check of concurrency** does not know that these classes are safe on each
+  thread. An app writes `@preconcurrency import P2PMediaLoader`; Swift 6 then
+  compiles it with no warning.
+
+`:proxy:swiftTest` compiles and runs a program in Swift with this API on a Mac, as a
+part of `check`.
 
 ## Without the native code
 
