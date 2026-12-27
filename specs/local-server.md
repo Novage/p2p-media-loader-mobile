@@ -193,12 +193,21 @@ The server never changes an `EXT-X-DEFINE` tag. A variable can be only a part of
 a URL, such as the host, and URLs that the server does not rewrite can use it
 too.
 
-The server reads the variables that the core reads: those with `NAME` and
-`VALUE` in the same playlist, where a value can use the variables before it. With
-another one (`IMPORT` or `QUERYPARAM`), the core does not know the segment's URL,
-and a rewrite would give no P2P. A URL with such a variable in its host stays as
-it is: only the player knows its origin. A variant's URL that uses one is not
-found as a playlist, so that variant plays with no P2P.
+The server reads the variables with `NAME` and `VALUE` in the same playlist,
+where a value can use the variables before it.
+
+It reads those with `QUERYPARAM`, whose value is in the query of the playlist's
+own URL, only to find the variants. It never writes such a value: the player
+puts it in, and players do not all read a query in the same way (`+` is a space
+in ExoPlayer, and a `+` in AVPlayer). The core does not read `QUERYPARAM`, but
+it ignores the query of a URL when it looks for a variant. So a variant such as
+`sd.m3u8?token={$token}` has P2P, when no other variant has the same path. One
+with such a variable in its path or host has none, and neither has a segment
+whose URL has one, also in its query.
+
+The server does not read a variable from the master (`IMPORT`), and the core does
+not either. A URL with such a variable in its host stays as it is: only the player
+knows its origin.
 
 ### Content steering
 

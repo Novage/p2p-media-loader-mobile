@@ -134,6 +134,43 @@ class PlaylistLinksTest {
     }
 
     @Test
+    fun aVariableCanComeFromTheQueryOfThePlaylist() {
+        val master = assertNotNull(httpUrlOf("https://cdn.example/m.m3u8?my_t=0&t=a%2Fb+c&t=2"))
+        val text =
+            "#EXTM3U\n#EXT-X-DEFINE:QUERYPARAM=\"t\"\n#EXT-X-DEFINE:QUERYPARAM=\"none\"\n" +
+                "#EXT-X-STREAM-INF:BANDWIDTH=1\nsd.m3u8?t={\$t}\n" +
+                "#EXT-X-STREAM-INF:BANDWIDTH=2\nhd.m3u8?t={\$none}\n"
+        val links = PlaylistLinks(text, master)
+        assertEquals(
+            listOf(
+                "https://cdn.example/sd.m3u8?t=a/b+c",
+                "https://cdn.example/hd.m3u8?t={\$none}",
+            ),
+            links.playlists.map { it.toString() },
+        )
+        // The player puts the value in itself.
+        assertEquals(text, links.rewrite(ports::getValue))
+    }
+
+    @Test
+    fun aValueOfTheQueryIsNeverWritten() {
+        // Also when it cannot be decoded.
+        for (value in listOf("1", "a+b", "%22", "%0A", "50%", "%zz")) {
+            val master = assertNotNull(httpUrlOf("https://cdn.example/m.m3u8?t=$value"))
+            val text =
+                "#EXT-X-DEFINE:QUERYPARAM=\"t\"\n#EXT-X-DEFINE:NAME=\"q\",VALUE=\"?t={\$t}\"\n" +
+                    "https://b.example/1.ts?t={\$t}\nhttps://{\$t}/2.ts\nhttps://b.example/3.ts{\$q}"
+            assertEquals(
+                text
+                    .replace("https://b", "http://127.0.0.1:2")
+                    .replace(":2.example", ":2")
+                    .replace("{\$q}", "?t={\$t}"),
+                PlaylistLinks(text, master).rewrite(ports::getValue),
+            )
+        }
+    }
+
+    @Test
     fun aUrlWhoseHostOnlyThePlayerKnowsStays() {
         val lines = arrayOf("#EXT-X-DEFINE:IMPORT=\"cdn\"", "https://{\$cdn}/1.ts")
         assertEquals(lines.toList(), rewritten(*lines))

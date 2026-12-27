@@ -15,6 +15,9 @@ internal class PlaylistLinks(private val text: String, private val url: HttpUrl)
 
     private val edits = ArrayList<Edit>()
     private val variables = HashMap<String, String>()
+    // From the query of the playlist's URL. Only to find the playlists, never written in the text:
+    // players do not all read a query in the same way, such as a "+".
+    private val queryVariables = HashMap<String, String>()
 
     /** The variant, audio and video playlists that a master names. */
     val playlists: List<HttpUrl>
@@ -61,10 +64,14 @@ internal class PlaylistLinks(private val text: String, private val url: HttpUrl)
         }
     }
 
-    // A variable of the playlist's own. The core does not know the others (IMPORT, QUERYPARAM).
+    // A variable of the playlist's own, or from the query of its URL (QUERYPARAM). Not one from the
+    // master (IMPORT): the core does not know it.
     private fun define(line: String) {
         // Its value can use the variables before it.
         val attributes = attributesOf(withValues(line))
+        attributes["QUERYPARAM"]?.text()?.let { name ->
+            url.parameter(name)?.let { queryVariables[name] = it }
+        }
         val name = attributes["NAME"] ?: return
         val value = attributes["VALUE"] ?: return
         variables[name.text()] = value.text()
@@ -82,15 +89,15 @@ internal class PlaylistLinks(private val text: String, private val url: HttpUrl)
 
     private fun link(range: IntRange, written: String, isPlaylist: Boolean) {
         val uri = withValues(written)
-        if (isPlaylist) resolve(uri, url)?.let { playlists += it }
+        if (isPlaylist) resolve(withValues(uri, queryVariables), url)?.let { playlists += it }
         // As the playlist writes it, not as resolved.
         val absolute = absoluteUrlOf(uri, url) ?: return
         // With a variable that only the player knows in its place, there is no origin yet.
         if (!VARIABLE.containsMatchIn(absolute.origin)) edits += Edit(range, absolute)
     }
 
-    private fun withValues(text: String) =
-        VARIABLE.replace(text) { variables[it.groupValues[1]] ?: it.value }
+    private fun withValues(text: String, values: Map<String, String> = variables) =
+        VARIABLE.replace(text) { values[it.groupValues[1]] ?: it.value }
 
     private companion object {
         const val DEFINE = "#EXT-X-DEFINE:"

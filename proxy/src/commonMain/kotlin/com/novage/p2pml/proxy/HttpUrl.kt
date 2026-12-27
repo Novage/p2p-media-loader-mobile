@@ -1,5 +1,8 @@
 package com.novage.p2pml.proxy
 
+import io.ktor.http.URLDecodeException
+import io.ktor.http.decodeURLQueryComponent
+
 /**
  * An absolute HTTP URL in its two parts: the server has a port for each [origin], and a local URL
  * keeps the [target] (specs/local-server.md, "One port for each origin").
@@ -84,6 +87,20 @@ internal fun redirectTarget(location: String, url: HttpUrl): HttpUrl? =
         url.origin.startsWith("https:") && it.origin.startsWith("http:")
     }
 
+/**
+ * The decoded value of the first query parameter [name]; null when there is none, or when it cannot
+ * be decoded.
+ */
+internal fun HttpUrl.parameter(name: String): String? {
+    val parameters = target.substringAfter('?', "").split('&')
+    val value = parameters.firstOrNull { it.startsWith("$name=") }?.substringAfter('=')
+    return try {
+        value?.decodeURLQueryComponent()
+    } catch (_: URLDecodeException) {
+        null
+    }
+}
+
 /** This URL of a playlist without the parameters that a player adds; the others as written. */
 internal fun HttpUrl.withoutPlayerParameters(): HttpUrl {
     val parameters = target.substringAfter('?', "").split('&')
@@ -99,10 +116,13 @@ internal fun HttpUrl.withoutPlayerParameters(): HttpUrl {
 /**
  * The name of a playlist's URL: equal for the URL in the master and for the player's request of it.
  * It has no parameter that a player adds, and each character that some HTTP clients encode is
- * encoded, whichever of the two forms the URL has.
+ * encoded, whichever of the two forms the URL has. A "+" is as a space, which some players read it
+ * as.
  */
 internal fun playlistKey(url: HttpUrl): String =
-    url.origin + encoded(withoutDots(url.withoutPlayerParameters().target)).removeSuffix("?")
+    url.origin +
+        encoded(withoutDots(url.withoutPlayerParameters().target).replace('+', ' '))
+            .removeSuffix("?")
 
 private fun encoded(text: String): String = buildString {
     for (byte in text.encodeToByteArray()) {

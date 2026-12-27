@@ -87,6 +87,8 @@ class HttpUrlTest {
         // The parameters of a refresh leave no empty query.
         assertEquals(keyOf("https://a.example/a"), keyOf("https://a.example/a?_HLS_msn=5"))
         assertEquals(keyOf("https://a.example/a?"), keyOf("https://a.example/a?_HLS_msn=5"))
+        // As AVPlayer writes the value of a variable, and as ExoPlayer does.
+        assertEquals(keyOf("https://a.example/a?t=b+c"), keyOf("https://a.example/a?t=b%20c"))
         for (other in
             listOf(
                 "https://cdn.example/a b/\u00e9|1.m3u8?t=x y&n=2",

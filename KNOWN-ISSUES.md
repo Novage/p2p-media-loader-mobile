@@ -65,8 +65,17 @@ that describes the behaviour, not here.
   playback can fail (specs/local-server.md, "What it does not rewrite"). By
   design: the server rewrites only what it knows. The integrator gives
   manifests with the scheme in these URLs. Segments and playlists with such
-  URLs work, except in a playlist whose own URL uses a variable from the
-  master's query (`QUERYPARAM`), which the server does not find.
+  URLs work, except where the host is a variable that only the player knows
+  (`QUERYPARAM`, `IMPORT`).
+- **Some URLs with a `QUERYPARAM` variable give no P2P.** The core (5.1.0)
+  does not read `EXT-X-DEFINE:QUERYPARAM`, or `IMPORT`, with which a media
+  playlist takes a variable of the master. It does not know a variant with
+  such a variable in the path or host of its URL, or a segment with one
+  anywhere in its URL. The stream plays from the origin, and a live one plays
+  as far behind the live edge as a stream with P2P. In the query of a
+  variant's URL, such as a token, the variable works through the local server,
+  when no other variant has the same URL without its query. A fix gives the
+  manifest's URL to the core's parser.
 - **The local server does not keep the origin's cookies.** A stream whose CDN
   sets a cookie during the playback, and needs it in the later requests, fails
   through the local server. By design (specs/local-server.md, "Cookies"): the

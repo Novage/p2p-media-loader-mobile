@@ -99,6 +99,7 @@ class ProxyP2PEngineTest {
         if (isForAppOnly && !isPlayers(request)) return body.code(403).build()
         when (request.url.encodedPath) {
             "/master.m3u8" -> body.body(MASTER)
+            "/query.m3u8" -> body.body(QUERY_MASTER)
             "/media.m3u8" -> body.body(MEDIA)
             "/live.m3u8" -> body.body(LIVE_MASTER)
             "/live/media.m3u8" -> body.body(LIVE)
@@ -173,6 +174,18 @@ class ProxyP2PEngineTest {
             listOf(part.status, part["Content-Range"]),
         )
         assertContentEquals(segment.copyOfRange(1000, 2000), part.body)
+        assertEquals(1, asked("/0.ts"))
+    }
+
+    @Test
+    fun aVariantWithAValueOfTheMastersQueryHasP2P() {
+        val local = engine.openStream("$base/query.m3u8?token=abc", adapter).localUrl
+        get(local)
+        // The player puts the value in.
+        val media = local.sibling("media.m3u8?token=abc")
+        get(media)
+        repeat(2) { assertContentEquals(segment, get(media.sibling("0.ts")).body) }
+        // The second time from the core.
         assertEquals(1, asked("/0.ts"))
     }
 
@@ -396,6 +409,9 @@ class ProxyP2PEngineTest {
             }
 
         const val MASTER = "#EXTM3U\n#EXT-X-STREAM-INF:BANDWIDTH=1280000\nmedia.m3u8\n"
+        const val QUERY_MASTER =
+            "#EXTM3U\n#EXT-X-DEFINE:QUERYPARAM=\"token\"\n" +
+                "#EXT-X-STREAM-INF:BANDWIDTH=1280000\nmedia.m3u8?token={\$token}\n"
         const val MEDIA =
             "#EXTM3U\n#EXT-X-VERSION:7\n#EXT-X-TARGETDURATION:4\n#EXT-X-MEDIA-SEQUENCE:0\n" +
                 "#EXT-X-PLAYLIST-TYPE:VOD\n#EXTINF:4.0,\n0.ts\n#EXTINF:4.0,\nmissing.ts\n" +
