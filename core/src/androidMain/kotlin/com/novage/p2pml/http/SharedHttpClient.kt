@@ -42,4 +42,7 @@ internal object SharedHttpClient {
             }
         }
     }
+
+    /** The local server's: the same client, but a redirect is a response as any other. */
+    val withoutRedirects: HttpClient by lazy { client.config { followRedirects = false } }
 }

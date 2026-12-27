@@ -1,0 +1,169 @@
+package com.novage.p2pml.proxy
+
+import com.novage.p2pml.internal.ConnectionCheck
+import io.ktor.http.Headers
+import io.ktor.http.HttpHeaders
+import io.ktor.http.HttpMethod
+import io.ktor.http.HttpStatusCode
+import io.ktor.http.cio.CIOHeaders
+import io.ktor.http.cio.Request
+import io.ktor.http.cio.parseRequest
+import io.ktor.network.selector.SelectorManager
+import io.ktor.network.sockets.InetSocketAddress
+import io.ktor.network.sockets.ServerSocket
+import io.ktor.network.sockets.Socket
+import io.ktor.network.sockets.aSocket
+import io.ktor.network.sockets.openReadChannel
+import io.ktor.network.sockets.openWriteChannel
+import io.ktor.network.sockets.port
+import io.ktor.utils.io.ByteWriteChannel
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+
+/** A GET or a HEAD request of the player, for the real [url]. */
+internal class LocalRequest(val method: HttpMethod, val url: HttpUrl, val headers: Headers)
+
+/**
+ * The HTTP server of one stream, on 127.0.0.1 (specs/local-server.md, "One port for each origin"):
+ * it gives each request of the app's own player to [answer], which sends one response. The
+ * coroutine of [answer] is cancelled when the player closes the connection. [warn] gets the
+ * failures of [answer].
+ */
+internal class LocalServer(
+    private val check: ConnectionCheck,
+    dispatcher: CoroutineDispatcher,
+    private val warn: (String) -> Unit,
+    private val answer: suspend (LocalRequest, LocalResponse) -> Unit,
+) : AutoCloseable {
+    private val scope = CoroutineScope(SupervisorJob() + dispatcher)
+    private val selector = SelectorManager(dispatcher)
+    private val mutex = Mutex()
+    // By origin. Under the mutex.
+    private val ports = HashMap<String, Int>()
+
+    /** The local origin that stands for [origin]: it opens its port at the first call. */
+    suspend fun localOf(origin: String): String = mutex.withLock {
+        "http://$HOST:${ports[origin] ?: open(origin).also { ports[origin] = it }}"
+    }
+
+    /** Closes the ports and the connections, and cancels the open requests. */
+    override fun close() {
+        scope.cancel()
+        selector.close()
+    }
+
+    private suspend fun open(origin: String): Int {
+        val server = aSocket(selector).tcp().bind(HOST, 0)
+        val port = server.localAddress.port()
+        // Also closes it when the server is closed already, and the coroutine never starts.
+        scope.launch { accept(server, port, origin) }.invokeOnCompletion { server.close() }
+        return port
+    }
+
+    private suspend fun accept(server: ServerSocket, port: Int, origin: String) {
+        while (true) {
+            val socket =
+                try {
+                    server.accept()
+                } catch (@Suppress("TooGenericExceptionCaught") _: Exception) {
+                    // Such as when the process has too many open files, which can pass.
+                    currentCoroutineContext().ensureActive()
+                    delay(ACCEPT_RETRY_MS)
+                    continue
+                }
+            if (isOwn(port, socket)) {
+                scope.launch { serve(port, origin, socket) }.invokeOnCompletion { socket.close() }
+            } else {
+                socket.close()
+            }
+        }
+    }
+
+    private fun isOwn(port: Int, socket: Socket): Boolean {
+        val client = socket.remoteAddress as? InetSocketAddress
+        val address = client?.resolveAddress() ?: return false
+        return check.isOwn(port, address, client.port)
+    }
+
+    // The requests of one connection, one after another.
+    private suspend fun serve(port: Int, origin: String, socket: Socket) {
+        try {
+            coroutineScope {
+                val input = socket.openReadChannel()
+                val output = socket.openWriteChannel()
+                do {
+                    val request = parseRequest(input) ?: break
+                    // Ends the request too when the player closes the connection.
+                    val next = launch {
+                        if (!input.awaitContent()) this@coroutineScope.cancel()
+                    }
+                    val isLast =
+                        try {
+                            !exchange(port, origin, request, output)
+                        } finally {
+                            request.release()
+                        }
+                    if (isLast) next.cancel() else next.join()
+                } while (!isLast)
+                output.flushAndClose()
+            }
+        } catch (@Suppress("TooGenericExceptionCaught") _: Exception) {
+            // The player left, or a response broke off: the connection closes, and the player sees
+            // that. An exception here would end the app.
+            currentCoroutineContext().ensureActive()
+        }
+    }
+
+    // Answers one request, and says if the connection can have another one.
+    private suspend fun exchange(
+        port: Int,
+        origin: String,
+        request: Request,
+        output: ByteWriteChannel,
+    ): Boolean {
+        val target = request.uri.toString()
+        val response = LocalResponse(output, request.method == HttpMethod.Head)
+        val refusal =
+            when {
+                // A web page's own host name can lead here (specs/local-server.md).
+                request.headers[HttpHeaders.Host]?.toString() != "$HOST:$port" ->
+                    HttpStatusCode.Forbidden
+                request.method != HttpMethod.Get && request.method != HttpMethod.Head ->
+                    HttpStatusCode.MethodNotAllowed
+                !target.startsWith("/") -> HttpStatusCode.BadRequest
+                else -> null
+            }
+        if (refusal != null) {
+            // The request can have a body, which nobody reads.
+            response.send(refusal.value)
+            return false
+        }
+        val local =
+            LocalRequest(request.method, HttpUrl(origin, target), CIOHeaders(request.headers))
+        try {
+            answer(local, response)
+        } catch (@Suppress("TooGenericExceptionCaught") e: Exception) {
+            currentCoroutineContext().ensureActive()
+            warn("The local server could not answer a request: $e")
+            // The player must not take a part of a body for the whole.
+            if (response.isStarted) throw e
+            response.send(HttpStatusCode.BadGateway.value)
+        }
+        val connection = request.headers[HttpHeaders.Connection]?.toString()
+        return !connection.equals("close", ignoreCase = true)
+    }
+
+    private companion object {
+        const val HOST = "127.0.0.1"
+        const val ACCEPT_RETRY_MS = 100L
+    }
+}

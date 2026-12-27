@@ -149,8 +149,9 @@ every response.
 before a redirect. The server brings both URLs to one form, because a player can
 write a character in another way than the master, such as a space as `%20`. It
 ignores the query parameters that a player adds: those that start with `_HLS_`,
-which low-latency HLS changes at each refresh, and `CMCD`. The core also ignores
-them. A playlist that the server does not find in this way plays with no P2P.
+which low-latency HLS changes at each refresh, and `CMCD`. It gives the core both
+URLs without them, because the core knows a playlist by the URL in the master. A
+playlist that the server does not find in this way plays with no P2P.
 
 ## What the server rewrites
 
@@ -276,7 +277,7 @@ places. So a stream that starts with a redirect to a CDN gets P2P as any other.
   player's URL. The player would then resolve it to the wrong origin.
 - **The player must not keep a redirect** for a later stream, whose ports are
   others. So it is always a temporary one (302), whatever the origin's status
-  is, with `Cache-Control: no-store` and without the origin's cache headers.
+  is, with `Cache-Control: no-store` and without the origin's other headers.
 
 A segment that the core loads has no redirect for the player: the core's own
 request follows it.
@@ -513,6 +514,25 @@ writes a token header or signs a URL in one place.
 - **A redirect can lead to another host.** The server calls the function for the
   new URL too. A function that adds a token to every request gives it to that
   host, so the app checks the host of `segmentUrl` first.
+
+**The player's headers.** The server leaves out only what does not fit the
+origin: `Host`, `Cookie` (below), the headers of one connection, such as
+`Connection`, and `Content-Type`, which a request with no body does not need. For
+a playlist it also leaves out `Range`, `Accept-Encoding` and the headers that ask
+if something changed, because it needs the whole text. When a player sends no
+`Accept-Encoding`, the server asks for `identity`, so that the player gets the
+bytes as it asked for them.
+
+**The answers.** The player gets the origin's status, headers and body as they
+come, except for a manifest and a redirect (above), the headers of one
+connection, `Set-Cookie`, `Alt-Svc` and `Content-Security-Policy`, and the headers
+for web pages ("Who can use the ports").
+
+**When there is no answer,** such as when the network fails or the app's function
+throws, the player gets a 502, and the log says why. The player then does what it
+does for every server error, such as a retry. When a body breaks off, the server
+closes the connection, so that the player does not take the part for the whole.
+A player that closes the connection ends the server's request too.
 
 #### Cookies
 

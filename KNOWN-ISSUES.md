@@ -63,7 +63,8 @@ that describes the behaviour, not here.
   playback can fail (specs/local-server.md, "What it does not rewrite"). By
   design: the server rewrites only what it knows. The integrator gives
   manifests with the scheme in these URLs. Segments and playlists with such
-  URLs work.
+  URLs work, except in a playlist whose own URL uses a variable from the
+  master's query (`QUERYPARAM`), which the server does not find.
 - **The local server does not keep the origin's cookies.** A stream whose CDN
   sets a cookie during the playback, and needs it in the later requests, fails
   through the local server. By design (specs/local-server.md, "Cookies"): the
@@ -76,12 +77,18 @@ that describes the behaviour, not here.
   local URL keeps `http` and the local port, and the request to the new host
   fails. What AVPlayer does is not known. Steering between the pathways that the
   master lists is not affected (specs/local-server.md, "Content steering").
+- **The local server gives no P2P for a host in an unusual form.** A manifest that
+  names a host with letters that are not ASCII (`bücher.example`), or an IPv6
+  address that is not in its short form, plays with no P2P: the core writes such a
+  host in another way (Punycode), so the server and the core have two names for one
+  URL. The integrator writes the host in its usual form. A fix needs a Punycode
+  encoder.
 - **The API is not complete.** `Core`'s settings do not have the JS
   function setting `customSegmentStorageFactory`
   (specs/api.md, "Functions in the settings"), nor two settings that the web
   core has since 5.1.0: `validateHTTPSegment` and `p2pMaxSegmentSize` (its
   default, 256 MiB, applies). `CoreRequestError` does not have the JS error's
-  `httpStatus`. There is no `:proxy` module (specs/api.md).
+  `httpStatus`. `:proxy` has no public API yet (specs/api.md).
 - **A function of a dynamic change stays until `close()`.** Each new
   `httpRequestSetup` or `validateP2PSegment` object that `applyDynamicConfig`
   gives the core keeps a number in the bridge, in Kotlin and in JS, with
@@ -235,8 +242,8 @@ that describes the behaviour, not here.
   `org.gradle.warning.mode=fail` would fail the build, and Gradle prints a
   summary of deprecations instead. Set the mode to `fail` in
   `gradle.properties` once releases of both stop the call.
-- **Ktor can change a request's URL.** `fetch` and `WebSocket` give Ktor the
-  URL as the WHATWG parser writes it, and Ktor parses it again before OkHttp
+- **Ktor can change a request's URL.** `fetch`, `WebSocket` and the local
+  server give Ktor the URL as the WHATWG parser writes it, and Ktor parses it again before OkHttp
   sends it: a repeated query name is regrouped (`?a=1&b=2&a=3` goes out as
   `?a=1&a=3&b=2`), an empty pair is dropped (`?x=1&&y=2`, `?=x&k`), and OkHttp
   encodes `|` and `^` in a path. A URL that a CDN signed over its exact text,
@@ -250,7 +257,8 @@ that describes the behaviour, not here.
   `Content-Type`, `Transfer-Encoding` and `Upgrade`. The request then fails as
   a network error, where a browser sends the Latin-1 value and drops or keeps
   the header. The core sends only `Range`; only an app's `httpRequestSetup`
-  can add such a header.
+  can add such a header. The local server leaves out `Content-Type` itself, but a
+  value above U+007F in a header of the player gives the player a 502.
 - **A data channel's `bufferedAmount` counts less than a browser's.**
   libdatachannel counts only its own queue, not the bytes that usrsctp took
   into its send buffer (1 MiB, usrsctp's default, which `rtcSetSctpSettings`

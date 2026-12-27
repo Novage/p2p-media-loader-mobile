@@ -75,20 +75,25 @@ private fun withoutDots(target: String): String {
     return kept.joinToString("/", prefix = "/") + query
 }
 
+/** This URL of a playlist without the parameters that a player adds; the others as written. */
+internal fun HttpUrl.withoutPlayerParameters(): HttpUrl {
+    val parameters = target.substringAfter('?', "").split('&')
+    val kept = parameters.filterNot {
+        val name = it.substringBefore('=')
+        name.startsWith("_HLS_") || name == "CMCD"
+    }
+    if (kept.size == parameters.size) return this
+    val query = if (kept.isEmpty()) "" else kept.joinToString("&", prefix = "?")
+    return HttpUrl(origin, target.substringBefore('?') + query)
+}
+
 /**
  * The name of a playlist's URL: equal for the URL in the master and for the player's request of it.
  * It has no parameter that a player adds, and each character that some HTTP clients encode is
  * encoded, whichever of the two forms the URL has.
  */
-internal fun playlistKey(url: HttpUrl): String {
-    val target = withoutDots(url.target)
-    val kept =
-        target.substringAfter('?', "").split('&').filterNot {
-            val name = it.substringBefore('=')
-            name.startsWith("_HLS_") || name == "CMCD"
-        }
-    return url.origin + encoded("${target.substringBefore('?')}?${kept.joinToString("&")}")
-}
+internal fun playlistKey(url: HttpUrl): String =
+    url.origin + encoded(withoutDots(url.withoutPlayerParameters().target))
 
 private fun encoded(text: String): String = buildString {
     for (byte in text.encodeToByteArray()) {

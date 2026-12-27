@@ -41,9 +41,18 @@ kotlin {
     sourceSets {
         commonMain.dependencies {
             api(project(":core"))
+            implementation(libs.ktor.client.core)
+            // Ktor's client brings both: its own server would add libraries, and cannot close a
+            // connection before it reads the request.
+            implementation(libs.ktor.http.cio)
+            implementation(libs.ktor.network)
+            implementation(libs.kotlinx.coroutines.core)
             implementation(libs.kotlinx.atomicfu)
         }
         commonTest.dependencies { implementation(kotlin("test")) }
+        getByName("androidHostTest").dependencies {
+            implementation(libs.okhttp.mockwebserver3)
+        }
     }
 }
 
