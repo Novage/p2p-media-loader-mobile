@@ -17,14 +17,17 @@ import kotlin.test.assertTrue
 import kotlin.time.Duration.Companion.seconds
 import kotlin.time.TimeSource
 import kotlinx.cinterop.ExperimentalForeignApi
+import kotlinx.coroutines.delay
 import platform.AVFoundation.AVPlayer
 import platform.AVFoundation.AVPlayerItem
 import platform.AVFoundation.AVPlayerItemStatusReadyToPlay
 import platform.AVFoundation.configuredTimeOffsetFromLive
+import platform.AVFoundation.currentTime
 import platform.AVFoundation.muted
 import platform.AVFoundation.pause
 import platform.AVFoundation.play
 import platform.AVFoundation.preferredForwardBufferDuration
+import platform.AVFoundation.recommendedTimeOffsetFromLive
 import platform.AVFoundation.replaceCurrentItemWithPlayerItem
 import platform.CoreMedia.CMTimeGetSeconds
 import platform.CoreMedia.CMTimeMakeWithSeconds
@@ -47,9 +50,11 @@ class AVPlayerAdapterTest {
         val live = (started.elapsedNow().inWholeSeconds / SEGMENT).toInt()
         when {
             path == "/vod.m3u8" -> respond(playlist(0 until COUNT) + "#EXT-X-ENDLIST\n")
-            path == "/live.m3u8" -> respond(playlist(live until live + COUNT))
-            path.endsWith(".aac") ->
-                respond(silence(path.removePrefix("/").removeSuffix(".aac").toInt()))
+            path.endsWith("/live.m3u8") -> respond(playlist(live until live + COUNT))
+            path.endsWith(".aac") -> {
+                if (path.startsWith("/far/")) delay(500)
+                respond(silence(path.substringAfterLast("/").removeSuffix(".aac").toInt()))
+            }
             else -> respond(status = 404)
         }
     }
@@ -126,6 +131,20 @@ class AVPlayerAdapterTest {
         adapter.setLiveDelay(delay(20.0))
         assertEquals(12.0, item.offset, NEAR)
         assertEquals(8.0, item.preferredForwardBufferDuration)
+    }
+
+    @Test
+    fun aDelayThatComesWhileThePlayerJoinsDoesNotStopIt() {
+        // From a server that is near, the player has its place at once.
+        val item = play("$base/far/live.m3u8")
+        waitUntil("the playlist") {
+            !CMTimeGetSeconds(item.recommendedTimeOffsetFromLive).isNaN()
+        }
+        assertEquals(0.0, CMTimeGetSeconds(item.currentTime()), "the player has its place already")
+        adapter.setLiveDelay(delay(36.0))
+        // Else it waits until the edge is 36 s away: 24 s.
+        waitUntil("plays") { adapter.playbackState().rate == 1.0 && item.offset > 0 }
+        assertEquals(36.0, item.offset, NEAR)
     }
 
     @Test
