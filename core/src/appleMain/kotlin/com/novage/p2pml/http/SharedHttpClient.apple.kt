@@ -61,13 +61,14 @@ internal actual fun platformHttpClient(
 
 /**
  * Asks for no compression with `Range`, as OkHttp and browsers do. Apple's client asks for gzip
- * also then, and takes a cut piece of a gzip stream for a whole body.
+ * also then, and takes a cut piece of a gzip stream for a whole body. It decodes what a player
+ * asked for too, so the player's own `Accept-Encoding` does not stay.
  */
 private val WholeRanges =
     createClientPlugin("WholeRanges") {
         on(SendingRequest) { request, _ ->
             val headers = request.headers
-            if (HttpHeaders.Range in headers && HttpHeaders.AcceptEncoding !in headers) {
+            if (HttpHeaders.Range in headers) {
                 headers[HttpHeaders.AcceptEncoding] = "identity"
             }
         }

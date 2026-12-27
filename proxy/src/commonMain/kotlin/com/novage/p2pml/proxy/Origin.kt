@@ -24,7 +24,8 @@ internal class Origin(
 ) {
     /**
      * Sends [request], without the headers [dropped], and gives the response to [answer], with the
-     * URL that it asked for. With [part], it asks for these bytes, and not for those of [request].
+     * URL that it asked for. With [part], it asks for these bytes, and not for those of [request],
+     * unless the app's function gives a range of its own.
      */
     suspend fun load(
         request: LocalRequest,
@@ -46,12 +47,14 @@ internal class Origin(
                     if (HttpHeaders.AcceptEncoding !in this) {
                         append(HttpHeaders.AcceptEncoding, "identity")
                     }
+                    part?.let { set(HttpHeaders.Range, "bytes=${it.start}-${it.end ?: ""}") }
                     for ((name, value) in own?.headers.orEmpty()) set(name, value)
                     // Ktor fails a request that has it and no body.
                     remove(HttpHeaders.ContentType)
                     // The app's too: its function does not know what the request is for.
-                    dropped.forEach(::remove)
-                    part?.let { set(HttpHeaders.Range, "bytes=${it.start}-${it.end ?: ""}") }
+                    for (name in dropped) {
+                        if (part == null || name != HttpHeaders.Range) remove(name)
+                    }
                 }
             }
             .execute { answer(sentUrl, it) }

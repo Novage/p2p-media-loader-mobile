@@ -426,6 +426,25 @@ class ProxyP2PEngineTest {
         assertEquals("2", requests.last().headers["X-App"])
     }
 
+    // Such as a file that has many segments.
+    @Test
+    fun theAppsFunctionCanAskForOtherBytes() {
+        isForAppOnly = true
+        engine.close()
+        val config = testConfig()
+        config.httpRequestSetup = HttpRequestSetup { context ->
+            val bytes = context.requestByteRange
+            val headers = bytes?.let {
+                mapOf("range" to "bytes=${it.start + 5000}-${it.end!! + 5000}")
+            }
+            HttpRequest(context.segmentUrl, headers.orEmpty())
+        }
+        engine = testEngine(playerThread, core = config)
+        val part = get(play().sibling("ranges.ts"), mapOf("Range" to "bytes=1000-1999"))
+        assertEquals(206, part.status)
+        assertContentEquals(segment.copyOfRange(6000, 7000), part.body)
+    }
+
     private companion object {
         const val CUT_BYTES = 80_000
         // So that the server has the bytes before the cut.

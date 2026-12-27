@@ -579,10 +579,13 @@ origin: `Host`, `Cookie` (below), the headers of one connection, such as
 a playlist it also leaves out `Range`, `Accept-Encoding` and the headers that ask
 if something changed, because it needs the whole text. When a player sends no
 `Accept-Encoding`, the server asks for `identity`, so that the player gets the
-bytes as it asked for them.
+bytes as it asked for them. On Apple platforms it does that for each request with a
+`Range`: Apple's client decodes each response, also a cut piece of a compressed one.
 
 The app's function can replace a header, but not the ones that a playlist request
-leaves out, and it gets no range for such a request.
+leaves out, and it gets no range for such a request. A `Range` of its own stays, such
+as for a file that has many segments. When the origin then breaks off the segment,
+the server does not get the rest.
 
 **The answers.** The player gets the origin's status, headers and body as they
 come, except for a manifest and a redirect (above), the headers of one

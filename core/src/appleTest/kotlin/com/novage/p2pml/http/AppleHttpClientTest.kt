@@ -46,11 +46,11 @@ class AppleHttpClientTest {
                     client.get(server.url("/")) { header("Range", "bytes=0-9") }
                     client.get(server.url("/")) {
                         header("Range", "bytes=0-9")
-                        header("Accept-Encoding", "br")
+                        header("Accept-Encoding", "gzip")
                     }
                 }
                 assertEquals(
-                    listOf("identity", "br"),
+                    listOf("identity", "identity"),
                     server.requests.map { it.headers["Accept-Encoding"] },
                 )
             }
