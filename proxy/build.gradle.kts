@@ -1,4 +1,6 @@
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
+import org.jetbrains.kotlin.gradle.plugin.mpp.KotlinNativeTarget
+import org.jetbrains.kotlin.gradle.plugin.mpp.NativeBuildType
 
 plugins {
     alias(libs.plugins.detekt)
@@ -45,6 +47,16 @@ kotlin {
     if ("macosArm64" in appleTargets) macosArm64()
     if ("iosArm64" in appleTargets) iosArm64()
     if ("iosSimulatorArm64" in appleTargets) iosSimulatorArm64()
+
+    // The library for an app in Swift, with the public API of :core in it. Dynamic, so that an app
+    // with another Mbed TLS or libdatachannel can use it.
+    targets.withType<KotlinNativeTarget>().configureEach {
+        binaries.framework(listOf(NativeBuildType.RELEASE)) {
+            baseName = "P2PMediaLoader"
+            isStatic = false
+            export(project(":core"))
+        }
+    }
 
     sourceSets {
         commonMain.dependencies {

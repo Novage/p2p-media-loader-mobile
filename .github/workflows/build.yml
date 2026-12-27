@@ -68,3 +68,7 @@ jobs:
           cache-read-only: ${{ github.ref != 'refs/heads/next' }}
 
       - run: ./gradlew ${{ matrix.tasks }} --console=plain
+
+      # No Gradle task compiles the Swift code of the demo.
+      - if: runner.os == 'macOS'
+        run: samples/macos/run.sh --build-only

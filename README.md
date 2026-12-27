@@ -52,8 +52,9 @@ open the project in Android Studio, which writes `local.properties`.
 | `proxy`           | The local server, for a player that plays a URL (specs/local-server.md)                            |
 | `samples/android` | A sample app that plays the BBB live stream with Media3, through `media3` or `proxy`               |
 
-`tools/node-peer` is a Node tool, not a Gradle module: it runs the web core as
-a peer; see its README. `tools/phone-measure` measures the library's CPU,
+`samples/macos` is an app in Swift for the Mac, and not a Gradle module ("The macOS
+demo" below). `tools/node-peer` is a Node tool, not a Gradle module: it runs the
+web core as a peer; see its README. `tools/phone-measure` measures the library's CPU,
 memory and thermal cost on a phone with the sample; see its README.
 
 ```bash
@@ -122,6 +123,37 @@ core's counts stay 0. Use it to measure the library's own cost.
 - The difference of two lines gives the totals of a time window. The totals
   start again when the service starts again, so a window must not include a
   new start.
+
+### The macOS demo
+
+`samples/macos` plays HLS in AVPlayer through the local server, in a window that
+shows where the bytes come from, the peers, the buffer, the delay and the stalls.
+It is for tests with web pages, phones and other Macs. It needs a Mac with Apple
+silicon and the Command Line Tools. This builds it and starts it:
+
+```bash
+samples/macos/run.sh
+```
+
+Each start is one more window, and one more peer. These options set what the
+window's own fields set:
+
+- `-stream <url>`: an HLS stream in place of BBB live.
+- `-swarm <id>`: a swarm ID. Without it, the URL names the swarm, as on a web page
+  with no swarm ID.
+- `-p2p NO`: AVPlayer plays the stream without the library.
+- `-maxHeight 720`: no quality above this height.
+- `-muted YES`: no sound.
+
+A quality is a swarm of its own, so two peers share only the same one. AVPlayer
+takes a quality that fits the size of its window: make the window larger, or limit
+the quality of the other peers.
+
+Each run writes a log in `samples/macos/build/logs`: each segment with its source,
+the events, and every 10 s the numbers of the window.
+
+macOS can ask if the app may find devices on the local network. Allow it: a peer on
+the same network needs it.
 
 ## License
 
