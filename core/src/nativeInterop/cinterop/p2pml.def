@@ -1,8 +1,10 @@
 # The C engine of native/ for Kotlin/Native. Gradle gives the paths (core/build.gradle.kts).
 package = com.novage.p2pml.cinterop
-headers = engine.h http.h websocket.h player.h peer.h
+headers = engine.h channel.h http.h websocket.h player.h peer.h
 # Only these: QuickJS's own API stays in C.
-headerFilter = engine.h http.h websocket.h player.h peer.h
+headerFilter = engine.h channel.h http.h websocket.h player.h peer.h
+# The code goes there as bytes.
+noStringConversion = p2pml_engine_eval
 staticLibraries = libp2pml.a
 # Ada and libdatachannel are C++.
 linkerOpts = -lc++

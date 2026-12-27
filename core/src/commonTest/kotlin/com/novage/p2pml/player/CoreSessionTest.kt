@@ -1,8 +1,7 @@
 package com.novage.p2pml.player
 
-import java.util.concurrent.CompletableFuture
-import java.util.concurrent.CountDownLatch
-import java.util.concurrent.TimeUnit
+import com.novage.p2pml.engine.currentThread
+import com.novage.p2pml.engine.get
 import kotlin.coroutines.Continuation
 import kotlin.coroutines.CoroutineContext
 import kotlin.coroutines.EmptyCoroutineContext
@@ -10,11 +9,13 @@ import kotlin.coroutines.startCoroutine
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
-import kotlin.test.assertNotSame
+import kotlin.test.assertNotEquals
 import kotlin.test.assertTrue
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.IO
 import kotlinx.coroutines.Runnable
 import kotlinx.coroutines.joinAll
 import kotlinx.coroutines.launch
@@ -42,50 +43,49 @@ class CoreSessionTest {
 
     @Test
     fun aCallerWithNoDispatcherLeavesTheEngineThread() {
-        val thread = CompletableFuture<Thread>()
+        val thread = CompletableDeferred<Any>()
         val call: suspend () -> Unit = {
             session.call("loadable", emptyList())
-            thread.complete(Thread.currentThread())
+            thread.complete(currentThread())
         }
         call.startCoroutine(Continuation(EmptyCoroutineContext) {})
         session.answer(FIRST_CALL, answer)
-        assertNotSame(Thread.currentThread(), thread.get(WAIT_SECONDS, TimeUnit.SECONDS))
+        assertNotEquals(currentThread(), thread.get())
     }
 
     @Test
     fun anUnconfinedCallerLeavesTheEngineThread() {
-        val thread = CompletableFuture<Thread>()
+        val thread = CompletableDeferred<Any>()
         CoroutineScope(Dispatchers.Unconfined).launch {
             session.call("loadable", emptyList())
-            thread.complete(Thread.currentThread())
+            thread.complete(currentThread())
         }
         session.answer(FIRST_CALL, answer)
-        assertNotSame(Thread.currentThread(), thread.get(WAIT_SECONDS, TimeUnit.SECONDS))
+        assertNotEquals(currentThread(), thread.get())
     }
 
     @Test
     fun anAnswerNeedsNoThreadOfTheAppsDispatchersIo() {
-        // The size of Dispatchers.IO.
-        val size = maxOf(IO_THREADS, Runtime.getRuntime().availableProcessors())
-        val busy = CountDownLatch(size)
-        val release = CountDownLatch(1)
-        repeat(size) {
+        val busy = List(IO_THREADS) { CompletableDeferred<Unit>() }
+        val release = CompletableDeferred<Unit>()
+        for (task in busy) {
             CoroutineScope(Dispatchers.IO).launch {
-                busy.countDown()
-                release.await()
+                task.complete(Unit)
+                // Blocks the thread.
+                runBlocking { release.await() }
             }
         }
         try {
-            assertTrue(busy.await(WAIT_SECONDS, TimeUnit.SECONDS))
-            val done = CompletableFuture<Unit>()
+            busy.forEach { it.get() }
+            val done = CompletableDeferred<Unit>()
             CoroutineScope(Dispatchers.Unconfined).launch {
                 session.call("loadable", emptyList())
                 done.complete(Unit)
             }
             session.answer(FIRST_CALL, answer)
-            done.get(WAIT_SECONDS, TimeUnit.SECONDS)
+            done.get()
         } finally {
-            release.countDown()
+            release.complete(Unit)
         }
     }
 
@@ -137,7 +137,7 @@ class CoreSessionTest {
 
     private companion object {
         const val FIRST_CALL = 1
-        const val WAIT_SECONDS = 10L
+        // The size of Dispatchers.IO on the JVM and on Apple platforms.
         const val IO_THREADS = 64
     }
 }

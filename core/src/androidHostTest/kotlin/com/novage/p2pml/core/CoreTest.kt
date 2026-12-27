@@ -22,6 +22,7 @@ import kotlin.test.assertNotEquals
 import kotlin.test.assertNotNull
 import kotlin.test.assertSame
 import kotlin.test.assertTrue
+import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.DelicateCoroutinesApi
 import kotlinx.coroutines.GlobalScope
@@ -90,7 +91,7 @@ class CoreTest {
     @AfterTest
     fun stop() {
         core.close()
-        assertTrue(assertNotNull(engine).awaitClosed(TIMEOUT_SECONDS, TimeUnit.SECONDS))
+        assertTrue(assertNotNull(engine).awaitClosed(TIMEOUT_SECONDS.seconds))
         server.close()
         assertEquals(emptyList(), lines.toList(), "no engine line")
     }
@@ -295,7 +296,7 @@ class CoreTest {
             }
             .use(test)
         // Its lines too, before stop() reads them.
-        assertTrue(assertNotNull(ownEngine).awaitClosed(TIMEOUT_SECONDS, TimeUnit.SECONDS))
+        assertTrue(assertNotNull(ownEngine).awaitClosed(TIMEOUT_SECONDS.seconds))
     }
 
     @Test

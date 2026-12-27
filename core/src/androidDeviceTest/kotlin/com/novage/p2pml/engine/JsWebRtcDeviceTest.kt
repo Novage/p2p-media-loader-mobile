@@ -7,6 +7,7 @@ import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
+import kotlin.time.Duration.Companion.seconds
 
 // WebRTC on a device's ABI: two peer connections in one engine move 4 MiB through the binding of
 // libdatachannel; the throughput goes to logcat. The device needs a network interface up: the
@@ -15,14 +16,14 @@ class JsWebRtcDeviceTest {
     private val lines = LinkedBlockingQueue<String>()
     private val engine =
         JsEngine(libraryUserAgent()) { level, message ->
-            JsLog.logcat.write(level, message)
+            systemLog.write(level, message)
             lines.put(message)
         }
 
     @AfterTest
     fun stop() {
         engine.close()
-        assertTrue(engine.awaitClosed(TIMEOUT_SECONDS, TimeUnit.SECONDS))
+        assertTrue(engine.awaitClosed(TIMEOUT_SECONDS.seconds))
     }
 
     @Test

@@ -6,11 +6,7 @@ import io.ktor.client.plugins.websocket.WebSockets
 import java.util.concurrent.TimeUnit
 import okhttp3.Dispatcher
 
-/**
- * The HTTP client of every engine's `fetch` and `WebSocket`: one per process, so that the engines
- * share its connections. See specs/engine.md, "The platform's network clients".
- */
-internal object SharedHttpClient {
+internal actual object SharedHttpClient {
     // Up to 6 requests at once to one host, as a browser; OkHttp counts a request until its
     // headers arrive, and an open WebSocket until it closes (trackers are other hosts).
     private const val MAX_REQUESTS_PER_HOST = 6
@@ -21,7 +17,7 @@ internal object SharedHttpClient {
     // such a read holds its thread and socket for good. A core timeout set above it is cut to it.
     private const val READ_TIMEOUT_SECONDS = 30L
 
-    val client: HttpClient by lazy {
+    actual val client: HttpClient by lazy {
         HttpClient(OkHttp) {
             // A response of any status is a response, as fetch gives it.
             expectSuccess = false
@@ -43,6 +39,5 @@ internal object SharedHttpClient {
         }
     }
 
-    /** The local server's: the same client, but a redirect is a response as any other. */
-    val withoutRedirects: HttpClient by lazy { client.config { followRedirects = false } }
+    actual val withoutRedirects: HttpClient by lazy { client.config { followRedirects = false } }
 }

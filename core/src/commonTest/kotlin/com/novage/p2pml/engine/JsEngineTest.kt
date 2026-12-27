@@ -1,9 +1,5 @@
 package com.novage.p2pml.engine
 
-import java.util.Collections
-import java.util.concurrent.CompletableFuture
-import java.util.concurrent.ExecutionException
-import java.util.concurrent.TimeUnit
 import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertContains
@@ -13,45 +9,45 @@ import kotlin.test.assertFalse
 import kotlin.test.assertIs
 import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.IO
+import kotlinx.coroutines.joinAll
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
 
 class JsEngineTest {
-    private val lines: MutableList<Pair<JsLog.Level, String>> =
-        Collections.synchronizedList(mutableListOf())
+    // Written on the engine's thread, and read after it.
+    private val lines = mutableListOf<Pair<JsLog.Level, String>>()
     private val engine = JsEngine(USER_AGENT) { level, message -> lines += level to message }
 
     @AfterTest
     fun closeEngine() {
         engine.close()
-        assertTrue(engine.awaitClosed(TIMEOUT_SECONDS, TimeUnit.SECONDS))
+        assertTrue(engine.awaitClosed(TIMEOUT))
     }
 
     // Runs [block] as a task and returns its result, or throws what it threw.
     private fun <T> onEngine(block: () -> T): T {
-        val result = CompletableFuture<T>()
-        assertTrue(
-            engine.post { runCatching(block).fold(result::complete, result::completeExceptionally) }
-        )
-        try {
-            return result.get(TIMEOUT_SECONDS, TimeUnit.SECONDS)
-        } catch (exception: ExecutionException) {
-            throw exception.cause ?: exception
-        }
+        val result = CompletableDeferred<Result<T>>()
+        assertTrue(engine.post { result.complete(runCatching(block)) })
+        return result.get().getOrThrow()
     }
 
     @Test
     fun tasksRunInOrderOnOneThread() {
-        val threads = Collections.synchronizedList(mutableListOf<Thread>())
-        val order = Collections.synchronizedList(mutableListOf<Int>())
+        val threads = mutableListOf<Any>()
+        val order = mutableListOf<Int>()
         repeat(TASKS) { i ->
             engine.post {
-                threads += Thread.currentThread()
+                threads += currentThread()
                 order += i
             }
         }
         onEngine {}
         assertEquals(List(TASKS) { it }, order)
         assertEquals(1, threads.toSet().size)
-        assertTrue(threads.first() !== Thread.currentThread())
+        assertTrue(threads.first() != currentThread())
     }
 
     @Test
@@ -108,32 +104,21 @@ class JsEngineTest {
 
     @Test
     fun aScriptAfterTheCloseThrowsJsEngineClosedExceptionThatIsNotLogged() {
-        val thrown = CompletableFuture<Throwable?>()
+        val thrown = CompletableDeferred<Throwable?>()
         engine.post {
             engine.close()
             thrown.complete(runCatching { engine.evaluateScript("1", "test.js") }.exceptionOrNull())
             // Uncaught here: not reported.
             engine.evaluateScript("1", "test.js")
         }
-        assertIs<JsEngineClosedException>(thrown.get(TIMEOUT_SECONDS, TimeUnit.SECONDS))
-        assertTrue(engine.awaitClosed(TIMEOUT_SECONDS, TimeUnit.SECONDS))
+        assertIs<JsEngineClosedException>(thrown.get())
+        assertTrue(engine.awaitClosed(TIMEOUT))
         assertEquals(emptyList(), lines)
     }
 
     @Test
-    fun anErrorFromATaskEndsTheEngine() {
-        val ran = Collections.synchronizedList(mutableListOf<Int>())
-        // The thread's default handler prints this Error.
-        engine.post { throw AssertionError("an expected Error from a test") }
-        engine.post { ran += 2 }
-        assertTrue(engine.awaitClosed(TIMEOUT_SECONDS, TimeUnit.SECONDS))
-        assertEquals(emptyList(), ran)
-        assertFalse(engine.post {})
-    }
-
-    @Test
     fun closeFromATaskDropsTheRestAndLaterPosts() {
-        val ran = Collections.synchronizedList(mutableListOf<Int>())
+        val ran = mutableListOf<Int>()
         engine.post {
             ran += 1
             engine.close()
@@ -141,16 +126,38 @@ class JsEngineTest {
             error("after close")
         }
         engine.post { ran += 2 }
-        assertTrue(engine.awaitClosed(TIMEOUT_SECONDS, TimeUnit.SECONDS))
+        assertTrue(engine.awaitClosed(TIMEOUT))
         assertEquals(listOf(1), ran)
         assertContains(lines.single().second, "after close")
         // closeEngine() closes it again, which does nothing.
         assertFalse(engine.post {})
     }
 
+    // The engine is freed while others still call it: they get false, and never a freed engine.
+    @Test
+    fun callsFromOtherThreadsDuringACloseAreSafe() = runBlocking {
+        repeat(ENGINES) {
+            val engine = JsEngine(USER_AGENT)
+            val callers =
+                List(CALLERS) {
+                    @Suppress("InjectDispatcher") // Threads of their own.
+                    launch(Dispatchers.IO) {
+                        do {
+                            val isOpen = engine.post { engine.evaluateScript("1 + 1", "test.js") }
+                        } while (isOpen)
+                    }
+                }
+            assertTrue(engine.post {})
+            engine.close()
+            assertTrue(engine.awaitClosed(TIMEOUT))
+            callers.joinAll()
+        }
+    }
+
     private companion object {
         const val USER_AGENT = "test-agent"
-        const val TIMEOUT_SECONDS = 10L
         const val TASKS = 100
+        const val ENGINES = 30
+        const val CALLERS = 4
     }
 }

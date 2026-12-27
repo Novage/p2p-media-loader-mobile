@@ -19,6 +19,8 @@ kotlin {
 
     compilerOptions {
         allWarningsAsErrors = true
+        // Kotlin calls them a beta: the parts of the engine that each platform has its own of.
+        freeCompilerArgs.add("-Xexpect-actual-classes")
     }
 
     android {

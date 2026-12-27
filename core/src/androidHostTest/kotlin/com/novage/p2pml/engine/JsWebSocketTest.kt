@@ -8,6 +8,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
+import kotlin.time.Duration.Companion.seconds
 import mockwebserver3.Dispatcher
 import mockwebserver3.MockResponse
 import mockwebserver3.MockWebServer
@@ -46,7 +47,7 @@ class JsWebSocketTest {
     @AfterTest
     fun stop() {
         engine.close()
-        assertEquals(true, engine.awaitClosed(TIMEOUT_SECONDS, TimeUnit.SECONDS))
+        assertEquals(true, engine.awaitClosed(TIMEOUT_SECONDS.seconds))
         server.close()
     }
 

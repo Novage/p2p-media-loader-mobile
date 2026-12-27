@@ -8,6 +8,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
+import kotlin.time.Duration.Companion.seconds
 
 // The native library on a device's ABI. The rules are tested on the JVM (JsEngineTest) and in C.
 class JsEngineDeviceTest {
@@ -38,7 +39,7 @@ class JsEngineDeviceTest {
         } finally {
             engine.close()
         }
-        assertTrue(engine.awaitClosed(TIMEOUT_SECONDS, TimeUnit.SECONDS))
+        assertTrue(engine.awaitClosed(TIMEOUT_SECONDS.seconds))
     }
 
     // The core's bundle in the Android build. Its load time goes to logcat.
@@ -47,7 +48,7 @@ class JsEngineDeviceTest {
         val lines = LinkedBlockingQueue<String>()
         val engine =
             JsEngine(libraryUserAgent()) { level, message ->
-                JsLog.logcat.write(level, message)
+                systemLog.write(level, message)
                 lines.put(message)
             }
         try {
@@ -72,7 +73,7 @@ class JsEngineDeviceTest {
         } finally {
             engine.close()
         }
-        assertTrue(engine.awaitClosed(TIMEOUT_SECONDS, TimeUnit.SECONDS))
+        assertTrue(engine.awaitClosed(TIMEOUT_SECONDS.seconds))
     }
 
     // An app reads its own lines from logcat.

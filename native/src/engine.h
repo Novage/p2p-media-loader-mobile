@@ -1,5 +1,5 @@
 // The JS engine: one QuickJS runtime, run by one thread, with a loop of tasks.
-// Platform-neutral C: the JNI glue (jni.c) and, later, iOS call it.
+// Platform-neutral C: the JNI glue (jni.c) and Kotlin/Native call it.
 // See specs/engine.md.
 
 #ifndef P2PML_ENGINE_H

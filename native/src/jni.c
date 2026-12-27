@@ -64,7 +64,7 @@ JNIEXPORT jint JNI_OnLoad(JavaVM *vm, void *reserved) {
       (*env)->GetMethodID(env, closed, "<init>", "(Ljava/lang/String;)V") == NULL) {
     return JNI_ERR;
   }
-  jclass log_sink = (*env)->FindClass(env, "com/novage/p2pml/engine/NativeEngine$LogSink");
+  jclass log_sink = (*env)->FindClass(env, "com/novage/p2pml/engine/LogSink");
   if (log_sink == NULL) {
     return JNI_ERR;
   }
@@ -73,7 +73,7 @@ JNIEXPORT jint JNI_OnLoad(JavaVM *vm, void *reserved) {
     return JNI_ERR;
   }
   jclass string = (*env)->FindClass(env, "java/lang/String");
-  jclass http_sink = (*env)->FindClass(env, "com/novage/p2pml/engine/NativeEngine$HttpSink");
+  jclass http_sink = (*env)->FindClass(env, "com/novage/p2pml/engine/HttpSink");
   if (string == NULL || http_sink == NULL) {
     return JNI_ERR;
   }
@@ -84,7 +84,7 @@ JNIEXPORT jint JNI_OnLoad(JavaVM *vm, void *reserved) {
   if (string_class == NULL || http_sink_start == NULL || http_sink_cancel == NULL) {
     return JNI_ERR;
   }
-  jclass ws_sink = (*env)->FindClass(env, "com/novage/p2pml/engine/NativeEngine$WsSink");
+  jclass ws_sink = (*env)->FindClass(env, "com/novage/p2pml/engine/WsSink");
   if (ws_sink == NULL) {
     return JNI_ERR;
   }
@@ -97,7 +97,7 @@ JNIEXPORT jint JNI_OnLoad(JavaVM *vm, void *reserved) {
       ws_sink_cancel == NULL) {
     return JNI_ERR;
   }
-  jclass player_sink = (*env)->FindClass(env, "com/novage/p2pml/engine/NativeEngine$PlayerSink");
+  jclass player_sink = (*env)->FindClass(env, "com/novage/p2pml/engine/PlayerSink");
   if (player_sink == NULL) {
     return JNI_ERR;
   }
@@ -201,7 +201,7 @@ typedef struct {
   jobject sink;
 } engine_sink;
 
-// Writes a line through NativeEngine.LogSink. A Java exception from it closes
+// Writes a line through LogSink. A Java exception from it closes
 // the engine (close_on_exception).
 static void write_log(void *data, p2pml_log_level level, const char *message) {
   engine_sink *log = data;

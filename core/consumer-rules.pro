@@ -13,7 +13,7 @@
 -keep class com.novage.p2pml.engine.JsEngineClosedException {
     <init>(java.lang.String);
 }
--keep interface com.novage.p2pml.engine.NativeEngine$LogSink { <methods>; }
--keep interface com.novage.p2pml.engine.NativeEngine$HttpSink { <methods>; }
--keep interface com.novage.p2pml.engine.NativeEngine$WsSink { <methods>; }
--keep interface com.novage.p2pml.engine.NativeEngine$PlayerSink { <methods>; }
+-keep interface com.novage.p2pml.engine.LogSink { <methods>; }
+-keep interface com.novage.p2pml.engine.HttpSink { <methods>; }
+-keep interface com.novage.p2pml.engine.WsSink { <methods>; }
+-keep interface com.novage.p2pml.engine.PlayerSink { <methods>; }

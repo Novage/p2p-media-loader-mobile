@@ -16,3 +16,6 @@ internal interface CoreEngine : AutoCloseable {
 
 /** The platform's engine, or null when it has none: the core then loads nothing. */
 internal expect fun newCoreEngine(): CoreEngine?
+
+/** What [create] gives, or null without the library's native code (on 32-bit x86). */
+internal expect fun <T : Any> nativeOrNull(create: () -> T): T?

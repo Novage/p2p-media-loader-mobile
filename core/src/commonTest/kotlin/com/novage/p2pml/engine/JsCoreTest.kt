@@ -2,30 +2,28 @@ package com.novage.p2pml.engine
 
 import com.novage.p2pml.core.P2pMediaLoader
 import com.novage.p2pml.core.libraryUserAgent
-import java.util.concurrent.LinkedBlockingQueue
-import java.util.concurrent.TimeUnit
 import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
-import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
 
-// The web core in the engine through JNI, with the library's user agent. The core's own checks are
+// The web core in the engine through JNI and cinterop, with the library's user agent. The core's
+// own checks are
 // in native/test/js/core_test.js.
 class JsCoreTest {
-    private val userAgent = libraryUserAgent(release = "12")
-    private val lines = LinkedBlockingQueue<Pair<JsLog.Level, String>>()
-    private val engine = JsEngine(userAgent) { level, message -> lines.put(level to message) }
+    private val userAgent = libraryUserAgent(system = "Android 12")
+    private val lines = LogLines()
+    private val engine = JsEngine(userAgent, lines)
 
     @AfterTest
     fun closeEngine() {
         engine.close()
-        assertTrue(engine.awaitClosed(TIMEOUT_SECONDS, TimeUnit.SECONDS))
+        assertTrue(engine.awaitClosed(TIMEOUT))
     }
 
     @Test
-    fun theUserAgentNamesTheLibraryAndAndroid() {
+    fun theUserAgentNamesTheLibraryAndTheSystem() {
         assertEquals("P2PMediaLoaderMobile/${P2pMediaLoader.version} (Android 12)", userAgent)
     }
 
@@ -55,8 +53,7 @@ class JsCoreTest {
         val debugLines = mutableListOf<String>()
         var streams: String? = null
         while (streams == null) {
-            val (level, message) =
-                assertNotNull(lines.poll(TIMEOUT_SECONDS, TimeUnit.SECONDS), "no streams line")
+            val (level, message) = lines.next()
             when {
                 level == JsLog.Level.DEBUG -> debugLines += message
                 message.startsWith("streams ") -> streams = message
@@ -70,9 +67,5 @@ class JsCoreTest {
             assertTrue(line.startsWith("p2pml-core:"), line)
             assertFalse(line.contains("%c"), line)
         }
-    }
-
-    private companion object {
-        const val TIMEOUT_SECONDS = 10L
     }
 }

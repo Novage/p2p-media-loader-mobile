@@ -7,7 +7,10 @@ import com.novage.p2pml.http.WsBridge
 import com.novage.p2pml.http.WsEvents
 import com.novage.p2pml.player.Answer
 import com.novage.p2pml.player.CoreSession
-import java.util.concurrent.TimeUnit
+import kotlin.time.Duration
+import kotlinx.atomicfu.locks.SynchronizedObject
+import kotlinx.atomicfu.locks.synchronized
+import kotlinx.coroutines.Runnable
 
 /**
  * A QuickJS engine on a thread of its own, which runs posted tasks and JS timers one at a time.
@@ -16,8 +19,8 @@ import java.util.concurrent.TimeUnit
  * `WebSocket` over [SharedHttpClient]. Console lines and uncaught JS errors go to [log]. See
  * specs/engine.md.
  */
-internal class JsEngine(userAgent: String, private val log: JsLog = JsLog.logcat) : CoreEngine {
-    private val lock = Any()
+internal class JsEngine(userAgent: String, private val log: JsLog = systemLog) : CoreEngine {
+    private val lock = SynchronizedObject()
     // The requests of fetch. Before the thread starts: the engine thread uses it.
     private val http =
         HttpBridge({ SharedHttpClient.client }, Delivery(), onEngine = { block -> post(block) })
@@ -30,7 +33,7 @@ internal class JsEngine(userAgent: String, private val log: JsLog = JsLog.logcat
             onEngine = { block -> post(block) },
         )
     // Before the native engine, so that a failure here leaves nothing to free.
-    private val thread = Thread(null, ::runEngine, "p2pml-engine", STACK_SIZE)
+    private val thread = EngineThread(::runEngine)
     // Zero once the engine thread has freed the engine. Set by the constructor, then changes only
     // under [lock]; the engine thread may read it without the lock, because only that thread sets
     // it to zero.
@@ -50,17 +53,13 @@ internal class JsEngine(userAgent: String, private val log: JsLog = JsLog.logcat
                     notTaken()
                 }
             },
-            onEngineThread = ::isEngineThread,
+            onEngineThread = { thread.isCurrent },
         )
 
     init {
-        // Not inherited from the thread that creates the engine.
-        thread.priority = Thread.NORM_PRIORITY
-        // An engine left open does not keep a JVM, such as the tests', alive.
-        thread.isDaemon = true
         try {
             thread.start()
-        } catch (error: OutOfMemoryError) {
+        } catch (@Suppress("TooGenericExceptionCaught") error: Throwable) {
             // No thread to free it: the engine never ran.
             NativeEngine.free(handle)
             handle = 0
@@ -84,7 +83,7 @@ internal class JsEngine(userAgent: String, private val log: JsLog = JsLog.logcat
      * @throws JsEngineClosedException once the engine is closed, also when the script completed.
      */
     fun evaluateScript(code: String, fileName: String): String {
-        checkEngineThread()
+        check(thread.isCurrent) { "Not on the engine thread" }
         return NativeEngine.evaluateScript(handle, code.encodeToByteArray(), fileName)
     }
 
@@ -99,18 +98,15 @@ internal class JsEngine(userAgent: String, private val log: JsLog = JsLog.logcat
     override fun warn(message: String) = log.write(JsLog.Level.WARN, message)
 
     /** Waits until the engine thread has freed the engine and ended. For tests. */
-    internal fun awaitClosed(timeout: Long, unit: TimeUnit): Boolean {
-        unit.timedJoin(thread, timeout)
-        return !thread.isAlive
-    }
+    internal fun awaitClosed(timeout: Duration): Boolean = thread.join(timeout)
 
     private fun runEngine() {
         try {
-            val sink = NativeEngine.LogSink { level, message ->
+            val sink = LogSink { level, message ->
                 log.write(JsLog.Level.entries[level], message)
             }
             val httpSink =
-                object : NativeEngine.HttpSink {
+                object : HttpSink {
                     override fun start(
                         id: Int,
                         method: String,
@@ -121,7 +117,7 @@ internal class JsEngine(userAgent: String, private val log: JsLog = JsLog.logcat
                     override fun cancel(id: Int) = http.cancel(id)
                 }
             val wsSink =
-                object : NativeEngine.WsSink {
+                object : WsSink {
                     override fun open(id: Int, url: String, protocols: Array<String>) =
                         ws.open(id, url, protocols.asList())
 
@@ -134,7 +130,7 @@ internal class JsEngine(userAgent: String, private val log: JsLog = JsLog.logcat
                     override fun cancel(id: Int) = ws.cancel(id)
                 }
             val playerSink =
-                object : NativeEngine.PlayerSink {
+                object : PlayerSink {
                     override fun value(id: Int, json: ByteArray) =
                         player.answer(id, Answer.Value(json.decodeToString()))
 
@@ -236,16 +232,5 @@ internal class JsEngine(userAgent: String, private val log: JsLog = JsLog.logcat
                 "Uncaught exception in an engine task: ${exception.stackTraceToString()}",
             )
         }
-    }
-
-    private fun isEngineThread() = Thread.currentThread() === thread
-
-    private fun checkEngineThread() {
-        check(isEngineThread()) { "Not on the engine thread" }
-    }
-
-    private companion object {
-        // QuickJS stops JS at 1 MiB of stack (its default); the rest is for native frames.
-        const val STACK_SIZE = 2L * 1024 * 1024
     }
 }

@@ -27,7 +27,8 @@ the rules for the code that calls it.
 | The JNI glue, nothing else               | `native/src/jni.c`                                                                         |
 | Who connects to the local server         | `native/src/peer.h`, `native/src/peer.c` (see [local-server.md](local-server.md))          |
 | The engine, as the public Core uses it   | `core/src/commonMain/…/engine/CoreEngine.kt`                                               |
-| The engine for Kotlin, on Android        | `core/src/androidMain/…/engine/JsEngine.kt`                                                |
+| The engine for Kotlin                    | `core/src/commonMain/…/engine/JsEngine.kt`                                                 |
+| The C engine's functions for Kotlin      | `…/engine/NativeEngine.kt`: `androidMain` over JNI, `appleMain` over cinterop              |
 
 The engine is plain C, so that iOS calls the same code through cinterop, and
 native libraries such as libdatachannel call it with no JNI. The C code,
@@ -52,8 +53,8 @@ their headers are system headers.
 ## One engine, one thread
 
 An engine has one QuickJS runtime and one thread. The platform creates the
-thread (on Android, a `Thread` with a 2 MiB stack) and calls the engine's
-blocking `run` on it. `run` creates the runtime on that thread, so that
+thread (with a 2 MiB stack) and calls the engine's blocking `run` on it. `run`
+creates the runtime on that thread, so that
 QuickJS measures its stack from there (it stops JS at 1 MiB of stack, its
 default), runs the loop until the engine is closed, then frees the runtime
 and returns.
@@ -107,13 +108,15 @@ does not have. They are in C or in the built-in JS polyfills (see
   Symbol, which cannot be converted, gives a placeholder). There is no `%s`
   or `%c` substitution. On Android the log is Logcat, with the tag `P2PML`:
   `debug` at DEBUG, `log` and `info` at INFO, `warn` at WARN, `error` at
-  ERROR. A `console` call that the close stops, or that starts after it,
-  writes nothing and throws the close's error.
+  ERROR. On iOS and macOS it is the unified log, where each line starts with
+  `P2PML` and the level. A `console` call that the close stops, or that starts
+  after it, writes nothing and throws the close's error.
 - **`window`**, which is `globalThis`.
 - **`navigator`**, with only `userAgent`: a string that the platform gives
   when it creates the engine. JS cannot assign either of them, as in a
   browser (in strict code, an assignment throws a `TypeError`). On Android it
-  is `P2PMediaLoaderMobile/<library version> (Android <release>)`
+  is `P2PMediaLoaderMobile/<library version> (Android <release>)`, and on iOS
+  and macOS it has their name and version, such as `(iOS 18.1)`
   (`UserAgent.kt`). The core reads it for the default of its segment memory
   limit, `segmentMemoryStorageLimit`: "Android" without "Chrome" or "Firefox"
   is an Android WebView to the core, 1024 MiB. The core's logger, the `debug`
@@ -609,15 +612,18 @@ Closing again does nothing.
   close caused it. So a task lets it through, not wrapped in another
   exception. An `Error`, such as `OutOfMemoryError`, ends the engine thread,
   as in any thread of the app. So does an exception from the log, which
-  closes the engine.
+  closes the engine. No exception of Kotlin passes through C, where it would
+  end the app at once: the binding keeps it, closes the engine, and throws it
+  when C has returned.
 
 ## Strings between JS and Kotlin
 
 QuickJS gives strings to Kotlin, results and log lines, as CESU-8, which is
 the JVM's modified UTF-8: a character outside the Basic Multilingual Plane is
 a surrogate pair, each half in three bytes. So JNI reads it as it is, and
-Android's CheckJNI does not stop the app. One difference remains: U+0000 ends
-the string in Kotlin.
+Android's CheckJNI does not stop the app; Kotlin/Native reads only UTF-8, so
+its binding decodes CESU-8 itself. One difference remains: U+0000 ends the
+string in Kotlin.
 
 Kotlin gives code to QuickJS as UTF-8 bytes, followed by the NUL that QuickJS
 needs.

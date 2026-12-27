@@ -6,6 +6,7 @@ import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
+import kotlin.time.Duration.Companion.seconds
 import mockwebserver3.Dispatcher
 import mockwebserver3.MockResponse
 import mockwebserver3.MockWebServer
@@ -45,7 +46,7 @@ class JsFetchTest {
     @AfterTest
     fun stop() {
         engine.close()
-        assertEquals(true, engine.awaitClosed(TIMEOUT_SECONDS, TimeUnit.SECONDS))
+        assertEquals(true, engine.awaitClosed(TIMEOUT_SECONDS.seconds))
         server.close()
     }
 

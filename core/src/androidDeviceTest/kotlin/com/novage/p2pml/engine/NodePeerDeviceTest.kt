@@ -8,6 +8,7 @@ import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
+import kotlin.time.Duration.Companion.seconds
 import org.junit.Assume.assumeTrue
 
 // The phone's core and a Node peer (tools/node-peer) in one test swarm: the phone plays a public
@@ -20,14 +21,14 @@ class NodePeerDeviceTest {
     private val lines = LinkedBlockingQueue<String>()
     private val engine =
         JsEngine(libraryUserAgent()) { level, message ->
-            JsLog.logcat.write(level, message)
+            systemLog.write(level, message)
             lines.put(message)
         }
 
     @AfterTest
     fun stop() {
         engine.close()
-        assertTrue(engine.awaitClosed(CLOSE_SECONDS, TimeUnit.SECONDS))
+        assertTrue(engine.awaitClosed(CLOSE_SECONDS.seconds))
     }
 
     @Test
