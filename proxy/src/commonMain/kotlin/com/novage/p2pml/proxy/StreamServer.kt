@@ -1,5 +1,6 @@
 package com.novage.p2pml.proxy
 
+import com.novage.p2pml.core.RequestByteRange
 import com.novage.p2pml.internal.ConnectionCheck
 import io.ktor.client.statement.HttpResponse
 import io.ktor.client.statement.bodyAsChannel
@@ -10,7 +11,11 @@ import io.ktor.utils.io.ByteReadChannel
 import io.ktor.utils.io.availableForRead
 import io.ktor.utils.io.peek
 import io.ktor.utils.io.toByteArray
+import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.ensureActive
 
 /** The core, as [StreamServer] uses it: with real URLs only. */
 internal interface StreamCore {
@@ -77,18 +82,47 @@ internal class StreamServer(
         }
     }
 
+    // The response has no length, so the player cannot ask for the rest of a body that breaks off:
+    // AVPlayer then stops for good. The server asks for the rest itself, until the player leaves.
     private suspend fun writeFromOrigin(
         request: LocalRequest,
         status: HttpStatusCode,
         body: BodyWriter,
     ) {
         // A 200 is the whole file, also for a player that asked for it with a range from 0.
-        val dropped =
-            if (status == HttpStatusCode.OK) WHOLE_BODY else WHOLE_BODY - HttpHeaders.Range
-        origin.load(request, dropped) { _, answer ->
-            check(answer.status == status) { "The origin answered ${answer.status.value}" }
-            answer.checkWhole(answer.bodyAsChannel().writeTo(body))
+        val range = if (status == HttpStatusCode.OK) null else rangeOf(request.headers)
+        val first = range?.start ?: 0
+        var next = first
+        val counted = BodyWriter { bytes, offset, count ->
+            body.write(bytes, offset, count)
+            next += count
         }
+        var tries = 0
+        while (true) {
+            val rest = if (next > first) RequestByteRange(next, range?.end) else null
+            try {
+                origin.load(request, WHOLE_BODY, rest ?: range) { _, answer ->
+                    if (rest == null) answer.check(status) else answer.checkStart(rest)
+                    answer.checkWhole(answer.bodyAsChannel().writeTo(counted))
+                }
+                return
+            } catch (@Suppress("TooGenericExceptionCaught") e: Exception) {
+                currentCoroutineContext().ensureActive()
+                // With no byte, the player asks for the segment again.
+                if (next == first || ++tries == MOST_TRIES) throw e
+                delay(RETRY_INTERVAL)
+            }
+        }
+    }
+
+    private fun HttpResponse.check(expected: HttpStatusCode) =
+        check(status == expected) { "The origin answered ${status.value}" }
+
+    // An origin can answer with other bytes than the ones of [part].
+    private fun HttpResponse.checkStart(part: RequestByteRange) {
+        check(HttpStatusCode.PartialContent)
+        val range = headers[HttpHeaders.ContentRange]
+        check(range?.startsWith("bytes ${part.start}-") == true) { "The origin sent $range" }
     }
 
     private suspend fun answerPlaylist(
@@ -164,6 +198,8 @@ internal class StreamServer(
     private companion object {
         // There can be blank lines before "#EXTM3U".
         const val PLAYLIST_START = 1024
+        const val MOST_TRIES = 30
+        val RETRY_INTERVAL = 1.seconds
         val NO_STORE = HttpHeaders.CacheControl to "no-store"
 
         // What asks for a part of a body, for a compressed one, or for none when it did not change.

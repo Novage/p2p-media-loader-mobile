@@ -60,7 +60,13 @@ that describes the behaviour, not here.
 - **The local server on iOS and macOS holds what a slow player did not take.**
   Ktor's client for Apple reads a body as fast as the network gives it. For a
   segment this is a few megabytes. For a film in one file, which the server
-  passes on, it can be the whole film.
+  passes on, it can be the whole film. AVPlayer does not play such a film as the
+  first URL of a stream: the server is for HLS, and answers it with no range.
+- **On iOS, a stream of the local server can stop after the background.** iOS can
+  close the listening sockets of a suspended app. The server does not open them
+  again yet, so the player's next request fails until the app opens the stream
+  again (specs/local-server.md, "The ports after the background"). Not tested on
+  an iPhone.
 - **`tools/node-peer` can end on Node 26.** On Node 26.14.0, a run on BBB live
   ended after about 25 s with an unhandled `error` event of Node's own HTTP/2
   client (`InformationalError: socket idle timeout`, `UND_ERR_INFO`, from
@@ -110,11 +116,21 @@ that describes the behaviour, not here.
   fast network, each wait was below 0.7 s. An app sets a longer timeout where its
   player has one (`DefaultHttpDataSource.Factory.setReadTimeoutMs`). AVPlayer on
   macOS 27 waited 90 s, the longest wait tested, with no new request.
-- **AVPlayer can lose the rest of a segment from the local server.** When the
-  core fails to load a segment, and then the origin's connection breaks in the
-  middle of it, the body breaks off. The response has no length, and AVPlayer
-  (tested on macOS 27) then plays on without the rest: the viewer can see a jump
-  or a damaged picture. When no byte came, it requests the segment again.
+- **AVPlayer can stop when the local server does not get the rest of a segment.**
+  When the core fails to load a segment, and the origin's connection then breaks
+  in the middle of it, the server requests the rest of it, 30 times at most. When
+  this fails too, or the origin does not support ranges, the body breaks off.
+  AVPlayer (tested on macOS 27) does not request the segment again: it plays on
+  without the rest, or waits and does not start again.
+- **AVPlayer does not play a URL with a space through the local server.** It sends
+  a space in a playlist's URLs as it is, which is not correct HTTP. The server
+  refuses the request, and many web servers do too. With `%20` in the playlist, it
+  plays. AVPlayer also refuses an initialization segment whose URL has letters
+  that are not ASCII, with or without this library.
+- **The first segment of a file with byte ranges can give no P2P in AVPlayer.**
+  AVPlayer joins the requests for the initialization segment and for the first
+  segment when one follows the other in the file. The core does not know this
+  range, so it comes from the origin.
 - **A network change can stop a stream of the local server.** When the device
   moves to a network whose proxy also takes the requests to `127.0.0.1`, the
   player's next connection goes to that proxy. The app opens the stream again,
@@ -294,7 +310,8 @@ that describes the behaviour, not here.
   macOS, characters that Apple's URL does not take, such as `[` in a query,
   are escaped (`UrlEscapes`). A URL that a CDN signed over its exact text, or
   a cache key that uses it, can then fail where a browser succeeds. Ktor
-  refuses a query with a `%` that is no correct escape (`?b=50%`): the request
+  refuses a query with a `%` that is no correct escape (`?b=50%`; in a path, Apple
+  escapes it): the request
   fails, and the local server gives the player a 502. A fix that sent the
   exact URL through an OkHttp interceptor needed OkHttp to follow the
   redirects, which blocked those from http to https; it was removed. See

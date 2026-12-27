@@ -104,9 +104,11 @@ Two other ways do not work there:
 A secret in the path does not work on any platform, because a root-relative URL
 loses it, and neither does one in the query, which every relative URL loses.
 
-**On iOS, the way is open** ([TODO.md](../TODO.md), "Check AVPlayer with the local
-server"): AVPlayer can load in a process of the system, and the check of the
-process would then refuse it.
+**On macOS, the process too.** AVPlayer opens its connections in the process of the
+app there. **On iOS, the way is open** ([TODO.md](../TODO.md), "Check AVPlayer with
+the local server"): AVPlayer can load in a process of the system, and the check of
+the process would then refuse it. The log has a warning for the first connection
+that each port refuses.
 
 **Without a check, the server does not run.** A platform can have none, such as
 32-bit x86, where the library's native code is missing. `ProxyStream.localUrl` is
@@ -513,9 +515,13 @@ from the origin and sends these bytes as the body. The player gets them
 uncompressed, because the headers named no compression. When the origin does not
 have it either, the body breaks off with no byte. The player requests the
 segment again, as after a fault of the network, and that request goes to the
-origin alone: the player gets its status, such as a 404, or its redirect. When
-the origin's connection breaks after some bytes, AVPlayer does not request the
-segment again ([KNOWN-ISSUES.md](../KNOWN-ISSUES.md)).
+origin alone: the player gets its status, such as a 404, or its redirect.
+
+**The server asks for the rest of a segment itself.** When the origin's connection
+breaks after some bytes, the player cannot do it: the response has no length, and
+AVPlayer stops for good. So the server requests the rest as a range and continues
+the same body, once a second and 30 times at most. When it gets no rest, the body
+breaks off ([KNOWN-ISSUES.md](../KNOWN-ISSUES.md)).
 
 ### The swarm ID
 
@@ -667,4 +673,9 @@ player.replaceCurrentItem(with: AVPlayerItem(url: URL(string: stream.localUrl)!)
   port again with the same number.
 - **Cleartext.** App Transport Security is the iOS rule for `http`. An
   app whose settings block the player's requests to `127.0.0.1` allows them in
-  its `Info.plist`. The library does not change it.
+  its `Info.plist`. The library does not change it. When the origin is `http`, the
+  app also allows its host: `NSAllowsArbitraryLoadsForMedia` is for AVPlayer only,
+  and the library loads the stream with `NSURLSession`.
+- **A proxy of the system's settings** that also takes `127.0.0.1` gives the real URL
+  in `localUrl`, as on Android. With a script that chooses the proxy, the library
+  does not know, and does the same.

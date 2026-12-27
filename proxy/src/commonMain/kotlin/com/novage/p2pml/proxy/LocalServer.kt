@@ -18,6 +18,7 @@ import io.ktor.network.sockets.openWriteChannel
 import io.ktor.network.sockets.port
 import io.ktor.utils.io.ByteWriteChannel
 import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
@@ -36,7 +37,7 @@ internal class LocalRequest(val method: HttpMethod, val url: HttpUrl, val header
  * The HTTP server of one stream, on 127.0.0.1 (specs/local-server.md, "One port for each origin"):
  * it gives each request of the app's own player to [answer], which sends one response. The
  * coroutine of [answer] is cancelled when the player closes the connection. [warn] gets the
- * failures of [answer].
+ * failures of [answer], and the first refused connection of each port.
  */
 internal class LocalServer(
     private val check: ConnectionCheck,
@@ -45,7 +46,11 @@ internal class LocalServer(
     private val answer: suspend (LocalRequest, LocalResponse) -> Unit,
 ) : AutoCloseable {
     private val scope = CoroutineScope(SupervisorJob() + dispatcher)
-    private val selector = SelectorManager(dispatcher)
+    // On Apple platforms, it throws when the app has more than 1024 files open.
+    private val selector =
+        SelectorManager(
+            dispatcher + CoroutineExceptionHandler { _, e -> warn("The local server stopped: $e") }
+        )
     private val mutex = Mutex()
     // By origin. Under the mutex.
     private val ports = HashMap<String, Int>()
@@ -70,6 +75,7 @@ internal class LocalServer(
     }
 
     private suspend fun accept(server: ServerSocket, port: Int, origin: String) {
+        var hasRefused = false
         while (true) {
             val socket =
                 try {
@@ -84,6 +90,9 @@ internal class LocalServer(
                 scope.launch { serve(port, origin, socket) }.invokeOnCompletion { socket.close() }
             } else {
                 socket.close()
+                // Once: another app could fill the log.
+                if (!hasRefused) warn("The local server refused a connection of another process")
+                hasRefused = true
             }
         }
     }

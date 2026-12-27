@@ -514,7 +514,10 @@ class StreamServerTest {
         assertEquals("HTTP/1.1 400 Bad Request", statusOf(requestOf(port, "GET http://x.example/")))
         assertEquals("", raw(port, "\u0000\r\n\r\n".encodeToByteArray()))
         isOwn = false
-        assertEquals("", runCatching { raw(port, requestOf(port, "GET /a")) }.getOrDefault(""))
+        repeat(2) {
+            assertEquals("", runCatching { raw(port, requestOf(port, "GET /a")) }.getOrDefault(""))
+        }
+        assertEquals(1, warnings.all().size)
         assertEquals(emptyList(), a.requests)
     }
 

@@ -24,15 +24,16 @@ internal class Origin(
 ) {
     /**
      * Sends [request], without the headers [dropped], and gives the response to [answer], with the
-     * URL that it asked for.
+     * URL that it asked for. With [part], it asks for these bytes, and not for those of [request].
      */
     suspend fun load(
         request: LocalRequest,
         dropped: Set<String> = emptySet(),
+        part: RequestByteRange? = null,
         answer: suspend (url: String, response: HttpResponse) -> Unit,
     ) {
         val url = request.url.toString()
-        val range = rangeOf(request.headers).takeUnless { HttpHeaders.Range in dropped }
+        val range = part ?: rangeOf(request.headers).takeUnless { HttpHeaders.Range in dropped }
         val own = setup()?.setUp(HttpRequestSetupContext(url, null, range))
         val sentUrl = own?.url ?: url
         client
@@ -50,6 +51,7 @@ internal class Origin(
                     remove(HttpHeaders.ContentType)
                     // The app's too: its function does not know what the request is for.
                     dropped.forEach(::remove)
+                    part?.let { set(HttpHeaders.Range, "bytes=${it.start}-${it.end ?: ""}") }
                 }
             }
             .execute { answer(sentUrl, it) }

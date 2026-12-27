@@ -82,6 +82,7 @@ class ProxyP2PEngineTest {
             "/live/media.m3u8" -> respond(LIVE)
             "/0.ts",
             "/other.ts" -> answerSegment()
+            "/cut.ts" -> answerCut()
             "/ranges.ts" -> {
                 val range = assertNotNull(request.headers["Range"]).substringAfter('=').split('-')
                 val part = segment.copyOfRange(range[0].toInt(), range[1].toInt() + 1)
@@ -90,6 +91,21 @@ class ProxyP2PEngineTest {
             }
             else -> respond(status = 404)
         }
+    }
+
+    // Each time a part of the file, and then a cut. The second answer has other bytes.
+    private suspend fun Exchange.answerCut() {
+        val range = request.headers["Range"]?.substringAfter('=')?.split('-')
+        val isWrong = requests.count { it.path == "/cut.ts" && isPlayers(it) } == 2
+        val from = range?.first()?.toInt()?.takeUnless { isWrong } ?: 0
+        val to = range?.last()?.toIntOrNull()?.plus(1) ?: segment.size
+        val part = segment.copyOfRange(from, to)
+        val name = "Content-Range" to "bytes $from-${to - 1}/${segment.size}"
+        start(if (range == null) 200 else 206, listOf("Content-Length" to "${part.size}", name))
+        val size = minOf(part.size, CUT_BYTES)
+        write(part.copyOfRange(0, size))
+        delay(CUT_WAIT_MS)
+        if (size < part.size) cut()
     }
 
     private suspend fun Exchange.answerSegment() {
@@ -203,6 +219,30 @@ class ProxyP2PEngineTest {
         val part = get(media.sibling("ranges.ts"), mapOf("Range" to "bytes=1000-1999"))
         assertEquals(206, part.status)
         assertContentEquals(segment.copyOfRange(1000, 2000), part.body)
+    }
+
+    // The player cannot ask for the rest: the response has no length.
+    @Test
+    fun theServerAsksForTheRestOfABodyThatTheOriginCuts() {
+        isForAppOnly = true
+        val media = play()
+        val whole = get(media.sibling("cut.ts"))
+        assertEquals(200, whole.status)
+        assertContentEquals(segment, whole.body)
+        val part = get(media.sibling("cut.ts"), mapOf("Range" to "bytes=1000-150999"))
+        assertEquals(206, part.status)
+        assertContentEquals(segment.copyOfRange(1000, 151_000), part.body)
+        assertEquals(
+            listOf(
+                null,
+                "bytes=80000-",
+                "bytes=80000-",
+                "bytes=160000-",
+                "bytes=1000-150999",
+                "bytes=81000-150999",
+            ),
+            requests.filter { it.path == "/cut.ts" && isPlayers(it) }.map { it.headers["Range"] },
+        )
     }
 
     @Test
@@ -348,6 +388,10 @@ class ProxyP2PEngineTest {
     }
 
     private companion object {
+        const val CUT_BYTES = 80_000
+        // So that the server has the bytes before the cut.
+        const val CUT_WAIT_MS = 100L
+
         const val MASTER = "#EXTM3U\n#EXT-X-STREAM-INF:BANDWIDTH=1280000\nmedia.m3u8\n"
         const val QUERY_MASTER =
             "#EXTM3U\n#EXT-X-DEFINE:QUERYPARAM=\"token\"\n" +
@@ -355,7 +399,8 @@ class ProxyP2PEngineTest {
         const val MEDIA =
             "#EXTM3U\n#EXT-X-VERSION:7\n#EXT-X-TARGETDURATION:4\n#EXT-X-MEDIA-SEQUENCE:0\n" +
                 "#EXT-X-PLAYLIST-TYPE:VOD\n#EXTINF:4.0,\n0.ts\n#EXTINF:4.0,\nmissing.ts\n" +
-                "#EXTINF:4.0,\n#EXT-X-BYTERANGE:1000@1000\nranges.ts\n#EXT-X-ENDLIST\n"
+                "#EXTINF:4.0,\n#EXT-X-BYTERANGE:1000@1000\nranges.ts\n#EXTINF:4.0,\ncut.ts\n" +
+                "#EXTINF:4.0,\n#EXT-X-BYTERANGE:150000@1000\ncut.ts\n#EXT-X-ENDLIST\n"
         const val LIVE_MASTER = "#EXTM3U\n#EXT-X-STREAM-INF:BANDWIDTH=1280000\nlive/media.m3u8\n"
         val LIVE =
             "#EXTM3U\n#EXT-X-VERSION:3\n#EXT-X-TARGETDURATION:4\n#EXT-X-MEDIA-SEQUENCE:100\n" +
