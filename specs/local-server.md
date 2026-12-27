@@ -193,8 +193,11 @@ a URL, such as the host, and URLs that the server does not rewrite can use it
 too.
 
 The server reads the variables that the core reads: those with `NAME` and
-`VALUE` in the same playlist. With another one (`IMPORT` or `QUERYPARAM`), the
-core does not know the segment's URL, and a rewrite would give no P2P.
+`VALUE` in the same playlist, where a value can use the variables before it. With
+another one (`IMPORT` or `QUERYPARAM`), the core does not know the segment's URL,
+and a rewrite would give no P2P. A URL with such a variable in its host stays as
+it is: only the player knows its origin. A variant's URL that uses one is not
+found as a playlist, so that variant plays with no P2P.
 
 ### Content steering
 
@@ -289,6 +292,8 @@ redirect of anything else needs no note.
 - **One note for each first URL.** A live playlist can redirect at each refresh,
   each time to a URL with a new token. The new URL replaces the one in the note,
   so there are never more notes than playlists.
+- **One note for each latest URL.** Two playlists can lead to the same URL, such as
+  in a break. The note of the one that redirected last stays.
 - **A chain has one note.** When A leads to B, and B to C, the note is from A to
   C: the server finds that B came from A.
 - **Both URLs are compared as every playlist's** ("Which requests are for a
