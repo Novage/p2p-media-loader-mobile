@@ -16,6 +16,8 @@ struct Totals {
     var delay: Double?
     var height = 0
     var state = "stopped"
+    /// AirPlay of the video itself. Mirroring of the screen does not count.
+    var isAirPlay = false
 }
 
 /// Plays one stream after another in one AVPlayer, with the library or without it.
@@ -37,6 +39,14 @@ final class Playback: ObservableObject {
     private var seconds = 0
     private var stallObserver: NSObjectProtocol?
     private var statusObserver: NSKeyValueObservation?
+    private var airPlayObserver: NSKeyValueObservation?
+
+    init() {
+        airPlayObserver = player.observe(\.isExternalPlaybackActive) { [weak self] player, _ in
+            let isActive = player.isExternalPlaybackActive
+            DispatchQueue.main.async { self?.note("AirPlay video \(isActive ? "on" : "off")") }
+        }
+    }
 
     func play() {
         stop()
@@ -164,6 +174,7 @@ extension Playback {
         // The playlist names the time of each segment; a VOD has none, or an old one.
         counted.delay = item.duration.isIndefinite
             ? item.currentDate().map { Date().timeIntervalSince($0) } : nil
+        counted.isAirPlay = player.isExternalPlaybackActive
         switch player.timeControlStatus {
         case .playing: counted.state = "plays"
         case .paused: counted.state = "paused"

@@ -79,6 +79,12 @@ server and a live stream that has separate audio. On iOS none of them is:
   stays as it is.
 - **Live delay.** An offset that is set during the playback moves the player with
   no seek and no stall.
+- **AirPlay video.** With the local URL, the Mac loads the segments and passes them
+  to the TV, and P2P works in both directions. With the public URL of the origin,
+  the TV loads the stream itself, and the Mac loads almost nothing. The position
+  starts near 0 again when AirPlay starts. If an iPhone does not pass on a local
+  URL, the app needs the real one while `isExternalPlaybackActive` is true, with no
+  P2P.
 
 **Not tested on any platform: content steering.** What AVPlayer does when a
 steering server names a new host.

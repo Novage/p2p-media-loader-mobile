@@ -46,6 +46,7 @@ struct DemoView: View {
             row("Buffer", String(format: "%.1f s", totals.buffer))
             row("Behind live", totals.delay.map { String(format: "%.1f s", $0) } ?? "–")
             row("Stalls", "\(totals.stalls)")
+            row("AirPlay video", totals.isAirPlay ? "on" : "off")
             Divider()
             row("From HTTP", totals.hasCore ? size(totals.http) : "–")
             row("From peers", totals.hasCore ? size(totals.p2p) : "–")
