@@ -85,6 +85,7 @@ kotlin {
             implementation(project(":native"))
             implementation(libs.ktor.client.okhttp)
         }
+        appleMain.dependencies { implementation(libs.ktor.client.darwin) }
         commonTest.dependencies {
             implementation(kotlin("test"))
             implementation(project(":testing"))

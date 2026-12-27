@@ -336,6 +336,20 @@ task, so JS gets it on the engine thread, after the tasks before it.
   response of any status is a response. The engine for Kotlin delivers the
   events only while its native engine exists, under the lock that the free
   takes.
+- **On iOS and macOS** the client is Ktor's `Darwin` engine over an
+  `NSURLSession` of its own, which keeps nothing on the disk and has no
+  cookies and no cache. What differs: the 30 s with no bytes also limit the
+  connection, which has no limit of its own there (the core stops a request
+  that has no byte after 10 s); a cancel stops a read at once; up to 6
+  connections are open to one host, each until its body ends; Apple adds
+  `Accept-Language`, with the languages of the user; and a compressed body
+  arrives decoded and with no length, also when the request did not ask for
+  it.
+- **A header that Ktor refuses**, such as a name with a space, fails the
+  request on iOS and macOS. Ktor throws there in a call from Apple's code,
+  which would end the app, so our delegate of the session checks the headers
+  first (`HeaderCheck` in `SharedHttpClient.apple.kt`). On Android such a
+  response passes.
 - **Cleartext HTTP** follows the app's network security config: from
   `targetSdk` 28 on, Android refuses it unless the app allows it, and the
   request fails as a network error. The library's manifest asks only for
@@ -368,6 +382,11 @@ send a close frame of any code.
   Ktor then sends a close frame (code 1011, or 1000, as its cancel goes),
   also after a handshake that was still running, and on Android OkHttp waits
   up to 60 s for the server's answer.
+
+- **On iOS and macOS** the socket is an `NSURLSessionWebSocketTask`. The time
+  with no bytes does not count once it is open. A `close()` gives JS its
+  `close` event at once, with JS's own code, and does not wait for the
+  server's answer.
 
 Both clients run over OkHttp 5 on Android, which needs API 37: apps that use
 the library compile against Android API 37 or later (`minCompileSdk`).

@@ -4,6 +4,7 @@ import com.novage.p2pml.testing.Exchange
 import com.novage.p2pml.testing.TestQueue
 import com.novage.p2pml.testing.TestServer
 import com.novage.p2pml.testing.echo
+import io.ktor.client.HttpClient
 import io.ktor.websocket.CloseReason
 import io.ktor.websocket.WebSocketSession
 import io.ktor.websocket.close
@@ -24,17 +25,22 @@ class WsBridgeTest {
     private val engineThread = EventThread()
     private val events = RecordedWsEvents()
 
-    private val bridge =
+    // A client of a test's own, in place of the shared one; stop() closes it.
+    private var ownClient: HttpClient? = null
+
+    private val bridge by lazy {
         WsBridge(
-            { SharedHttpClient.client },
+            { ownClient ?: SharedHttpClient.client },
             "test-agent",
             events,
             onEngine = { engineThread.execute(it) },
         )
+    }
 
     @AfterTest
     fun stop() {
         bridge.close()
+        ownClient?.close()
         engineThread.close()
         server.close()
     }
@@ -159,8 +165,20 @@ class WsBridgeTest {
         assertNull(events.queue.nextOrNull(WAIT))
     }
 
+    // A tracker can be silent for minutes: the read timeout does not count the time between frames.
+    @Test
+    fun aSilentSocketOutlivesTheReadTimeout() {
+        ownClient = newHttpClient(SHORT_TIMEOUT)
+        open()
+        events.next()
+        assertNull(events.queue.nextOrNull(SHORT_TIMEOUT * 3))
+        engineThread.run { bridge.send(1, false, "still".encodeToByteArray()) }
+        assertEquals("text still", events.next())
+    }
+
     private companion object {
         const val CLOSE_CODE = 4000
+        val SHORT_TIMEOUT = 500.milliseconds
         val WAIT = 300.milliseconds
     }
 }

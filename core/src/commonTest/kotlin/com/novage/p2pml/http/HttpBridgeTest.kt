@@ -11,6 +11,7 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.milliseconds
+import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
 
@@ -21,9 +22,11 @@ class HttpBridgeTest {
     private val engineThread = EventThread()
     private val events = RecordedEvents()
 
+    private var client = SharedHttpClient.client
+
     private val bridge =
         HttpBridge(
-            { SharedHttpClient.client },
+            { client },
             events,
             onEngine = { engineThread.execute(it) },
         )
@@ -134,6 +137,15 @@ class HttpBridgeTest {
     }
 
     @Test
+    fun aRequestWithNoBytesFailsAfterTheReadTimeout() {
+        client = newHttpClient(SHORT_TIMEOUT)
+        answer = { awaitCancellation() }
+        start(server.url("/silent"))
+        assertEquals(listOf("fail"), events.all())
+        client.close()
+    }
+
+    @Test
     fun aRefusedConnectionIsAFailure() {
         val url = server.url("/a")
         server.close()
@@ -149,6 +161,7 @@ class HttpBridgeTest {
         const val CUT_BYTES = 1024
         const val SLOW_BYTES = 1024
         val PERIOD = 20.milliseconds
+        val SHORT_TIMEOUT = 500.milliseconds
         const val OK = 200
         const val PARTIAL_CONTENT = 206
         const val FOUND = 302

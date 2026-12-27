@@ -1,0 +1,51 @@
+package com.novage.p2pml.http
+
+import com.novage.p2pml.testing.TestServer
+import io.ktor.client.request.get
+import io.ktor.client.statement.bodyAsText
+import io.ktor.http.contentLength
+import kotlin.io.encoding.Base64
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
+import kotlin.test.assertNull
+import kotlinx.coroutines.runBlocking
+import kotlinx.io.IOException
+
+// What differs in Apple's client. The rest of its rules are in HttpBridgeTest and WsBridgeTest.
+class AppleHttpClientTest {
+    // Without the check of the headers, the whole process ends here.
+    @Test
+    fun aHeaderThatKtorRefusesFailsOnlyTheRequest() {
+        val server = TestServer {
+            when (request.path) {
+                "/name" -> respond("x", headers = listOf("X Odd" to "1"))
+                "/value" -> respond("x", headers = listOf("X-Odd" to "a\u0001b"))
+                else -> respond("fine")
+            }
+        }
+        server.use {
+            runBlocking {
+                for (path in listOf("/name", "/value")) {
+                    assertFailsWith<IOException>(path) { SharedHttpClient.client.get(it.url(path)) }
+                }
+                assertEquals("fine", SharedHttpClient.client.get(it.url("/")).bodyAsText())
+            }
+        }
+    }
+
+    // Apple's client decodes it whatever the request asked for, and Ktor removes the length, which
+    // is not the body's.
+    @Test
+    fun aCompressedBodyArrivesDecodedAndWithNoLength() {
+        val hello = Base64.decode("H4sIAAAAAAAA/8tIzcnJBwCGphA2BQAAAA==")
+        TestServer { respond(hello, headers = listOf("Content-Encoding" to "gzip")) }
+            .use {
+                runBlocking {
+                    val response = SharedHttpClient.client.get(it.url("/"))
+                    assertEquals("hello", response.bodyAsText())
+                    assertNull(response.contentLength())
+                }
+            }
+    }
+}
