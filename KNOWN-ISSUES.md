@@ -127,6 +127,10 @@ that describes the behaviour, not here.
   refuses the request, and many web servers do too. With `%20` in the playlist, it
   plays. AVPlayer also refuses an initialization segment whose URL has letters
   that are not ASCII, with or without this library.
+- **AVPlayer gives less P2P on a live stream that has just started.** The core's
+  delay grows with the playlist, but `AVPlayerAdapter` places the player once,
+  because each new place is a jump in the picture. A viewer who joins in the first
+  minute stays near the live edge, with few segments left to peers.
 - **The first segment of a file with byte ranges can give no P2P in AVPlayer.**
   AVPlayer joins the requests for the initialization segment and for the first
   segment when one follows the other in the file. The core does not know this

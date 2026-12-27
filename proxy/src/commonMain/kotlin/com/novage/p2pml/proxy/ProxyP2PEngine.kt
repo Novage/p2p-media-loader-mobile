@@ -50,8 +50,8 @@ public fun interface PlayerAdapter {
      * Places the player in a live stream: how far behind the live edge it plays, and how much it
      * buffers. Called when the core has the values, and at each change; never for a stream that is
      * not live. A player with no such settings leaves it out: it plays, with less P2P. An app that
-     * plays one stream after another in one player removes these settings itself. A change can be
-     * small: a player that jumps at each one leaves out a change below one segment.
+     * plays one stream after another in one player removes these settings itself. While a playlist
+     * grows, the delay grows with it: a player that jumps at each change is placed once.
      */
     public fun setLiveDelay(delay: LiveDelay) {}
 }

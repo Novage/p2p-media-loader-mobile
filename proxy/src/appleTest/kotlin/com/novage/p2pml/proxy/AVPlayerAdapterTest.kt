@@ -118,13 +118,12 @@ class AVPlayerAdapterTest {
     }
 
     @Test
-    fun aSmallChangeDoesNotMoveThePlayer() {
+    fun aChangeOfTheDelayDoesNotMoveThePlayer() {
         val item = play("$base/live.m3u8")
         adapter.setLiveDelay(delay(16.0))
-        adapter.setLiveDelay(delay(19.0))
-        assertEquals(16.0, item.offset, NEAR)
         adapter.setLiveDelay(delay(20.0))
-        assertEquals(20.0, item.offset, NEAR)
+        waitUntil("plays") { adapter.playbackState().rate == 1.0 }
+        assertEquals(16.0, item.offset, NEAR)
         assertEquals(16.0, item.preferredForwardBufferDuration)
     }
 
@@ -147,7 +146,8 @@ class AVPlayerAdapterTest {
         item.configuredTimeOffsetFromLive = CMTimeMakeWithSeconds(24.0, 1000)
         item.preferredForwardBufferDuration = 5.0
         player.replaceCurrentItemWithPlayerItem(item)
-        adapter.setLiveDelay(delay(16.0))
+        // One of the core's own values is the same as the app's.
+        for (seconds in listOf(9.0, 16.0)) adapter.setLiveDelay(delay(seconds))
         assertEquals(24.0, item.offset, NEAR)
         assertEquals(5.0, item.preferredForwardBufferDuration)
     }
