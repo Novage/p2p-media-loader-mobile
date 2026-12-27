@@ -3,6 +3,7 @@ package com.novage.p2pml.testing
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.channels.onFailure
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import kotlinx.coroutines.withTimeoutOrNull
@@ -28,5 +29,14 @@ class TestQueue<T> {
     }
 
     /** What came until now, without a wait. */
-    fun all(): List<T> = generateSequence { values.tryReceive().getOrNull() }.toList()
+    fun all(): List<T> = buildList {
+        while (true) add(
+            values
+                .tryReceive()
+                .onFailure {
+                    return@buildList
+                }
+                .getOrThrow()
+        )
+    }
 }

@@ -439,10 +439,10 @@ engine.close()
 
 **Where the server cannot run, the player plays without P2P.** `localUrl` is then
 the real `manifestUrl`, and the app does nothing special. This is so with no
-native code (32-bit x86), on iOS ([KNOWN-ISSUES.md](../KNOWN-ISSUES.md)), for a
-URL that is not `http` or `https`, when the ports do not open, after `close()`
-of the engine, and on a network whose proxy settings send the requests to
-`127.0.0.1` to the proxy too (a Wi-Fi with a proxy and an empty bypass list). The engine does not call the adapter then.
+native code (32-bit x86), for a URL that is not `http` or `https`, when the ports
+do not open, after `close()` of the engine, and on a network whose proxy settings
+send the requests to `127.0.0.1` to the proxy too (a Wi-Fi with a proxy and an
+empty bypass list). The engine does not call the adapter then.
 
 `openStream` gives an object, not the URL alone, so that what belongs to a
 stream has a place, and a later addition does not change the call.
@@ -580,6 +580,12 @@ leaves out, and it gets no range for such a request.
 come, except for a manifest and a redirect (above), the headers of one
 connection, `Set-Cookie`, `Alt-Svc` and `Content-Security-Policy`, and the headers
 for web pages ("Who can use the ports").
+
+**On iOS and macOS** Apple's client changes three things. A compressed body
+reaches the player decoded, with no `Content-Encoding` and no length. An answer
+with a header that is not correct, such as a name with a space, becomes a 502
+([engine.md](engine.md)). And the whole body is in memory when the network is
+faster than the player ([KNOWN-ISSUES.md](../KNOWN-ISSUES.md)).
 
 **When there is no answer,** such as when the network fails or the app's function
 throws, the player gets a 502, and the log says why. The player then does what it

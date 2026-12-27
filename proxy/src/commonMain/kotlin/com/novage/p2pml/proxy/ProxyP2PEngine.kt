@@ -141,12 +141,12 @@ internal constructor(
      * player.
      *
      * Where the local server cannot run, `localUrl` is [manifestUrl], and the player plays without
-     * P2P: on 32-bit x86 and on iOS (KNOWN-ISSUES.md), for a URL that is not `http` or `https`, on
-     * a network whose proxy also takes the requests to `127.0.0.1`, and after [close]. When the
-     * device moves to such a network later, the app opens the stream again.
+     * P2P: on 32-bit x86 (KNOWN-ISSUES.md), for a URL that is not `http` or `https`, on a network
+     * whose proxy also takes the requests to `127.0.0.1`, and after [close]. When the device moves
+     * to such a network later, the app opens the stream again.
      *
-     * @throws IllegalStateException on a thread with no event loop (a `Looper` on Android): the
-     *   engine calls [adapter] on this thread.
+     * @throws IllegalStateException on a thread with no event loop (on Android, a `Looper`; on iOS,
+     *   only the main thread has one): the engine calls [adapter] on this thread.
      */
     @Throws(IllegalStateException::class)
     public fun openStream(manifestUrl: String, adapter: PlayerAdapter): ProxyStream {
@@ -165,13 +165,12 @@ internal constructor(
         adapter: PlayerAdapter,
         caller: CoroutineDispatcher,
     ): ProxyStream? {
-        val client = sharedHttpClient()
         val url = httpUrlOf(manifestUrl)
-        if (check == null || client == null || url == null) return null
+        if (check == null || url == null) return null
         val opened = StreamSession(core, adapter, caller)
         return try {
             if (!isLocalhostReachable()) error("The network's proxy takes its requests")
-            val local = opened.open(url, check, Origin(client) { setup })
+            val local = opened.open(url, check, Origin(sharedHttpClient()) { setup })
             session = opened
             ProxyStream(local) {
                 // The engine keeps no player of a stream that is closed.

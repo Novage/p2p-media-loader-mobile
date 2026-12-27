@@ -5,12 +5,17 @@ import com.novage.p2pml.core.HttpRequestSetup
 import com.novage.p2pml.core.HttpRequestSetupContext
 import com.novage.p2pml.core.RequestByteRange
 import com.novage.p2pml.internal.sharedHttpClient
+import com.novage.p2pml.testing.Exchange
+import com.novage.p2pml.testing.TestConnection
+import com.novage.p2pml.testing.TestQueue
+import com.novage.p2pml.testing.TestServer
+import com.novage.p2pml.testing.awaitClosed
+import com.novage.p2pml.testing.get
+import com.novage.p2pml.testing.gzip
+import com.novage.p2pml.testing.isApple
+import com.novage.p2pml.testing.requestOf
 import io.ktor.http.HttpStatusCode
-import java.net.Socket
-import java.net.URL
-import java.util.concurrent.CopyOnWriteArrayList
-import java.util.concurrent.CountDownLatch
-import java.util.concurrent.TimeUnit
+import io.ktor.http.Url
 import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertContentEquals
@@ -19,32 +24,31 @@ import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import kotlin.time.Duration.Companion.milliseconds
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.IO
 import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.job
 import kotlinx.coroutines.runBlocking
-import mockwebserver3.Dispatcher
-import mockwebserver3.MockResponse
-import mockwebserver3.MockWebServer
-import mockwebserver3.RecordedRequest
-import mockwebserver3.SocketEffect
-import okio.Buffer
 
 // Real sockets: a player, the local server, and two origins. The numbers are HTTP statuses.
 @Suppress("TooManyFunctions", "MagicNumber")
 class StreamServerTest {
-    private val responses = HashMap<String, MockResponse>()
+    private val answers = HashMap<String, suspend Exchange.() -> Unit>()
     private val a = newOrigin()
     private val b = newOrigin()
     private val aUrl = "http://127.0.0.1:${a.port}"
     private val bUrl = "http://127.0.0.1:${b.port}"
 
     // What the core gets, and the segments that it has.
-    private val playlists = CopyOnWriteArrayList<List<String?>>()
+    private val playlists = TestQueue<List<String?>>()
     private var segment: suspend (LocalRequest, LocalResponse) -> Boolean = { _, _ -> false }
     private val core =
         object : StreamCore {
             override suspend fun takePlaylist(url: String, requestedUrl: String?, text: String) {
-                playlists += listOf(url, requestedUrl, text)
+                playlists.put(listOf(url, requestedUrl, text))
             }
 
             override suspend fun answerSegment(
@@ -54,21 +58,15 @@ class StreamServerTest {
             ) = segment(request, response)
         }
 
-    private val warnings = CopyOnWriteArrayList<String>()
+    private val warnings = TestQueue<String>()
     private var setup: HttpRequestSetup? = null
     private var isOwn = true
     private var server: StreamServer? = null
 
-    private fun newOrigin() =
-        MockWebServer().apply {
-            dispatcher =
-                object : Dispatcher() {
-                    override fun dispatch(request: RecordedRequest) =
-                        responses[request.target.substringBefore('?')]
-                            ?: MockResponse.Builder().code(404).body("none").build()
-                }
-            start()
-        }
+    private fun newOrigin() = TestServer {
+        val answer = answers[request.path]
+        if (answer == null) respond("none", 404) else answer()
+    }
 
     @AfterTest
     fun close() {
@@ -80,20 +78,21 @@ class StreamServerTest {
     private fun answer(
         path: String,
         body: String = "",
-        build: MockResponse.Builder.() -> Unit = {},
+        status: Int = 200,
+        headers: List<Pair<String, String>> = emptyList(),
     ) {
-        responses[path] = MockResponse.Builder().body(body).apply(build).build()
+        answers[path] = { respond(body, status, headers) }
     }
 
     private fun open(url: String): String {
         val opened =
             StreamServer(
                 assertNotNull(httpUrlOf(url)),
-                Origin(assertNotNull(sharedHttpClient())) { setup },
+                Origin(sharedHttpClient()) { setup },
                 core,
                 { _, _, _ -> isOwn },
                 @Suppress("InjectDispatcher") Dispatchers.IO,
-                warnings::add,
+                { warnings.put(it) },
             )
         server = opened
         return runBlocking { opened.open() }
@@ -103,11 +102,13 @@ class StreamServerTest {
     fun aStreamOfTwoOriginsStaysOnTheServer() {
         val master = "#EXTM3U\n#EXT-X-STREAM-INF:BANDWIDTH=1\n$bUrl/hd/index.m3u8?t=1\n"
         val media = "#EXTM3U\n#EXTINF:4,\n1.ts\n#EXTINF:4,\n$aUrl/2.ts\n"
-        answer("/master.m3u8", master) {
-            addHeader("Content-Type", "application/x-mpegURL")
-            addHeader("ETag", "\"1\"")
-            addHeader("Cache-Control", "max-age=60")
-        }
+        val headers =
+            listOf(
+                "Content-Type" to "application/x-mpegURL",
+                "ETag" to "\"1\"",
+                "Cache-Control" to "max-age=60",
+            )
+        answer("/master.m3u8", master, headers = headers)
         answer("/hd/index.m3u8", media)
         answer("/hd/1.ts", "one")
         answer("/2.ts", "two")
@@ -122,36 +123,37 @@ class StreamServerTest {
         val variant = given.text.lines()[2]
         assertEquals(master.replace("$bUrl/hd/index.m3u8?t=1", variant), given.text)
         assertTrue(variant.endsWith("/hd/index.m3u8?t=1") && !variant.startsWith(bUrl), variant)
-        val asked = a.takeRequest()
+        val asked = a.requests.single()
         assertNull(asked.headers["Range"])
         assertNull(asked.headers["If-None-Match"])
 
         // A refresh of low-latency HLS: the origin gets its parameter, and the core does not.
         val lines = get("$variant&_HLS_msn=5").text.lines()
-        assertEquals("/hd/index.m3u8?t=1&_HLS_msn=5", b.takeRequest().target)
-        assertEquals("one", get(URL(URL(variant), lines[2]).toString()).text)
+        assertEquals("/hd/index.m3u8?t=1&_HLS_msn=5", b.requests.single().target)
+        assertEquals("one", get(variant.sibling(lines[2])).text)
         assertEquals("two", get(lines[4]).text)
         assertEquals(
             listOf<List<String?>>(
                 listOf("$aUrl/master.m3u8?token=x", null, master),
                 listOf("$bUrl/hd/index.m3u8?t=1", null, media),
             ),
-            playlists.toList(),
+            playlists.all(),
         )
     }
 
     @Test
     fun aRequestThatTheCoreDoesNotTakeIsTheOriginsOwn() {
         val local = open("$aUrl/master.m3u8").substringBefore("/master")
-        answer("/init.mp4", "0123") {
-            code(206)
-            addHeader("Content-Range", "bytes 0-3/9")
-            addHeader("ETag", "\"1\"")
-            addHeader("Set-Cookie", "a=b")
-            addHeader("Access-Control-Allow-Origin", "*")
-            addHeader("Connection", "X-Hop")
-            addHeader("X-Hop", "1")
-        }
+        val headers =
+            listOf(
+                "Content-Range" to "bytes 0-3/9",
+                "ETag" to "\"1\"",
+                "Set-Cookie" to "a=b",
+                "Access-Control-Allow-Origin" to "*",
+                "Connection" to "X-Hop",
+                "X-Hop" to "1",
+            )
+        answer("/init.mp4", "0123", 206, headers)
         val sent =
             mapOf(
                 "Range" to "bytes=0-3",
@@ -169,7 +171,7 @@ class StreamServerTest {
         for (name in listOf("Set-Cookie", "Access-Control-Allow-Origin", "X-Hop")) {
             assertNull(part[name], name)
         }
-        val request = a.takeRequest()
+        val request = a.requests.single()
         assertEquals("/init.mp4?a=b&c", request.target)
         assertEquals("bytes=0-3", request.headers["Range"])
         assertEquals("https://app", request.headers["Referer"])
@@ -178,29 +180,29 @@ class StreamServerTest {
         assertEquals("identity", request.headers["Accept-Encoding"])
         assertEquals("127.0.0.1:${a.port}", request.headers["Host"])
         assertNull(request.headers["Cookie"])
-        assertTrue(playlists.isEmpty())
+        assertEquals(emptyList(), playlists.all())
 
-        answer("/size") { setHeader("Content-Length", "4") }
+        answer("/size", "four")
         val head = get("$local/size", method = "HEAD")
         assertEquals("4", head["Content-Length"])
-        assertEquals("HEAD", a.takeRequest().method)
+        assertEquals("HEAD", a.requests.last().method)
 
         assertEquals("none", get("$local/missing").also { assertEquals(404, it.status) }.text)
 
-        answer("/zipped", "") {
-            addHeader("Content-Encoding", "gzip")
-            body(Buffer().writeUtf8("as sent"))
-        }
+        val packed = gzip("text".encodeToByteArray())
+        answers["/zipped"] = { respond(packed, headers = listOf("Content-Encoding" to "gzip")) }
         val zipped = get("$local/zipped", mapOf("Accept-Encoding" to "gzip"))
-        assertEquals("gzip", zipped["Content-Encoding"])
-        assertEquals("as sent", zipped.text)
+        // Apple's client gives it decoded, whatever the request asked for.
+        assertEquals(if (isApple) null else "gzip", zipped["Content-Encoding"])
+        assertContentEquals(if (isApple) "text".encodeToByteArray() else packed, zipped.body)
 
-        responses["/chunks"] = MockResponse.Builder().chunkedBody("in chunks", 2).build()
-        assertEquals("in chunks", get("$local/chunks").text)
-        answer("/unchanged") {
-            code(304)
-            removeHeader("Content-Length")
+        answers["/chunks"] = {
+            start(200, listOf(CHUNKED))
+            for (part in "in chunks".chunked(2)) writeChunk(part)
+            writeChunk("")
         }
+        assertEquals("in chunks", get("$local/chunks").text)
+        answers["/unchanged"] = { start(304, emptyList()) }
         assertEquals(304, get("$local/unchanged").status)
         // With a body, the next answer would be wrong.
         assertEquals("in chunks", get("$local/chunks").text)
@@ -208,20 +210,15 @@ class StreamServerTest {
 
     @Test
     fun aRedirectGoesToThePlayerAndTheCoreKnowsTheFirstUrl() {
-        answer("/live/master.m3u8") {
-            code(301)
-            addHeader("Location", "../cdn/master.m3u8?u=1")
-            addHeader("Cache-Control", "max-age=60")
-        }
-        answer("/cdn/master.m3u8") {
-            code(307)
-            addHeader("Location", "$bUrl/master.m3u8")
-        }
+        val moved = listOf("Location" to "../cdn/master.m3u8?u=1", "Cache-Control" to "max-age=60")
+        answer("/live/master.m3u8", status = 301, headers = moved)
+        answer(
+            "/cdn/master.m3u8",
+            status = 307,
+            headers = listOf("Location" to "$bUrl/master.m3u8"),
+        )
         answer("/master.m3u8", PLAYLIST)
-        answer("/1.ts") {
-            code(302)
-            addHeader("Location", "/2.ts")
-        }
+        answer("/1.ts", status = 302, headers = listOf("Location" to "/2.ts"))
         val local = open("$aUrl/live/master.m3u8")
         val first = get("$local?_HLS_msn=5")
         assertEquals(302, first.status)
@@ -233,16 +230,16 @@ class StreamServerTest {
         assertEquals(PLAYLIST, get(second).text)
         assertEquals(
             listOf<List<String?>>(listOf("$bUrl/master.m3u8", "$aUrl/live/master.m3u8", PLAYLIST)),
-            playlists.toList(),
+            playlists.all(),
         )
         assertEquals("$port/2.ts", get("$port/1.ts")["Location"])
     }
 
     @Test
     fun theAppSetsUpEachRequest() {
-        val contexts = CopyOnWriteArrayList<HttpRequestSetupContext>()
+        val contexts = TestQueue<HttpRequestSetupContext>()
         setup = HttpRequestSetup { context ->
-            contexts += context
+            contexts.put(context)
             check(!context.segmentUrl.endsWith("/fails")) { "no token" }
             HttpRequest(
                 context.segmentUrl.replace(aUrl, bUrl) + "?signed",
@@ -250,63 +247,71 @@ class StreamServerTest {
             )
         }
         answer("/master.m3u8", PLAYLIST)
-        answer("/moved") {
-            code(302)
-            addHeader("Location", "next")
-        }
+        answer("/moved", status = 302, headers = listOf("Location" to "next"))
         val local = open("$aUrl/master.m3u8")
         assertEquals(PLAYLIST, get(local, mapOf("User-Agent" to "player")).text)
-        val request = b.takeRequest()
+        val request = b.requests.single()
         assertEquals("/master.m3u8?signed", request.target)
         assertEquals("t", request.headers["X-Token"])
-        assertEquals(listOf("app"), request.headers.values("User-Agent"))
+        assertEquals(listOf("app"), request.headers.getAll("User-Agent"))
         // The core knows the player's URL, not the signed one.
-        assertEquals("$aUrl/master.m3u8", playlists.single().first())
+        assertEquals("$aUrl/master.m3u8", playlists.all().single().first())
 
         val port = local.substringBefore("/master")
         get("$port/a.key", mapOf("Range" to "bytes=5-"))
         assertEquals(
             HttpRequestSetupContext("$aUrl/a.key", null, RequestByteRange(5, null)),
-            contexts.last(),
+            contexts.all().last(),
         )
         // A relative redirect of the host that the app chose.
         val moved = assertNotNull(get("$port/moved")["Location"])
         assertTrue(moved.endsWith("/next") && !moved.startsWith("$port/"), moved)
         assertEquals(502, get("$port/fails").status)
-        assertTrue(warnings.single().endsWith("no token"), warnings.single())
-        assertEquals(0, a.requestCount)
+        val warning = warnings.all().single()
+        assertTrue(warning.endsWith("no token"), warning)
+        assertEquals(emptyList(), a.requests)
     }
 
     @Test
     fun whatIsNotAPlaylistPassesAsItIs() {
-        answer("/manifest", "<MPD>$bUrl</MPD>") {
-            addHeader("ETag", "\"1\"")
-            // Not a correct name, but an origin can send it.
-            addHeaderLenient("X-Cache(edge)", "hit")
-        }
+        answer("/manifest", "<MPD>$bUrl</MPD>", headers = listOf("ETag" to "\"1\""))
         val local = open("$aUrl/manifest")
         val mpd = get(local)
         assertEquals("<MPD>$bUrl</MPD>", mpd.text)
         assertEquals("\"1\"", mpd["ETag"])
-        assertEquals("hit", mpd["X-Cache(edge)"])
-        answer("/manifest", "#EXTM3U\n$bUrl/a.ts") { code(503) }
+        answer("/manifest", "#EXTM3U\n$bUrl/a.ts", 503)
         val error = get(local)
         assertEquals(503, error.status)
         assertEquals("#EXTM3U\n$bUrl/a.ts", error.text)
-        assertTrue(playlists.isEmpty())
+        assertEquals(emptyList(), playlists.all())
         // The player gets the start of a film before its end.
-        answer("/manifest", "x".repeat(LONG)) { breakOff() }
+        answers["/manifest"] = { breakOff() }
         assertBreaksOff(local)
+    }
+
+    @Test
+    fun aHeaderNameThatIsNotCorrectCostsOneAnswerAtMost() {
+        answer("/odd", "x", headers = listOf("X-Cache(edge)" to "hit"))
+        val local = open("$aUrl/master.m3u8").substringBefore("/master")
+        // Ktor refuses it on Apple platforms: see ResponseCheck of :core.
+        val odd = get("$local/odd")
+        assertEquals(if (isApple) 502 else 200, odd.status)
+        assertEquals(if (isApple) null else "hit", odd["X-Cache(edge)"])
+        assertEquals(404, get("$local/other").status)
     }
 
     @Test
     fun aBodyThatBreaksOffIsNotWhole() {
         val local = open("$aUrl/master.m3u8").substringBefore("/master")
-        val long = "x".repeat(LONG)
-        answer("/length", long) { breakOff() }
+        answers["/length"] = { breakOff() }
         assertBreaksOff("$local/length")
-        responses["/chunked"] =
-            MockResponse.Builder().chunkedBody(long, 1000).apply { breakOff() }.build()
+        answers["/chunked"] = {
+            start(200, listOf(CHUNKED))
+            // In the middle of a chunk: Apple's client does not see a cut between two.
+            write("${LONG.toString(16)}\r\n${"x".repeat(LONG / 3)}".encodeToByteArray())
+            delay(BREAK_WAIT)
+            cut()
+        }
         assertBreaksOff("$local/chunked")
         a.close()
         assertEquals(502, get("$local/gone").status)
@@ -314,16 +319,20 @@ class StreamServerTest {
 
     // In the middle of the body, and a moment after its start, so that the server reads the start
     // before the break.
-    private fun MockResponse.Builder.breakOff() {
-        onResponseBody(SocketEffect.CloseSocket())
-        throttleBody(LONG / 3L, 200, TimeUnit.MILLISECONDS)
+    private suspend fun Exchange.breakOff() {
+        start(200, listOf("Content-Length" to "$LONG"))
+        write("x".repeat(LONG / 3).encodeToByteArray())
+        delay(BREAK_WAIT)
+        cut()
     }
 
-    // The player has the start of the body, and sees at once that the rest does not come. Read from
-    // the socket: HttpURLConnection of JDK 17 can give a part of a body with no error.
+    private suspend fun Exchange.writeChunk(text: String) =
+        write("${text.length.toString(16)}\r\n$text\r\n".encodeToByteArray())
+
+    // The player has the start of the body, and sees at once that the rest does not come.
     private fun assertBreaksOff(url: String) {
-        val target = URL(url)
-        val answer = raw(target.port, request(target.port, "GET ${target.file}"))
+        val target = Url(url)
+        val answer = raw(target.port, requestOf(target.port, "GET ${target.encodedPath}"))
         val (head, body) = answer.split("\r\n\r\n", limit = 2)
         assertTrue(head.startsWith("HTTP/1.1 200 "), head)
         assertTrue("x" in body, "No start of the body")
@@ -347,7 +356,7 @@ class StreamServerTest {
         val local = open("$aUrl/master.m3u8").substringBefore("/master")
         assertContentEquals(data, get("$local/1.ts").body)
         assertEquals(404, get("$local/2.ts").status)
-        assertEquals("/2.ts", a.takeRequest().target)
+        assertEquals("/2.ts", a.requests.single().target)
     }
 
     @Test
@@ -356,7 +365,7 @@ class StreamServerTest {
             throw NotImplementedError("$aUrl/master.m3u8?ip=1,2&token=x failed")
         }
         assertEquals(502, get(open("$aUrl/master.m3u8")).status)
-        val warning = warnings.single()
+        val warning = warnings.all().single()
         assertTrue("/master.m3u8?... failed" in warning, warning)
     }
 
@@ -371,20 +380,22 @@ class StreamServerTest {
 
     @Test
     fun aPlaylistThatBreaksOffIsNotGiven() {
-        answer("/master.m3u8", "#EXTM3U\n" + "#\n".repeat(50_000)) {
-            onResponseBody(SocketEffect.CloseSocket())
+        answers["/master.m3u8"] = {
+            start(200, listOf("Content-Length" to "$LONG"))
+            write(("#EXTM3U\n" + "#\n".repeat(50_000)).encodeToByteArray())
+            cut()
         }
         // A 200 that breaks off, when the network broke before the server read the start.
         val status = runCatching { get(open("$aUrl/master.m3u8")).status }.getOrDefault(502)
         assertEquals(502, status)
-        assertEquals(emptyList(), playlists.toList())
+        assertEquals(emptyList(), playlists.all())
     }
 
     @Test
     fun aPlaylistCanStartWithBlankLines() {
         answer("/master.m3u8", "\r\n".repeat(50) + PLAYLIST)
         get(open("$aUrl/master.m3u8"))
-        assertEquals(1, playlists.size)
+        assertEquals(1, playlists.all().size)
     }
 
     @Test
@@ -399,98 +410,118 @@ class StreamServerTest {
 
     @Test
     fun aHeadRequestForAPlaylistHasNoLengthOfTheOrigin() {
-        answer("/master.m3u8", PLAYLIST) { addHeader("ETag", "\"1\"") }
+        answer("/master.m3u8", PLAYLIST, headers = listOf("ETag" to "\"1\""))
         val head = get(open("$aUrl/master.m3u8"), method = "HEAD")
         assertEquals(
             listOf<Any?>(200, null, null),
             listOf(head.status, head["Content-Length"], head["ETag"]),
         )
         assertEquals("no-store", head["Cache-Control"])
-        assertEquals(emptyList(), playlists.toList())
+        assertEquals(emptyList(), playlists.all())
     }
 
     @Test
     fun aRequestForAPlaylistAsksForItsWholeText() {
         answer("/master.m3u8", PLAYLIST)
-        val ranges = CopyOnWriteArrayList<RequestByteRange?>()
+        val ranges = TestQueue<RequestByteRange?>()
         setup = HttpRequestSetup {
-            ranges += it.requestByteRange
+            ranges.put(it.requestByteRange)
             HttpRequest(it.segmentUrl, mapOf("Accept-Encoding" to "gzip", "X-App" to "1"))
         }
         get(open("$aUrl/master.m3u8"), mapOf("Range" to "bytes=0-"))
-        assertEquals(listOf<RequestByteRange?>(null), ranges.toList())
-        val asked = a.takeRequest()
+        assertEquals(listOf<RequestByteRange?>(null), ranges.all())
+        val asked = a.requests.single()
         assertEquals("1", asked.headers["X-App"])
         // The client's own, which it also decodes.
-        assertEquals("gzip", asked.headers["Accept-Encoding"])
-        assertEquals(1, playlists.size)
+        assertTrue("gzip" in asked.headers["Accept-Encoding"].orEmpty())
+        assertEquals(1, playlists.all().size)
     }
 
     @Test
     fun aPlayerThatLeavesEndsItsRequest() {
-        val started = CountDownLatch(1)
-        val ended = CountDownLatch(1)
+        val events = TestQueue<String>()
         segment = { _, _ ->
-            started.countDown()
-            try {
-                awaitCancellation()
-            } finally {
-                ended.countDown()
-            }
+            events.put("started")
+            currentCoroutineContext().job.invokeOnCompletion { events.put("ended") }
+            awaitCancellation()
         }
-        val port = URL(open("$aUrl/master.m3u8")).port
-        Socket("127.0.0.1", port).use {
-            it.getOutputStream().write(request(port, "GET /1.ts"))
-            assertTrue(started.await(TIMEOUT_MS.toLong(), TimeUnit.MILLISECONDS))
+        val port = Url(open("$aUrl/master.m3u8")).port
+        TestConnection(port).use {
+            it.write(requestOf(port, "GET /1.ts"))
+            assertEquals("started", events.next())
         }
-        assertTrue(ended.await(TIMEOUT_MS.toLong(), TimeUnit.MILLISECONDS))
+        assertEquals("ended", events.next())
     }
 
-    private fun request(port: Int, line: String, headers: String = "") =
-        "$line HTTP/1.1\r\nHost: 127.0.0.1:$port\r\n$headers\r\n".encodeToByteArray()
+    // On Apple platforms, a write to a closed socket can end the process.
+    @Test
+    fun aPlayerThatLeavesInTheMiddleOfABodyEndsItsRequest() {
+        val ended = TestQueue<Unit>()
+        segment = { _, response ->
+            try {
+                response.send(200, length = null) { body ->
+                    while (true) body.write(ByteArray(LONG), 0, LONG)
+                }
+            } finally {
+                ended.put(Unit)
+            }
+            true
+        }
+        val local = open("$aUrl/master.m3u8")
+        repeat(5) {
+            TestConnection(Url(local).port).use { player ->
+                player.write(requestOf(Url(local).port, "GET /1.ts"))
+                player.readHead()
+            }
+            ended.next()
+        }
+        assertEquals(404, get(local).status)
+    }
 
     // Everything that the server sends until it closes the connection.
     private fun raw(port: Int, vararg requests: ByteArray): String =
-        Socket("127.0.0.1", port).use { socket ->
-            socket.soTimeout = TIMEOUT_MS
-            for (request in requests) socket.getOutputStream().write(request)
-            socket.getInputStream().readBytes().decodeToString()
+        TestConnection(port).use { connection ->
+            for (request in requests) connection.write(request)
+            connection.readRest().decodeToString()
         }
 
     @Test
     fun aConnectionHasManyRequests() {
         answer("/a", "one")
         answer("/b", "two")
-        val port = URL(open("$aUrl/master.m3u8")).port
+        val port = Url(open("$aUrl/master.m3u8")).port
         // The second one comes while the first one is open.
         val answers =
-            raw(port, request(port, "GET /a"), request(port, "GET /b", "Connection: close\r\n"))
+            raw(
+                port,
+                requestOf(port, "GET /a"),
+                requestOf(port, "GET /b", mapOf("Connection" to "close")),
+            )
         assertEquals(2, answers.split("HTTP/1.1 200").size - 1, answers)
         assertTrue(answers.contains("one") && answers.endsWith("two"), answers)
     }
 
     @Test
     fun theServerRefusesWhatIsNotAPlayersRequest() {
-        val port = URL(open("$aUrl/master.m3u8")).port
+        val port = Url(open("$aUrl/master.m3u8")).port
         fun statusOf(request: ByteArray) = raw(port, request).substringBefore("\r\n")
         val page = "GET /a HTTP/1.1\r\nHost: page.example:$port\r\n\r\n".encodeToByteArray()
         assertEquals("HTTP/1.1 403 Forbidden", statusOf(page))
-        assertEquals("HTTP/1.1 405 Method Not Allowed", statusOf(request(port, "POST /a")))
-        assertEquals("HTTP/1.1 400 Bad Request", statusOf(request(port, "GET http://x.example/")))
+        assertEquals("HTTP/1.1 405 Method Not Allowed", statusOf(requestOf(port, "POST /a")))
+        assertEquals("HTTP/1.1 400 Bad Request", statusOf(requestOf(port, "GET http://x.example/")))
         assertEquals("", raw(port, "\u0000\r\n\r\n".encodeToByteArray()))
         isOwn = false
-        assertEquals("", runCatching { raw(port, request(port, "GET /a")) }.getOrDefault(""))
-        assertEquals(0, a.requestCount)
+        assertEquals("", runCatching { raw(port, requestOf(port, "GET /a")) }.getOrDefault(""))
+        assertEquals(emptyList(), a.requests)
     }
 
     @Test
     fun theClosedServerHasNoPorts() {
-        val port = URL(open("$aUrl/master.m3u8")).port
-        Socket("127.0.0.1", port).use { open ->
-            open.soTimeout = TIMEOUT_MS
+        val port = Url(open("$aUrl/master.m3u8")).port
+        TestConnection(port).use {
             assertNotNull(server).close()
             // A reset, when the server did not accept it yet.
-            assertEquals(-1, runCatching { open.getInputStream().read() }.getOrDefault(-1))
+            assertEquals(0, runCatching { it.readRest().size }.getOrDefault(0))
         }
         awaitClosed(port)
     }
@@ -498,5 +529,7 @@ class StreamServerTest {
     private companion object {
         const val PLAYLIST = "#EXTM3U\n#EXTINF:4,\n1.ts\n"
         const val LONG = 300_000
+        val BREAK_WAIT = 200.milliseconds
+        val CHUNKED = "Transfer-Encoding" to "chunked"
     }
 }

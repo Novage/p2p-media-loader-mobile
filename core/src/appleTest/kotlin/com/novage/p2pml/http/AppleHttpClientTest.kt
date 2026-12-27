@@ -36,6 +36,16 @@ class AppleHttpClientTest {
         }
     }
 
+    // By default, all sessions of an app share one storage.
+    @Test
+    fun aCookieOfAResponseIsNotKept() {
+        TestServer { respond("x", headers = listOf("Set-Cookie" to "a=b")) }
+            .use { server ->
+                runBlocking { repeat(2) { SharedHttpClient.client.get(server.url("/")) } }
+                assertEquals(listOf(null, null), server.requests.map { it.headers["Cookie"] })
+            }
+    }
+
     // Apple's client decodes it whatever the request asked for, and Ktor removes the length, which
     // is not the body's.
     @Test

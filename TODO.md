@@ -100,10 +100,6 @@ oldest iOS that the library supports: apps in the simulator run on the Mac.
    player, but only since iOS 26 on each network, as Apple's code for macOS 26
    shows. Before it, a DNS server gets the name, and some do not know it.
 
-The library's HTTP client on iOS also needs a check: it must have no cookie
-storage of its own, and must not send a cookie to another host after a redirect,
-as the one on Android does not.
-
 ### A memory limit for a phone
 
 The core keeps the segments in memory, up to `segmentMemoryStorageLimit`. With

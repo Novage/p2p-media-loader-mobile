@@ -1,3 +1,5 @@
+@file:Suppress("MatchingDeclarationName") // Also a function.
+
 package com.novage.p2pml.engine
 
 import com.novage.p2pml.testing.TIMEOUT
@@ -6,9 +8,6 @@ import kotlin.time.Duration
 import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
-
-/** The thread of the caller, to compare. */
-internal expect fun currentThread(): Any
 
 /** The lines of an engine's log, for a test that waits for them. */
 internal class LogLines : JsLog {

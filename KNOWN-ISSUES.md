@@ -46,9 +46,18 @@ that describes the behaviour, not here.
   one `NoClassDefFoundError`. `Core` then has no core: the player loads every
   request itself and plays without P2P (specs/api.md).
 - **Not tested on an iPhone.** `Core` runs on macOS, with its network and P2P,
-  and iOS has the same code. No iPhone ran it yet. The local server does not
-  run on iOS and macOS: `sharedHttpClient()` gives null there, and
-  `ProxyP2PEngine` gives the player the real URL.
+  and iOS has the same code. No iPhone ran it yet, also not the local server:
+  its check of the player's process can refuse AVPlayer there (TODO.md, "Check
+  AVPlayer with the local server").
+- **A cut body can look whole on iOS and macOS.** When a chunked body ends
+  between two chunks, without the last one, `NSURLSession` reports no error. So
+  the core or the player takes the part for the whole. Safari has the same
+  client. A body with a length, and one that ends inside a chunk, fail as they
+  must.
+- **The local server on iOS and macOS holds what a slow player did not take.**
+  Ktor's client for Apple reads a body as fast as the network gives it. For a
+  segment this is a few megabytes. For a film in one file, which the server
+  passes on, it can be the whole film.
 - **`tools/node-peer` can end on Node 26.** On Node 26.14.0, a run on BBB live
   ended after about 25 s with an unhandled `error` event of Node's own HTTP/2
   client (`InformationalError: socket idle timeout`, `UND_ERR_INFO`, from

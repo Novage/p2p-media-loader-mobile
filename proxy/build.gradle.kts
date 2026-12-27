@@ -57,9 +57,9 @@ kotlin {
             implementation(libs.kotlinx.coroutines.core)
             implementation(libs.kotlinx.atomicfu)
         }
-        commonTest.dependencies { implementation(kotlin("test")) }
-        getByName("androidHostTest").dependencies {
-            implementation(libs.okhttp.mockwebserver3)
+        commonTest.dependencies {
+            implementation(kotlin("test"))
+            implementation(project(":testing"))
         }
         getByName("androidDeviceTest").dependencies {
             implementation(kotlin("test"))
