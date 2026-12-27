@@ -10,6 +10,8 @@ package com.novage.p2pml.proxy
 import com.novage.p2pml.internal.ConnectionCheck
 import com.novage.p2pml.testing.TestConnection
 import com.novage.p2pml.testing.TestQueue
+import com.novage.p2pml.testing.awaitClosed
+import com.novage.p2pml.testing.get
 import com.novage.p2pml.testing.requestOf
 import io.ktor.http.Url
 import kotlin.experimental.ExperimentalNativeApi
@@ -107,12 +109,13 @@ class LocalServerAppleTest {
             val port = Url(runBlocking { server.localOf("http://a.example") }).port
             // A connection of the player from before stays in the system's list.
             val old = TestConnection(port)
-            assertEquals(204, old.request(port))
+            old.write(requestOf(port, "GET /"))
+            assertEquals(204, old.readHead().status)
             closeListenerOf(port)
-            assertTrue(runCatching { TestConnection(port).close() }.isFailure, "It is still open")
+            awaitClosed(port)
             appReturns()
             assertTrue(waitForPort(port), "It did not open again: ${warnings.all()}")
-            assertEquals(204, TestConnection(port).use { it.request(port) })
+            assertEquals(204, get("http://127.0.0.1:$port/").status)
             assertEquals(
                 "http://127.0.0.1:$port",
                 runBlocking { server.localOf("http://a.example") },
@@ -145,11 +148,6 @@ class LocalServerAppleTest {
         // Nobody looks at the ports of a closed server.
         appReturns()
         assertNull(connections.nextOrNull(100.milliseconds))
-    }
-
-    private fun TestConnection.request(port: Int): Int {
-        write(requestOf(port, "GET /"))
-        return readHead().status
     }
 
     private fun appReturns() =

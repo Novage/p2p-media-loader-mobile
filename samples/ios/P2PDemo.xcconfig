@@ -1,0 +1,28 @@
+// The settings that Debug and Release of the demo share.
+
+PRODUCT_NAME = P2PDemo
+PRODUCT_BUNDLE_IDENTIFIER = com.novage.p2pml.sample.ios
+MARKETING_VERSION = 1.0
+CURRENT_PROJECT_VERSION = 1
+CODE_SIGN_STYLE = Automatic
+
+ARCHS = arm64
+IPHONEOS_DEPLOYMENT_TARGET = 15.0
+TARGETED_DEVICE_FAMILY = 1,2
+
+GENERATE_INFOPLIST_FILE = YES
+INFOPLIST_FILE = Info.plist
+INFOPLIST_KEY_CFBundleDisplayName = P2P Demo
+INFOPLIST_KEY_UISupportedInterfaceOrientations = UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight
+
+SWIFT_VERSION = 5.0
+SWIFT_TREAT_WARNINGS_AS_ERRORS = YES
+ALWAYS_SEARCH_USER_PATHS = NO
+
+// The library: library.sh makes it. Gradle has only its release framework, and writes outside the
+// folders that Xcode's sandbox allows.
+KOTLIN_FRAMEWORK_BUILD_TYPE = release
+ENABLE_USER_SCRIPT_SANDBOXING = NO
+FRAMEWORK_SEARCH_PATHS = $(SRCROOT)/../../proxy/build/xcode-frameworks/$(CONFIGURATION)/$(SDK_NAME)
+LD_RUNPATH_SEARCH_PATHS = @executable_path/Frameworks
+OTHER_LDFLAGS = -framework P2PMediaLoader

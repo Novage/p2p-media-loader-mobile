@@ -1,3 +1,4 @@
+import java.io.ByteArrayOutputStream
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 import org.jetbrains.kotlin.gradle.plugin.mpp.KotlinNativeTarget
 import org.jetbrains.kotlin.gradle.plugin.mpp.NativeBuildType
@@ -120,33 +121,34 @@ interface Commands {
 // AVPlayer loads nothing in a simulator that did not start: Kotlin runs its tests in one like that.
 if ("iosSimulatorArm64" in appleTargets) {
     // Names the simulator that the tests started.
-    val started = layout.buildDirectory.file("startedSimulator")
-    val stopSimulator =
-        tasks.register<Exec>("stopSimulator") {
-            description = "Stops the simulator, if the tests started it."
-            val file = started.get().asFile
-            onlyIf { file.exists() }
-            commandLine(
-                "sh",
-                "-c",
-                "xcrun simctl shutdown \"$(cat \"$1\")\"; rm \"$1\"",
-                "stopSimulator",
-                file.path,
-            )
-        }
+    val started = layout.buildDirectory.file("startedSimulator").get().asFile
     val commands = objects.newInstance<Commands>()
+    val stopSimulator =
+        tasks.register("stopSimulator") {
+            description = "Stops the simulator, if the tests started it."
+            onlyIf { started.exists() }
+            doLast {
+                commands.exec.exec {
+                    commandLine("xcrun", "simctl", "shutdown", started.readText())
+                    // It fails when the simulator stopped already.
+                    isIgnoreExitValue = true
+                }
+                started.delete()
+            }
+        }
     tasks.named<KotlinNativeSimulatorTest>("iosSimulatorArm64Test") {
         standalone = false
         val simulator = device
-        val file = started.get().asFile
         doFirst {
-            val boot =
-                commands.exec.exec {
-                    commandLine("xcrun", "simctl", "boot", simulator.get())
-                    // It fails when the simulator runs already.
-                    isIgnoreExitValue = true
-                }
-            if (boot.exitValue == 0) file.writeText(simulator.get())
+            val running = ByteArrayOutputStream()
+            commands.exec.exec {
+                commandLine("xcrun", "simctl", "list", "devices", "booted")
+                standardOutput = running
+            }
+            if (simulator.get() !in running.toString()) {
+                started.writeText(simulator.get())
+                commands.exec.exec { commandLine("xcrun", "simctl", "boot", simulator.get()) }
+            }
             commands.exec.exec { commandLine("xcrun", "simctl", "bootstatus", simulator.get()) }
         }
         // Also after a failed test.
