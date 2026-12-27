@@ -40,10 +40,14 @@ class LocalServerAppleTest {
         val server =
             LocalServer({ _, _, _ -> true }, Dispatchers.Default, { warnings.put(it) }) { _, _ -> }
         try {
-            val local = runBlocking { server.localOf("http://a.example") }
-            assertTrue("larger" in warnings.next())
-            // The test's own connection has the same limit.
-            files.forEach(::close)
+            val local =
+                try {
+                    runBlocking { server.localOf("http://a.example") }
+                        .also { assertTrue("larger" in warnings.next()) }
+                } finally {
+                    // The test's own connection has the same limit.
+                    files.forEach(::close)
+                }
             // A few tries: many of them fill the queue of an open port, which then looks closed.
             val isClosed =
                 (1..20).any {

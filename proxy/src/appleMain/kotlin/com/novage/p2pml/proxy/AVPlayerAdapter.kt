@@ -35,16 +35,14 @@ import platform.Foundation.NSValue
  * adapter can serve all the streams of [player].
  *
  * It places a live stream with the `configuredTimeOffsetFromLive` and the
- * `preferredForwardBufferDuration` of the player's item, and moves the player once for each item. A
- * value that the app set itself stays as it is, except an offset that is the same as the player's
+ * `preferredForwardBufferDuration` of the player's item, which it sets once for each item. A value
+ * that the app set itself stays as it is, except an offset that is the same as the player's
  * `recommendedTimeOffsetFromLive`.
  */
 public class AVPlayerAdapter(private val player: AVPlayer) : PlayerAdapter {
     private var liveDelay: LiveDelay? = null
     // The item that has its place. The app decides how long an item lives.
     private var placedItem: WeakReference<AVPlayerItem>? = null
-    // The buffer that the item has when the app did not set one: 0 is the player's default.
-    private var itemBuffer = 0.0
 
     override fun playbackState(): PlaybackState {
         val item = player.currentItem ?: return PlaybackState(0.0, 0.0)
@@ -63,20 +61,18 @@ public class AVPlayerAdapter(private val player: AVPlayer) : PlayerAdapter {
         val delay = liveDelay ?: return
         // An item that is not live can still be there when the core has the values of the next one.
         if (item.isReady && !item.duration.seconds.isNaN()) return
-        if (item != placedItem?.get()) {
-            placedItem = WeakReference(item)
-            itemBuffer = 0.0
-            // Once: each new offset is a jump in the picture. While a playlist grows, the core's
-            // delay grows with it, and the player would go back to the same place each time.
-            // The player sets the recommended offset when nobody set one.
-            val offset = item.configuredTimeOffsetFromLive.seconds
-            if (offset.isNaN() || offset isNear item.recommendedTimeOffsetFromLive.seconds) {
-                item.configuredTimeOffsetFromLive = CMTimeMakeWithSeconds(delay.delay, TIMESCALE)
-            }
+        // Once: each new offset is a jump in the picture. While a playlist grows, the core's delay
+        // grows with it, and the player would go back to the same place each time.
+        if (item == placedItem?.get()) return
+        placedItem = WeakReference(item)
+        // The player sets the recommended offset when nobody set one.
+        val offset = item.configuredTimeOffsetFromLive.seconds
+        if (offset.isNaN() || offset isNear item.recommendedTimeOffsetFromLive.seconds) {
+            item.configuredTimeOffsetFromLive = CMTimeMakeWithSeconds(delay.delay, TIMESCALE)
         }
-        if (itemBuffer != delay.playerBuffer && item.preferredForwardBufferDuration == itemBuffer) {
+        // 0 is the player's default.
+        if (item.preferredForwardBufferDuration == 0.0) {
             item.preferredForwardBufferDuration = delay.playerBuffer
-            itemBuffer = delay.playerBuffer
         }
     }
 

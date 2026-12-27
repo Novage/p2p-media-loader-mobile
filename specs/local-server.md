@@ -664,12 +664,11 @@ player.replaceCurrentItem(with: AVPlayerItem(url: URL(string: stream.localUrl)!)
   loaded time ranges and the rate, and sets the live delay on the player's item:
   `configuredTimeOffsetFromLive` and `preferredForwardBufferDuration`. An app with
   AVPlayer writes no adapter.
-  - **A value that the app set stays.** The adapter changes only one that nobody
-    set, or that it set itself. An app that sets the same offset as AVPlayer
-    recommends does it before the item is ready: later, the two look the same.
-  - **An item gets its offset once.** AVPlayer jumps in the picture at each new
+  - **A value that the app set stays,** except an offset that is the same as the one
+    that AVPlayer recommends: the two look the same.
+  - **An item gets the values once.** AVPlayer jumps in the picture at each new
     offset. While a playlist grows, the core's delay grows with it, and the player
-    would go back to the same place at each segment. The buffer follows the changes.
+    would go back to the same place at each segment.
   - **An item that the player gets later** has the values when it is ready and
     live. An item that is not live never gets them.
   - `maxLiveLatency` is not used: AVPlayer has nothing for it. After a pause that is

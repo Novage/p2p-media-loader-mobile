@@ -124,7 +124,7 @@ class AVPlayerAdapterTest {
         adapter.setLiveDelay(delay(20.0))
         waitUntil("plays") { adapter.playbackState().rate == 1.0 }
         assertEquals(16.0, item.offset, NEAR)
-        assertEquals(16.0, item.preferredForwardBufferDuration)
+        assertEquals(12.0, item.preferredForwardBufferDuration)
     }
 
     @Test
@@ -146,8 +146,7 @@ class AVPlayerAdapterTest {
         item.configuredTimeOffsetFromLive = CMTimeMakeWithSeconds(24.0, 1000)
         item.preferredForwardBufferDuration = 5.0
         player.replaceCurrentItemWithPlayerItem(item)
-        // One of the core's own values is the same as the app's.
-        for (seconds in listOf(9.0, 16.0)) adapter.setLiveDelay(delay(seconds))
+        adapter.setLiveDelay(delay(16.0))
         assertEquals(24.0, item.offset, NEAR)
         assertEquals(5.0, item.preferredForwardBufferDuration)
     }
