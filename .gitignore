@@ -13,3 +13,7 @@ local.properties
 
 # Node (tools/)
 node_modules/
+
+# Xcode's own files of a project
+xcuserdata/
+*.xcodeproj/project.xcworkspace/

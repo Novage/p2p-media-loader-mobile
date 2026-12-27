@@ -1,0 +1,15 @@
+#!/bin/bash
+# A build phase of the Xcode project: Gradle makes the framework of the library for the device that
+# Xcode builds for, and puts it in the app.
+set -euo pipefail
+
+# Xcode does not have the environment of a terminal: README.md, "Build".
+if ! command -v npm > /dev/null; then
+  PATH="$("$SHELL" -lic 'printf "\n%s" "$PATH"' 2> /dev/null | tail -1)"
+  export PATH
+fi
+studio="/Applications/Android Studio.app/Contents/jbr/Contents/Home"
+if [ -z "${JAVA_HOME:-}" ] && [ -d "$studio" ]; then export JAVA_HOME="$studio"; fi
+
+cd "$SRCROOT/../.."
+./gradlew --quiet :proxy:embedAndSignAppleFrameworkForXcode

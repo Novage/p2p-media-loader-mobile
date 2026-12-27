@@ -1,6 +1,6 @@
 #!/bin/bash
 # Builds the macOS demo and starts it: README.md, "The macOS demo".
-# Each start is one more peer. The options go to the app: Sources/DemoApp.swift.
+# Each start is one more peer. The options go to the app: ../apple/Options.swift.
 set -euo pipefail
 
 here="$(cd "$(dirname "$0")" && pwd)"
@@ -25,7 +25,7 @@ swiftc -O -wmo -swift-version 5 -warnings-as-errors -parse-as-library \
   -target arm64-apple-macos12.0 \
   -F "$app/Contents/Frameworks" -framework P2PMediaLoader \
   -Xlinker -rpath -Xlinker @executable_path/../Frameworks \
-  -o "$app/Contents/MacOS/P2PDemo" "$here"/Sources/*.swift
+  -o "$app/Contents/MacOS/P2PDemo" "$here"/Sources/*.swift "$here"/../apple/*.swift
 # For this Mac only: "-" is no developer's identity. The framework first: the app's signature
 # includes it.
 codesign --force --sign - "$app/Contents/Frameworks/P2PMediaLoader.framework" "$app"

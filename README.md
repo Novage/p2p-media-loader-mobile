@@ -53,8 +53,8 @@ tests the API in Swift, with Swift 6.2 or later (Xcode 26 and its Command Line T
 | `proxy`           | The local server, for a player that plays a URL (specs/local-server.md)                            |
 | `samples/android` | A sample app that plays the BBB live stream with Media3, through `media3` or `proxy`               |
 
-`samples/macos` is an app in Swift for the Mac, and not a Gradle module ("The macOS
-demo" below). `tools/node-peer` is a Node tool, not a Gradle module: it runs the
+`samples/macos` and `samples/ios` are apps in Swift, and not Gradle modules ("The macOS
+demo" and "The iOS demo" below). `samples/apple` is the code that both have. `tools/node-peer` is a Node tool, not a Gradle module: it runs the
 web core as a peer; see its README. `tools/phone-measure` measures the library's CPU,
 memory and thermal cost on a phone with the sample; see its README.
 
@@ -156,6 +156,35 @@ the events, and every 10 s the numbers of the window.
 
 macOS can ask if the app may find devices on the local network. Allow it: a peer on
 the same network needs it.
+
+### The iOS demo
+
+`samples/ios` is the same demo for iPhones and iPads. It needs Xcode. This builds it and
+starts it in the simulator that runs:
+
+```bash
+samples/ios/run.sh
+```
+
+It takes the options of the macOS demo, and writes the same log in
+`samples/ios/build/logs`. `SIMULATOR=<name or ID>` in front of it names one of several
+simulators that run.
+
+For an iPhone, open `samples/ios/P2PDemo.xcodeproj` in Xcode, choose your team under
+"Signing & Capabilities", and run it. Xcode builds the library with Gradle: it takes the
+JDK of Android Studio when `JAVA_HOME` is not set, and `npm` from the `PATH` of your
+shell.
+
+### The library for Swift
+
+This makes one XCFramework for iPhones, the simulator and the Mac, in
+`proxy/build/XCFrameworks/release`:
+
+```bash
+./gradlew :proxy:assembleP2PMediaLoaderReleaseXCFramework
+```
+
+CI makes it too, and keeps it with the run on GitHub for 7 days.
 
 ## License
 

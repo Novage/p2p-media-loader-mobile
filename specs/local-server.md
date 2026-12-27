@@ -650,8 +650,11 @@ next stream when it starts to play it.
   the app's config. The sample has one (`network_security_config.xml`).
 - **One process on Android.** The player runs in the process of the engine: the
   server refuses a player in another process of the app.
-- **Casting.** A receiver cannot reach the phone's local port. The app gives it
-  the real URL ([scope.md](scope.md)).
+- **Casting.** A receiver that loads the stream itself, such as a Chromecast,
+  cannot reach the phone's local port. The app gives it the real URL
+  ([scope.md](scope.md)). With AirPlay, a Mac plays the local URL: it loads the
+  segments itself and passes the video to the TV, with P2P. An iPhone is not
+  tested (TODO.md, "Check AVPlayer with the local server").
 
 ### On iOS
 
@@ -693,8 +696,10 @@ player.replaceCurrentItem(with: AVPlayerItem(url: URL(string: stream.localUrl)!)
   the app.
 - **The ports after the background.** iOS suspends an app in the background
   that plays no sound, and can close its listening sockets. The player still
-  has the old local URLs. So when the app comes back, the server opens each
-  port again with the same number.
+  has the old local URLs. So when the app comes back
+  (`UIApplicationWillEnterForegroundNotification`), the server asks each of its
+  ports for an answer, and opens one that gives none again, with the same number.
+  A port that answers stays as it is: the player can use it at that moment.
 - **Cleartext.** App Transport Security is the iOS rule for `http`. An
   app whose settings block the player's requests to `127.0.0.1` allows them in
   its `Info.plist`. The library does not change it. When the origin is `http`, the

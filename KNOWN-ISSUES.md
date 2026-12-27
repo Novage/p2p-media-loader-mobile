@@ -46,9 +46,11 @@ that describes the behaviour, not here.
   one `NoClassDefFoundError`. `Core` then has no core: the player loads every
   request itself and plays without P2P (specs/api.md).
 - **Not tested on an iPhone.** `Core` runs on macOS, with its network and P2P,
-  and iOS has the same code. No iPhone ran it yet, also not the local server:
-  its check of the player's process can refuse AVPlayer there (TODO.md, "Check
-  AVPlayer with the local server").
+  and iOS has the same code. No iPhone ran it yet, only the
+  simulator, where the server's check of the player's process sees processes of the
+  Mac. On an iPhone, the check can refuse AVPlayer (TODO.md, "Check AVPlayer with
+  the local server"), and it is not tested that a stream goes on when iOS closed
+  the server's ports in the background.
 - **A cut body can look whole on iOS and macOS.** When a chunked body ends
   between two chunks, without the last one, `NSURLSession` reports no error. So
   the core or the player takes the part for the whole. Safari has the same
@@ -62,11 +64,12 @@ that describes the behaviour, not here.
   segment this is a few megabytes. For a film in one file, which the server
   passes on, it can be the whole film. AVPlayer does not play such a film as the
   first URL of a stream: the server is for HLS, and answers it with no range.
-- **On iOS, a stream of the local server can stop after the background.** iOS can
-  close the listening sockets of a suspended app. The server does not open them
-  again yet, so the player's next request fails until the app opens the stream
-  again (specs/local-server.md, "The ports after the background"). Not tested on
-  an iPhone.
+- **A test of the local server's speed fails sometimes in the iOS simulator.**
+  `thePlayerMeasuresTheCoresBandwidth` failed in 2 of about 25 runs: the server
+  sent a segment about three times faster than the core had loaded it. The cause
+  is not known, and it was not seen on macOS or Android. A player can then take a
+  quality that is too high for a moment. The message of the test names the
+  requests that the core made.
 - **`tools/node-peer` can end on Node 26.** On Node 26.14.0, a run on BBB live
   ended after about 25 s with an unhandled `error` event of Node's own HTTP/2
   client (`InformationalError: socket idle timeout`, `UND_ERR_INFO`, from

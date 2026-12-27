@@ -64,7 +64,7 @@ item, which `DefaultMediaSourceFactory` also adds (KNOWN-ISSUES.md,
 
 The design of the local server ([specs/local-server.md](specs/local-server.md))
 expects these things of AVPlayer. On macOS 27 they are tested, with the local
-server and a live stream that has separate audio. On iOS none of them is:
+server and a live stream that has separate audio. On an iPhone none of them is:
 
 - **Bandwidth.** It counts from the headers of a response. With an origin of
   10 Mbit/s it measured 7.6 Mbit/s, and with one of 2.4 Mbit/s it measured 2.4 and

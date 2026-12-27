@@ -70,6 +70,23 @@ jobs:
 
       - run: ./gradlew ${{ matrix.tasks }} --console=plain
 
-      # No Gradle task compiles the Swift code of the demo.
+      # No Gradle task compiles the Swift code of the demos.
       - if: runner.os == 'macOS'
-        run: samples/macos/run.sh --build-only
+        run: |
+          samples/macos/run.sh --build-only
+          samples/ios/run.sh --build-only
+
+      # A tar file, because an artifact loses the links in the Mac's framework.
+      - if: runner.os == 'macOS'
+        run: |
+          ./gradlew :proxy:assembleP2PMediaLoaderReleaseXCFramework --console=plain
+          tar -czf P2PMediaLoader.xcframework.tar.gz \
+            -C proxy/build/XCFrameworks/release P2PMediaLoader.xcframework
+
+      - if: runner.os == 'macOS'
+        uses: actions/upload-artifact@v7
+        with:
+          path: P2PMediaLoader.xcframework.tar.gz
+          archive: false
+          retention-days: 7
+          if-no-files-found: error

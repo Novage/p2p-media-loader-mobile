@@ -308,9 +308,10 @@ class ProxyP2PEngineTest {
         val load = measureTime { get(url) }
         // From the core's memory now, but not faster than the core loaded it.
         val again = measureTime { get(url) }
-        assertTrue(again > load / 2, "$load, then $again")
+        val times = "$load, then $again, with ${requests.map { it.path }}"
+        assertTrue(again > load / 2, times)
         // The time that the core took counts.
-        assertTrue(load < again * 1.6, "$load, then $again")
+        assertTrue(load < again * 1.6, times)
         // With a buffer that is shorter than that, at once.
         buffer = 0.0
         repeat(2) { states.all().also { states.next() } }

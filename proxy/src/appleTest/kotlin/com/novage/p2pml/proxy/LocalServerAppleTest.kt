@@ -1,28 +1,61 @@
-@file:OptIn(ExperimentalForeignApi::class)
+@file:OptIn(
+    BetaInteropApi::class,
+    ExperimentalForeignApi::class,
+    ExperimentalNativeApi::class,
+    NativeRuntimeApi::class,
+)
 
 package com.novage.p2pml.proxy
 
+import com.novage.p2pml.internal.ConnectionCheck
 import com.novage.p2pml.testing.TestConnection
 import com.novage.p2pml.testing.TestQueue
+import com.novage.p2pml.testing.requestOf
 import io.ktor.http.Url
+import kotlin.experimental.ExperimentalNativeApi
+import kotlin.native.ref.WeakReference
+import kotlin.native.runtime.GC
+import kotlin.native.runtime.NativeRuntimeApi
 import kotlin.test.Test
+import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import kotlin.time.Duration.Companion.milliseconds
+import kotlinx.cinterop.BetaInteropApi
 import kotlinx.cinterop.ExperimentalForeignApi
+import kotlinx.cinterop.IntVar
 import kotlinx.cinterop.alloc
+import kotlinx.cinterop.autoreleasepool
+import kotlinx.cinterop.convert
 import kotlinx.cinterop.memScoped
 import kotlinx.cinterop.ptr
 import kotlinx.cinterop.reinterpret
+import kotlinx.cinterop.sizeOf
+import kotlinx.cinterop.value
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
 import platform.Foundation.CFBridgingRetain
+import platform.Foundation.NSNotificationCenter
+import platform.posix.AF_INET
 import platform.posix.RLIMIT_NOFILE
+import platform.posix.SOCK_STREAM
+import platform.posix.SOL_SOCKET
+import platform.posix.SO_RCVBUF
 import platform.posix.close
 import platform.posix.dup
+import platform.posix.dup2
+import platform.posix.getpeername
 import platform.posix.getrlimit
+import platform.posix.getsockname
+import platform.posix.getsockopt
 import platform.posix.rlimit
 import platform.posix.setrlimit
+import platform.posix.setsockopt
+import platform.posix.sockaddr_in
+import platform.posix.socket
+import platform.posix.socklen_tVar
 import platform.posix.usleep
 
 class LocalServerAppleTest {
@@ -60,6 +93,126 @@ class LocalServerAppleTest {
             limit.rlim_cur = before
             setrlimit(RLIMIT_NOFILE, limit.ptr)
         }
+    }
+
+    @Test
+    fun aPortThatTheSystemClosedOpensAgainWhenTheAppReturns() {
+        val warnings = TestQueue<String>()
+        val server =
+            LocalServer({ _, _, _ -> true }, Dispatchers.Default, { warnings.put(it) }) { _, answer
+                ->
+                answer.send(204)
+            }
+        try {
+            val port = Url(runBlocking { server.localOf("http://a.example") }).port
+            // A connection of the player from before stays in the system's list.
+            val old = TestConnection(port)
+            assertEquals(204, old.request(port))
+            closeListenerOf(port)
+            assertTrue(runCatching { TestConnection(port).close() }.isFailure, "It is still open")
+            appReturns()
+            assertTrue(waitForPort(port), "It did not open again: ${warnings.all()}")
+            assertEquals(204, TestConnection(port).use { it.request(port) })
+            assertEquals(
+                "http://127.0.0.1:$port",
+                runBlocking { server.localOf("http://a.example") },
+            )
+            old.close()
+        } finally {
+            server.close()
+        }
+        assertEquals(emptyList(), warnings.all())
+    }
+
+    @Test
+    fun anOpenPortStaysWhenTheAppReturns() {
+        val connections = TestQueue<Unit>()
+        val check = ConnectionCheck { _, _, _ -> connections.put(Unit) }
+        val server = LocalServer(check, Dispatchers.Default, {}) { _, answer -> answer.send(204) }
+        try {
+            val port = Url(runBlocking { server.localOf("http://a.example") }).port
+            val socket = assertNotNull(listenerOf(port))
+            val mark = 12_345
+            setBuffer(socket, mark)
+            appReturns()
+            // The server's own look at the port.
+            connections.next()
+            usleep(100_000u)
+            assertEquals(mark, bufferOf(assertNotNull(listenerOf(port))))
+        } finally {
+            server.close()
+        }
+        // Nobody looks at the ports of a closed server.
+        appReturns()
+        assertNull(connections.nextOrNull(100.milliseconds))
+    }
+
+    private fun TestConnection.request(port: Int): Int {
+        write(requestOf(port, "GET /"))
+        return readHead().status
+    }
+
+    private fun appReturns() =
+        NSNotificationCenter.defaultCenter.postNotificationName(APP_RETURN, null)
+
+    private fun waitForPort(port: Int) =
+        (1..100).any {
+            usleep(20_000u)
+            runCatching { TestConnection(port).close() }.isSuccess
+        }
+
+    @Test
+    fun theSystemKeepsNoClosedServer() {
+        // The system releases its observers with the pool.
+        val servers = List(20) { autoreleasepool { openAndClose() } }
+        // A thread can still hold the last one that it used.
+        val isFree =
+            (1..50).any {
+                GC.collect()
+                usleep(100_000u)
+                servers.count { it.value != null } < servers.size / 2
+            }
+        assertTrue(isFree, "${servers.count { it.value != null }} are still there")
+    }
+
+    // A function of its own, so that no variable of the test holds the server.
+    private fun openAndClose(): WeakReference<LocalServer> {
+        val server = LocalServer({ _, _, _ -> true }, Dispatchers.Default, {}) { _, _ -> }
+        server.close()
+        return WeakReference(server)
+    }
+
+    // As iOS does it: the socket is gone, and its number stays a file of the process.
+    private fun closeListenerOf(port: Int) {
+        val empty = socket(AF_INET, SOCK_STREAM, 0)
+        dup2(empty, assertNotNull(listenerOf(port)))
+        close(empty)
+    }
+
+    // The socket of the port that has no other end.
+    private fun listenerOf(port: Int): Int? = memScoped {
+        val address = alloc<sockaddr_in>()
+        val size = alloc<socklen_tVar>()
+        (0 until 1024).firstOrNull { file ->
+            size.value = sizeOf<sockaddr_in>().convert()
+            getsockname(file, address.ptr.reinterpret(), size.ptr) == 0 &&
+                address.sin_port.toInt() == ((port and 0xff) shl 8 or (port shr 8)) &&
+                getpeername(file, address.ptr.reinterpret(), size.ptr) != 0
+        }
+    }
+
+    private fun setBuffer(socket: Int, size: Int) = memScoped {
+        val value = alloc<IntVar>()
+        value.value = size
+        setsockopt(socket, SOL_SOCKET, SO_RCVBUF, value.ptr, sizeOf<IntVar>().convert())
+    }
+
+    private fun bufferOf(socket: Int): Int = memScoped {
+        val value = alloc<IntVar>()
+        val size = alloc<socklen_tVar>()
+        size.value = sizeOf<IntVar>().convert()
+        getsockopt(socket, SOL_SOCKET, SO_RCVBUF, value.ptr, size.ptr)
+        value.value
     }
 
     @Test

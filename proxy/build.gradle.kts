@@ -1,6 +1,8 @@
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 import org.jetbrains.kotlin.gradle.plugin.mpp.KotlinNativeTarget
 import org.jetbrains.kotlin.gradle.plugin.mpp.NativeBuildType
+import org.jetbrains.kotlin.gradle.plugin.mpp.apple.XCFramework
+import org.jetbrains.kotlin.gradle.targets.native.tasks.KotlinNativeSimulatorTest
 
 plugins {
     alias(libs.plugins.detekt)
@@ -51,12 +53,14 @@ kotlin {
 
     // The library for an app in Swift, with the public API of :core in it. Dynamic, so that an app
     // with another Mbed TLS or libdatachannel can use it.
+    val xcframework = XCFramework("P2PMediaLoader")
     targets.withType<KotlinNativeTarget>().configureEach {
         binaries.framework(listOf(NativeBuildType.RELEASE)) {
             baseName = "P2PMediaLoader"
             isStatic = false
             export(project(":core"))
             binaryOption("bundleId", "com.novage.p2pml")
+            xcframework.add(this)
         }
     }
 
@@ -108,6 +112,47 @@ tasks.withType<Test>().configureEach {
 
 // Without type resolution, it would analyse the same code a second time.
 tasks.named("detekt") { enabled = false }
+
+interface Commands {
+    @get:Inject val exec: ExecOperations
+}
+
+// AVPlayer loads nothing in a simulator that did not start: Kotlin runs its tests in one like that.
+if ("iosSimulatorArm64" in appleTargets) {
+    // Names the simulator that the tests started.
+    val started = layout.buildDirectory.file("startedSimulator")
+    val stopSimulator =
+        tasks.register<Exec>("stopSimulator") {
+            description = "Stops the simulator, if the tests started it."
+            val file = started.get().asFile
+            onlyIf { file.exists() }
+            commandLine(
+                "sh",
+                "-c",
+                "xcrun simctl shutdown \"$(cat \"$1\")\"; rm \"$1\"",
+                "stopSimulator",
+                file.path,
+            )
+        }
+    val commands = objects.newInstance<Commands>()
+    tasks.named<KotlinNativeSimulatorTest>("iosSimulatorArm64Test") {
+        standalone = false
+        val simulator = device
+        val file = started.get().asFile
+        doFirst {
+            val boot =
+                commands.exec.exec {
+                    commandLine("xcrun", "simctl", "boot", simulator.get())
+                    // It fails when the simulator runs already.
+                    isIgnoreExitValue = true
+                }
+            if (boot.exitValue == 0) file.writeText(simulator.get())
+            commands.exec.exec { commandLine("xcrun", "simctl", "bootstatus", simulator.get()) }
+        }
+        // Also after a failed test.
+        finalizedBy(stopSimulator)
+    }
+}
 
 // The API as Swift sees it, on a Mac.
 if ("macosArm64" in appleTargets) {

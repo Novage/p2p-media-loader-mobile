@@ -17,11 +17,14 @@ import io.ktor.network.sockets.openReadChannel
 import io.ktor.network.sockets.openWriteChannel
 import io.ktor.network.sockets.port
 import io.ktor.utils.io.ByteWriteChannel
+import io.ktor.utils.io.writeStringUtf8
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
@@ -29,6 +32,7 @@ import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withTimeoutOrNull
 
 /** A GET or a HEAD request of the player, for the real [url]. */
 internal class LocalRequest(val method: HttpMethod, val url: HttpUrl, val headers: Headers)
@@ -58,26 +62,80 @@ internal class LocalServer(
         )
     private val mutex = Mutex()
     // By origin. Under the mutex.
-    private val ports = HashMap<String, Int>()
+    private val ports = HashMap<String, Port>()
+    private val appReturn = onAppReturn { scope.launch { reopen() } }
+
+    /** An open port, and the coroutine that accepts its connections. */
+    private class Port(val number: Int, val listener: Job)
 
     /** The local origin that stands for [origin]: it opens its port at the first call. */
     suspend fun localOf(origin: String): String = mutex.withLock {
-        "http://$HOST:${ports[origin] ?: open(origin).also { ports[origin] = it }}"
+        "http://$HOST:${(ports[origin] ?: open(origin).also { ports[origin] = it }).number}"
     }
 
     /** Closes the ports and the connections, and cancels the open requests. */
     override fun close() {
+        appReturn.close()
         scope.cancel()
         selector.close()
     }
 
-    private suspend fun open(origin: String): Int {
-        val server = aSocket(selector).tcp().bind(HOST, 0)
+    private suspend fun open(origin: String, number: Int = 0): Port {
+        val server =
+            aSocket(selector).tcp().bind(HOST, number) {
+                // Connections of the closed socket can still have its number.
+                reuseAddress = number != 0
+            }
         val port = server.localAddress.port()
+        val listener = scope.launch { accept(server, port, origin) }
         // Also closes it when the server is closed already, and the coroutine never starts.
-        scope.launch { accept(server, port, origin) }.invokeOnCompletion { server.close() }
-        return port
+        listener.invokeOnCompletion { server.close() }
+        return Port(port, listener)
     }
+
+    /**
+     * Opens each port that the system closed again, with its number: the player has it in its URLs.
+     * An open port stays, because the player can use it at this moment.
+     */
+    private suspend fun reopen(): Unit = mutex.withLock {
+        for ((origin, port) in ports) {
+            if (isOpen(port.number)) continue
+            port.listener.cancelAndJoin()
+            openAgain(origin, port.number)?.let { ports[origin] = it }
+        }
+    }
+
+    // Null when it does not open: the next return of the app tries it again.
+    private suspend fun openAgain(origin: String, number: Int): Port? {
+        var failure: Exception? = null
+        // The system frees the number a moment after the close.
+        repeat(OPEN_TRIES) {
+            try {
+                return open(origin, number)
+            } catch (@Suppress("TooGenericExceptionCaught") e: Exception) {
+                currentCoroutineContext().ensureActive()
+                failure = e
+                delay(RETRY_MS)
+            }
+        }
+        warn("The local server could not open its port again: $failure")
+        return null
+    }
+
+    // Waits for an answer, 403: the check of a client that has left already would refuse it.
+    private suspend fun isOpen(number: Int): Boolean =
+        try {
+            aSocket(selector).tcp().connect(HOST, number).use { socket ->
+                val output = socket.openWriteChannel()
+                output.writeStringUtf8("GET / HTTP/1.1\r\n\r\n")
+                output.flush()
+                val input = socket.openReadChannel()
+                withTimeoutOrNull(ANSWER_MS) { input.awaitContent() } == true
+            }
+        } catch (@Suppress("TooGenericExceptionCaught") _: Exception) {
+            currentCoroutineContext().ensureActive()
+            false
+        }
 
     private suspend fun accept(server: ServerSocket, port: Int, origin: String) {
         var hasRefused = false
@@ -88,7 +146,7 @@ internal class LocalServer(
                 } catch (@Suppress("TooGenericExceptionCaught") _: Exception) {
                     // Such as when the process has too many open files, which can pass.
                     currentCoroutineContext().ensureActive()
-                    delay(ACCEPT_RETRY_MS)
+                    delay(RETRY_MS)
                     continue
                 }
             if (isOwn(port, socket)) {
@@ -181,7 +239,9 @@ internal class LocalServer(
 
     private companion object {
         const val HOST = "127.0.0.1"
-        const val ACCEPT_RETRY_MS = 100L
+        const val RETRY_MS = 100L
+        const val OPEN_TRIES = 20
+        const val ANSWER_MS = 2_000L
         val QUERY = Regex("\\?\\S+")
     }
 }
