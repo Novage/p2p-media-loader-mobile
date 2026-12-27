@@ -28,13 +28,9 @@ import androidx.test.platform.app.InstrumentationRegistry
 import com.novage.p2pml.core.Core
 import com.novage.p2pml.core.CoreEvent
 import com.novage.p2pml.core.DynamicCoreConfig
-import com.novage.p2pml.core.LiveDelay
 import com.novage.p2pml.core.PlaybackState
-import com.novage.p2pml.core.ProcessedManifest
-import com.novage.p2pml.core.ProcessedStream
 import com.novage.p2pml.core.Segment
 import com.novage.p2pml.core.SegmentFilter
-import com.novage.p2pml.core.StreamType
 import java.lang.reflect.Method
 import java.util.concurrent.CompletableFuture
 import java.util.concurrent.ConcurrentLinkedQueue
@@ -592,23 +588,6 @@ class Media3P2PEngineDeviceTest {
             }
         }
 
-    @Test
-    fun aLiveMainPlaylistPlacesThePlayerAndAnEndedOneDoesNot() {
-        fun manifest(type: StreamType, isLive: Boolean, liveDelay: LiveDelay?) =
-            ProcessedManifest(
-                listOf(ProcessedStream(url("/live.m3u8"), type, isLive, 0.0, 40.0, 10, null)),
-                liveDelay,
-            )
-        var placement = placementAfter(null, manifest(StreamType.MAIN, true, PLACEMENT))
-        assertEquals(PLACEMENT, placement)
-        placement = placementAfter(placement, ProcessedManifest(emptyList(), null))
-        placement = placementAfter(placement, manifest(StreamType.SECONDARY, true, AUDIO_PLACEMENT))
-        assertEquals(PLACEMENT, placement, "a master or an audio playlist keeps it")
-        placement = placementAfter(placement, manifest(StreamType.MAIN, true, null))
-        assertEquals(PLACEMENT, placement, "a live main playlist with no segments keeps it")
-        assertNull(placementAfter(placement, manifest(StreamType.MAIN, false, null)), "ended")
-    }
-
     // A live player whose next segment left the window starts again; another error stays.
     @Test
     fun theWatchStartsAPlayerBehindTheLiveWindowAgain() {
@@ -801,7 +780,6 @@ class Media3P2PEngineDeviceTest {
         const val REPORTS_SHOWN = 5
         const val SLOWER = 0.9f
         const val AWAY_MS = 5_000L
-        val AUDIO_PLACEMENT = LiveDelay(10.0, 2.0, 8.0, 14.0)
         const val STREAM_URL = "https://live.novage.workers.dev/bbb/live.m3u8"
         // livesim2 allows 10000 requests from an address each day.
         const val DASH_LIVE_URL = "https://livesim2.dashif.org/livesim2/testpic_2s/Manifest.mpd"

@@ -134,7 +134,9 @@ Then:
    `readAvailable`), the WebSocket API that `WsBridge.kt` uses (`webSocket`,
    `incoming`, `outgoing`, `closeReason`; Ktor's `OkHttpWebsocketSession`
    turns the frames into OkHttp's calls), the OkHttp engine's configuration (`SharedHttpClient.kt`),
-   and the Kotlin version it needs.
+   and the Kotlin version it needs. The local server (`proxy/`) uses two more of Ktor's modules:
+   `ktor-http-cio` (`parseRequest`) and `ktor-network` (the sockets). Its
+   parser is not made for an app's use, so read its changes.
 2. OkHttp: the catalog's `okhttp` is the version that `ktor-client-okhttp`
    depends on, so that `mockwebserver3` tests the same OkHttp. Check it with
    `./gradlew :core:dependencies --configuration androidRuntimeClasspath`.

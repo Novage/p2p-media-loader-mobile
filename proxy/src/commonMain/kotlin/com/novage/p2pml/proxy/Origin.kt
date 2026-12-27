@@ -54,17 +54,13 @@ internal class Origin(
             }
             .execute { answer(sentUrl, it) }
     }
+}
 
-    private companion object {
-        val RANGE = Regex("bytes=(\\d+)-(\\d*)")
-
-        // The bytes that a request asks for, for the app's function.
-        fun rangeOf(headers: Headers): RequestByteRange? {
-            val (start, end) =
-                headers[HttpHeaders.Range]?.let(RANGE::matchEntire)?.destructured ?: return null
-            return start.toLongOrNull()?.let { RequestByteRange(it, end.toLongOrNull()) }
-        }
-    }
+/** The one byte range that a request with [headers] asks for, or null. */
+internal fun rangeOf(headers: Headers): RequestByteRange? {
+    val (start, end) =
+        headers[HttpHeaders.Range]?.let(RANGE::matchEntire)?.destructured ?: return null
+    return start.toLongOrNull()?.let { RequestByteRange(it, end.toLongOrNull()) }
 }
 
 /** The headers of the origin's response that fit a local port, except [dropped]. */
@@ -74,17 +70,22 @@ internal fun HttpResponse.headersForPlayer(
 
 /** Sends the origin's [response] to the player as it is. */
 internal suspend fun LocalResponse.pass(response: HttpResponse) {
-    send(response.status.value, response.headersForPlayer(), response.contentLength()) { body ->
-        val channel = response.bodyAsChannel()
-        val buffer = ByteArray(CHUNK_BYTES)
-        while (true) {
-            val count = channel.readAvailable(buffer, 0, buffer.size)
-            if (count < 0) break
-            body.write(buffer, 0, count)
-        }
-        // The network cut the body off.
-        channel.closedCause?.let { throw it }
+    send(response.status.value, response.headersForPlayer(), response.contentLength()) {
+        response.writeTo(it)
     }
+}
+
+/** Writes the body of the origin's response as it comes. */
+internal suspend fun HttpResponse.writeTo(body: BodyWriter) {
+    val channel = bodyAsChannel()
+    val buffer = ByteArray(CHUNK_BYTES)
+    while (true) {
+        val count = channel.readAvailable(buffer, 0, buffer.size)
+        if (count < 0) break
+        body.write(buffer, 0, count)
+    }
+    // The network cut the body off.
+    channel.closedCause?.let { throw it }
 }
 
 // These headers except [names], the ones that belong to one connection, and the ones for web pages.
@@ -100,6 +101,8 @@ private fun Headers.without(names: Set<String>): Headers {
         }
     }
 }
+
+private val RANGE = Regex("bytes=(\\d+)-(\\d*)")
 
 private const val CHUNK_BYTES = 64 * 1024
 

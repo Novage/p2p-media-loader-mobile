@@ -5,8 +5,8 @@ import com.novage.p2pml.core.HttpRequestSetup
 import com.novage.p2pml.core.HttpRequestSetupContext
 import com.novage.p2pml.core.RequestByteRange
 import com.novage.p2pml.internal.sharedHttpClient
+import io.ktor.http.HttpStatusCode
 import java.io.IOException
-import java.net.HttpURLConnection
 import java.net.Socket
 import java.net.SocketTimeoutException
 import java.net.URL
@@ -49,8 +49,11 @@ class StreamServerTest {
                 playlists += listOf(url, requestedUrl, text)
             }
 
-            override suspend fun answerSegment(request: LocalRequest, response: LocalResponse) =
-                segment(request, response)
+            override suspend fun answerSegment(
+                request: LocalRequest,
+                response: LocalResponse,
+                fromOrigin: suspend (HttpStatusCode, BodyWriter) -> Unit,
+            ) = segment(request, response)
         }
 
     private val warnings = CopyOnWriteArrayList<String>()
@@ -96,35 +99,6 @@ class StreamServerTest {
             )
         server = opened
         return runBlocking { opened.open() }
-    }
-
-    private class Got(
-        val status: Int,
-        val headers: Map<String?, List<String>>,
-        val body: ByteArray,
-    ) {
-        val text
-            get() = body.decodeToString()
-
-        operator fun get(name: String) =
-            headers.entries.find { it.key.equals(name, ignoreCase = true) }?.value?.single()
-    }
-
-    // As a player: with no redirect followed, unless the test follows it.
-    private fun get(
-        url: String,
-        headers: Map<String, String> = emptyMap(),
-        method: String = "GET",
-    ): Got {
-        val connection = URL(url).openConnection() as HttpURLConnection
-        connection.instanceFollowRedirects = false
-        connection.requestMethod = method
-        connection.readTimeout = TIMEOUT_MS
-        headers.forEach(connection::setRequestProperty)
-        val status = connection.responseCode
-        val body =
-            (if (status >= 400) connection.errorStream else connection.inputStream)?.readBytes()
-        return Got(status, connection.headerFields, body ?: ByteArray(0))
     }
 
     @Test
@@ -425,15 +399,10 @@ class StreamServerTest {
             // A reset, when the server did not accept it yet.
             assertEquals(-1, runCatching { open.getInputStream().read() }.getOrDefault(-1))
         }
-        // The system closes a port a moment later.
-        val end = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(TIMEOUT_MS.toLong())
-        while (runCatching { Socket("127.0.0.1", port).close() }.isSuccess) {
-            assertTrue(System.nanoTime() < end, "The port is still open")
-        }
+        awaitClosed(port)
     }
 
     private companion object {
-        const val TIMEOUT_MS = 5_000
         const val LONG = 300_000
     }
 }

@@ -39,6 +39,7 @@ kotlin {
 
     compilerOptions {
         allWarningsAsErrors = true
+        optIn.add("com.novage.p2pml.internal.InternalP2pmlApi")
         jvmTarget = JvmTarget.JVM_11
     }
 }

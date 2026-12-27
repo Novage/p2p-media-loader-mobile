@@ -326,6 +326,13 @@ measured, and the player's own measurement gives the core's number:
 A segment of 2.5 MB takes 1 s at 20 Mbit/s. When the core gives it after 0.2 s,
 the server sends it in 0.8 s.
 
+**The headers go first, before the core loads the segment.** ExoPlayer measures
+from the headers of a response to its end. If the server waited for the core
+before it sent them, the player would not count that time: a segment that took
+1 s to download would seem to come at once, and the player would choose the
+highest quality at every start. So the response has no length: the server does
+not know it at that time.
+
 - **One number for all segments.** The player measures the segments of all
   streams together, and the core measures each stream type in its own way. So
   the server uses the last bandwidth of the main stream for each segment, also
@@ -415,6 +422,12 @@ engine.close()
   ready for the next stream. It has no `destroy()` of its own, because this is
   what `destroy()` does in the other engines.
 
+**Where the server cannot run, the player plays without P2P.** `localUrl` is then
+the real `manifestUrl`, and the app does nothing special. This is so with no
+native code (32-bit x86), on iOS ([KNOWN-ISSUES.md](../KNOWN-ISSUES.md)), for a
+URL that is not `http` or `https`, when the ports do not open, and after
+`close()` of the engine. The engine does not call the adapter then.
+
 `openStream` gives an object, not the URL alone, so that what belongs to a
 stream has a place, and a later addition does not change the call.
 
@@ -445,6 +458,8 @@ With no `setLiveDelay`, a lambda is enough:
   `Looper` on Android), as the main thread has: `openStream` throws
   `IllegalStateException` on a thread that has none.
 - **It must be fast:** it reads or sets the player and returns.
+- **When it throws,** the log has a warning, and the engine goes on: a fault in
+  an adapter costs P2P, and not the app.
 
 **`playbackState()`** gives the seconds buffered ahead of the playhead, and the
 rate, 0 when the player does not play. The engine calls it once a second while
@@ -466,6 +481,22 @@ sets both itself. Here the adapter does it, from the `LiveDelay`: `delay`,
   each start slower and doubles these requests.
 - **It is optional.** A player with no such settings still plays, with less
   P2P on a live stream.
+
+### The segments
+
+The server asks the core for each GET request that is not for a playlist: for the
+whole file, or for one range with both ends, which is a segment of a file with
+many. `Range: bytes=0-`, which some players send for a whole file, is the whole
+file too, and gets a 200. The response to another range is a 206, with `*` in its
+`Content-Range` for the size of the file, which the core does not know. When the
+core does not know the segment, the origin answers the request.
+
+**A fault of the core costs P2P, and not the playback.** The headers are out when
+the core fails to load a segment ("Bandwidth"), so the server requests it from
+the origin and sends these bytes as the body. When the origin does not have it
+either, the body breaks off. The player requests the segment again, as after a
+fault of the network, and that request goes to the origin alone: the player gets
+its status, such as a 404, or its redirect.
 
 ### The swarm ID
 
@@ -505,7 +536,7 @@ writes a token header or signs a URL in one place.
 - **Which function:** the one that `CoreConfig` has for both stream types,
   because a request such as one for a manifest belongs to no type. The
   function of `mainStream` or `secondaryStream` is for the core's segments
-  only.
+  only. One in `applyDynamicConfig` replaces it.
 - **What it gets:** the real URL of the request in `segmentUrl`, whatever the
   request is for.
 - **What it gives:** its headers replace the player's of the same name. Its

@@ -16,8 +16,16 @@ internal interface StreamCore {
      */
     suspend fun takePlaylist(url: String, requestedUrl: String?, text: String)
 
-    /** Answers a request for a segment that the core loads; false when it is not one. */
-    suspend fun answerSegment(request: LocalRequest, response: LocalResponse): Boolean
+    /**
+     * Answers a request for a segment that the core loads; false when it is not one. When the core
+     * fails after the response started, [fromOrigin] writes the body: the one that the origin gives
+     * with the response's status.
+     */
+    suspend fun answerSegment(
+        request: LocalRequest,
+        response: LocalResponse,
+        fromOrigin: suspend (HttpStatusCode, BodyWriter) -> Unit,
+    ): Boolean
 }
 
 /**
@@ -53,11 +61,26 @@ internal class StreamServer(
                         answerPlaylist(request, playlist, answer, response)
                     }
                 }
-            core.answerSegment(request, response) -> {}
+            core.answerSegment(request, response) { status, body ->
+                writeFromOrigin(request, status, body)
+            } -> {}
             else ->
                 origin.load(request) { url, answer ->
                     if (!redirect(request, playlist, url, answer, response)) response.pass(answer)
                 }
+        }
+    }
+
+    private suspend fun writeFromOrigin(
+        request: LocalRequest,
+        status: HttpStatusCode,
+        body: BodyWriter,
+    ) {
+        // A 200 is the whole file, also for a player that asked for it with a range from 0.
+        val dropped = if (status == HttpStatusCode.OK) setOf(HttpHeaders.Range) else emptySet()
+        origin.load(request, dropped) { _, answer ->
+            check(answer.status == status) { "The origin answered ${answer.status.value}" }
+            answer.writeTo(body)
         }
     }
 

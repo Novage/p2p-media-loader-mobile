@@ -50,8 +50,10 @@ that describes the behaviour, not here.
   without P2P. `JsEngine`, the Kotlin side of the engine, is in `androidMain`
   with its JNI calls. A fix calls the same C code through cinterop, moves what
   both platforms share of `JsEngine` to `commonMain`, and gives Ktor its Darwin
-  engine. The build compiles the common code for iOS and runs no test there: the
-  tests need Xcode.
+  engine. The local server is common code, and does not run there for the same
+  reason: it has no HTTP client, and no check of who connects (TODO.md).
+  `ProxyP2PEngine` gives the player the real URL. The build compiles the common
+  code for iOS and runs no test there: the tests need Xcode.
 - **`tools/node-peer` can end on Node 26.** On Node 26.14.0, a run on BBB live
   ended after about 25 s with an unhandled `error` event of Node's own HTTP/2
   client (`InformationalError: socket idle timeout`, `UND_ERR_INFO`, from
@@ -88,7 +90,7 @@ that describes the behaviour, not here.
   (specs/api.md, "Functions in the settings"), nor two settings that the web
   core has since 5.1.0: `validateHTTPSegment` and `p2pMaxSegmentSize` (its
   default, 256 MiB, applies). `CoreRequestError` does not have the JS error's
-  `httpStatus`. `:proxy` has no public API yet (specs/api.md).
+  `httpStatus`.
 - **A function of a dynamic change stays until `close()`.** Each new
   `httpRequestSetup` or `validateP2PSegment` object that `applyDynamicConfig`
   gives the core keeps a number in the bridge, in Kotlin and in JS, with

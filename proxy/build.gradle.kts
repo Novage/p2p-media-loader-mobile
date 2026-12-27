@@ -22,7 +22,12 @@ kotlin {
         namespace = "com.novage.p2pml.proxy"
         compileSdk = libs.versions.android.compileSdk.get().toInt()
         minSdk = libs.versions.android.minSdk.get().toInt()
-        withHostTest {}
+        withHostTest {
+            // The engine writes its log with Android's.
+            isReturnDefaultValues = true
+        }
+        // By hand with connectedAndroidDeviceTest; `build` does not run it.
+        withDeviceTest { instrumentationRunner = "androidx.test.runner.AndroidJUnitRunner" }
         aarMetadata {
             minCompileSdk = libs.versions.android.minCompileSdk.get().toInt()
         }
@@ -53,6 +58,13 @@ kotlin {
         getByName("androidHostTest").dependencies {
             implementation(libs.okhttp.mockwebserver3)
         }
+        getByName("androidDeviceTest").dependencies {
+            implementation(kotlin("test"))
+            implementation(libs.androidx.test.runner)
+            implementation(libs.okhttp.mockwebserver3)
+            // A player that plays a URL.
+            implementation(libs.media3.exoplayer.hls)
+        }
     }
 }
 
@@ -62,7 +74,7 @@ detekt {
 }
 
 tasks.named("check") {
-    dependsOn("detektMainAndroid", "detektHostTestAndroid")
+    dependsOn("detektMainAndroid", "detektHostTestAndroid", "detektDeviceTestAndroid")
     dependsOn("compileTestKotlinIosArm64", "compileTestKotlinIosSimulatorArm64")
 }
 
@@ -70,6 +82,18 @@ tasks.named("check") {
 val simulatorTestTasks = setOf("linkDebugTestIosSimulatorArm64", "iosSimulatorArm64Test")
 
 tasks.matching { it.name in simulatorTestTasks }.configureEach { enabled = false }
+
+// The host tests load :core's native library from :native's host build.
+val hostNativeDir = project(":native").layout.buildDirectory.dir("host").get()
+
+tasks.withType<Test>().configureEach {
+    dependsOn(":native:hostNativeBuild")
+    inputs
+        .file(hostNativeDir.file(System.mapLibraryName("p2pml")))
+        .withPathSensitivity(PathSensitivity.NONE)
+    systemProperty("java.library.path", hostNativeDir.asFile.path)
+    jvmArgs("--enable-native-access=ALL-UNNAMED", "-Xcheck:jni")
+}
 
 // Without type resolution, it would analyse the same code a second time.
 tasks.named("detekt") { enabled = false }

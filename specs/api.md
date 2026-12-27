@@ -424,4 +424,5 @@ both). `getStreams()` is empty, `getStream` gives null, `hasSegment` gives
 false, and `applyDynamicConfig` and `setManifestResponseUrl` do nothing.
 The functions of the settings are never called. Nothing says that P2P is
 off. The player loads every request itself,
-and plays without P2P.
+and plays without P2P. `ProxyP2PEngine` has no local server then, and gives the
+player the real URL.

@@ -2,6 +2,7 @@ package com.novage.p2pml.core
 
 import com.novage.p2pml.engine.CoreEngine
 import com.novage.p2pml.engine.newCoreEngine
+import com.novage.p2pml.internal.InternalP2pmlApi
 import com.novage.p2pml.player.Answer
 import com.novage.p2pml.player.CoreSession
 import kotlin.coroutines.cancellation.CancellationException
@@ -290,6 +291,12 @@ internal constructor(config: CoreConfig, newEngine: () -> CoreEngine?) : AutoClo
      */
     public fun destroy() {
         session.send("destroy")
+    }
+
+    /** Writes a warning of an integration to the engine's log. */
+    @InternalP2pmlApi
+    public fun warn(message: String) {
+        engine?.warn(message)
     }
 
     /**

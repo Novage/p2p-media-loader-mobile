@@ -44,6 +44,8 @@ internal class LocalResponse(private val output: ByteWriteChannel, private val i
         }
         isStarted = true
         output.writeFully(head.encodeToByteArray())
+        // The body can take its time, and a player measures its speed from here.
+        output.flush()
         if (hasBody) body(if (isChunked) BodyWriter(::writeChunk) else BodyWriter(::writeBytes))
         // Its absence tells the player that the body broke off.
         if (isChunked) output.writeFully("0\r\n\r\n".encodeToByteArray())
