@@ -23,6 +23,11 @@ do not appear in Swift, so Swift sees the class names as they are while no
 two public classes of the modules have the same name; Kotlin/Native renames a
 class whose name clashes.
 
+What `:core` shares with the other modules, and an app does not use, is in
+`com.novage.p2pml.internal`. It is public only because Kotlin's `internal`
+ends at a module: each declaration there has `@InternalP2pmlApi`, and code
+that uses it without an opt-in does not compile.
+
 ## Two levels
 
 As in the web library, an app uses an engine for its player, and the engine

@@ -8,6 +8,7 @@
 
 #include "engine.h"
 #include "http.h"
+#include "peer.h"
 #include "player.h"
 #include "websocket.h"
 
@@ -647,6 +648,13 @@ JNIEXPORT jstring JNICALL Java_com_novage_p2pml_engine_NativeEngine_evaluateScri
   }
   p2pml_eval_result_free(&result);
   return value;
+}
+
+JNIEXPORT jboolean JNICALL Java_com_novage_p2pml_engine_NativeEngine_isOwnConnection(
+    JNIEnv *env, jclass type, jint server_port, jint client_port) {
+  (void)env;
+  (void)type;
+  return p2pml_is_own_connection((uint16_t)server_port, (uint16_t)client_port);
 }
 
 JNIEXPORT jboolean JNICALL Java_com_novage_p2pml_engine_NativeEngine_wsOpen(

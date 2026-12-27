@@ -9,6 +9,7 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "check.h"
 #include "engine.h"
 #include "http.h"
 #include "modules.h"
@@ -22,14 +23,6 @@ extern const p2pml_script p2pml_test_setup[];
 extern const int p2pml_test_setup_count;
 extern const p2pml_script p2pml_test_scripts[];
 extern const int p2pml_test_scripts_count;
-
-#define CHECK(condition)                                                                           \
-  do {                                                                                             \
-    if (!(condition)) {                                                                            \
-      fprintf(stderr, "%s:%d: check failed: %s\n", __FILE__, __LINE__, #condition);                \
-      abort();                                                                                     \
-    }                                                                                              \
-  } while (0)
 
 // navigator.userAgent of the test engines.
 #define USER_AGENT "test-agent"

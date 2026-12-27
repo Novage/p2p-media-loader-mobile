@@ -16,13 +16,7 @@
 #include <string.h>
 #include <time.h>
 
-#define CHECK(condition)                                                                           \
-  do {                                                                                             \
-    if (!(condition)) {                                                                            \
-      fprintf(stderr, "%s:%d: check failed: %s\n", __FILE__, __LINE__, #condition);                \
-      abort();                                                                                     \
-    }                                                                                              \
-  } while (0)
+#include "check.h"
 
 // The longest wait of one step.
 // Five steps, with the certificates and rtcCleanup's own 10 s limit, fit in

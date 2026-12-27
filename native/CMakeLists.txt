@@ -188,7 +188,7 @@ add_ada(ada)
 # keep them (ada_sanitized).
 target_compile_definitions(ada PRIVATE ADA_DEVELOPMENT_CHECKS=0)
 
-add_library(p2pml SHARED ${ENGINE_SOURCES} src/jni.c)
+add_library(p2pml SHARED ${ENGINE_SOURCES} src/peer.c src/jni.c)
 target_include_directories(p2pml PRIVATE src)
 target_link_libraries(p2pml PRIVATE quickjs ada datachannel-static)
 if(ANDROID)
@@ -239,6 +239,14 @@ if(P2PML_HOST)
   add_test(NAME engine COMMAND engine_test)
   # A broken loop hangs instead of failing.
   set_tests_properties(engine PROPERTIES TIMEOUT 120)
+
+  add_executable(peer_test test/peer_test.c src/peer.c)
+  target_include_directories(peer_test PRIVATE src)
+  target_compile_options(peer_test PRIVATE ${SANITIZERS})
+  target_link_options(peer_test PRIVATE ${SANITIZERS})
+  use_our_checks(peer_test)
+  add_test(NAME peer COMMAND peer_test)
+  set_tests_properties(peer PROPERTIES TIMEOUT 30)
 endif()
 
 # The C test of libdatachannel: two peer connections in one process. On the

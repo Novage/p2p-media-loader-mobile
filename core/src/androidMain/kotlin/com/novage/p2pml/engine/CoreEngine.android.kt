@@ -2,12 +2,12 @@ package com.novage.p2pml.engine
 
 import com.novage.p2pml.core.libraryUserAgent
 
-internal actual fun newCoreEngine(): CoreEngine? = engineOrNull { JsEngine(libraryUserAgent()) }
+internal actual fun newCoreEngine(): CoreEngine? = nativeOrNull { JsEngine(libraryUserAgent()) }
 
-/** [newEngine]'s engine, or null without the library's native code (on 32-bit x86). */
-internal fun engineOrNull(newEngine: () -> CoreEngine): CoreEngine? =
+/** What [create] gives, or null without the library's native code (on 32-bit x86). */
+internal fun <T : Any> nativeOrNull(create: () -> T): T? =
     try {
-        newEngine()
+        create()
     } catch (_: LinkageError) {
         null
     }

@@ -67,11 +67,31 @@ the rest of the server is common code.
 of the connection is a socket of its own process, and closes the connection if it
 is not.
 
-- The check is in C: it compares the ports of the process's own sockets. Java has
-  no public call for it. It runs once for each connection.
+- The check is in C: it looks for a socket of the process that goes from the
+  client's port to the server's. Java has no public call for it. It runs once for
+  each connection.
+- The client's address must be `127.0.0.1`. Another app can connect from
+  `127.0.0.2` with a port number that the player has too, and the port alone would
+  then name the player's socket.
 - It needs nothing from the player or the app, and the local URL has no secret.
 - The player must run in the process of the engine, as Media3 and other players in
   an app do.
+
+**A web page of the app is in the same process.** A `WebView` does its network
+work there, so the check accepts its connections. Three rules keep a page
+from reading an answer:
+
+- The server removes the `Access-Control-*` headers of the origin's answers. A
+  browser gives a page the answer of another site only with these headers. A
+  native player does not use them.
+- The server refuses a request whose `Host` is not the address of the port. A
+  page's own host name can be made to lead to `127.0.0.1`, and the answer is then
+  of the page's own site.
+- Each answer has `Content-Security-Policy: sandbox`. An HTML page of the origin,
+  such as a user's upload, could else read every answer of the same port.
+
+The server does not look at `Origin`: an app can set it in its player, for a CDN
+that asks for it.
 
 Two other ways do not work there:
 
@@ -87,6 +107,11 @@ loses it, and neither does one in the query, which every relative URL loses.
 **On iOS, the way is open** ([TODO.md](../TODO.md), "Check AVPlayer with the local
 server"): AVPlayer can load in a process of the system, and the check of the
 process would then refuse it.
+
+**Without a check, the server does not run.** A platform can have none, such as
+32-bit x86, where the library's native code is missing. `ProxyStream.localUrl` is
+then the real URL of the manifest, and the player plays without P2P, as with every
+engine there ([api.md](api.md), "Without the native code").
 
 This does not protect against a changed app or a phone whose user has root
 access: they can read the token itself.

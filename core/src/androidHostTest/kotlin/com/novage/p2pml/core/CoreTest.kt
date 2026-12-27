@@ -1,7 +1,7 @@
 package com.novage.p2pml.core
 
 import com.novage.p2pml.engine.JsEngine
-import com.novage.p2pml.engine.engineOrNull
+import com.novage.p2pml.engine.nativeOrNull
 import java.lang.reflect.Proxy
 import java.nio.ByteBuffer
 import java.util.concurrent.CompletableFuture
@@ -491,7 +491,7 @@ class CoreTest {
         val swarm = SwarmIdFunction { "x" }
         val config =
             testConfig().apply { mainStream = StreamConfig().apply { swarmIdFunction = swarm } }
-        Core(config) { engineOrNull { throw UnsatisfiedLinkError("no libp2pml") } }
+        Core(config) { nativeOrNull { throw UnsatisfiedLinkError("no libp2pml") } }
             .use { fallback ->
                 val given = runBlocking { fallback.getConfig() }
                 val main = assertNotNull(given.mainStream)
@@ -937,7 +937,7 @@ class CoreTest {
                 segmentMemoryStorageLimit = MEMORY_MIB
                 secondaryStream = StreamConfig().apply { swarmId = "other" }
             }
-        val fallback = Core(config) { engineOrNull { throw UnsatisfiedLinkError("no libp2pml") } }
+        val fallback = Core(config) { nativeOrNull { throw UnsatisfiedLinkError("no libp2pml") } }
         val fallbackEvents = LinkedBlockingQueue<StreamAddedDetails>()
         fallback.addEventListener(CoreEvent.OnStreamAdded) { fallbackEvents.put(it) }
         giveManifests(fallback)

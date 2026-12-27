@@ -107,6 +107,12 @@ internal object NativeEngine {
         data: ByteArray?,
     ): Boolean
 
+    /**
+     * Whether this process has the client's end of the loopback connection from [clientPort] to
+     * [serverPort] (`native/src/peer.h`). It needs no engine. Any thread.
+     */
+    @JvmStatic external fun isOwnConnection(serverPort: Int, clientPort: Int): Boolean
+
     /** Takes the engine's lines on the engine thread. [level] is a [JsLog.Level]'s ordinal. */
     fun interface LogSink {
         fun write(level: Int, message: String)

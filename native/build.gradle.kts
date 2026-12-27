@@ -74,6 +74,8 @@ abstract class HostNativeBuild : DefaultTask() {
 
     @get:OutputFile abstract val rtcTestProgram: RegularFileProperty
 
+    @get:OutputFile abstract val peerTestProgram: RegularFileProperty
+
     @TaskAction
     fun build() {
         val cmake = cmakeBin.file("cmake").get().asFile.path
@@ -110,6 +112,10 @@ abstract class HostNativeTest : DefaultTask() {
     @get:InputFile
     @get:PathSensitive(PathSensitivity.NONE)
     abstract val rtcTestProgram: RegularFileProperty
+
+    @get:InputFile
+    @get:PathSensitive(PathSensitivity.NONE)
+    abstract val peerTestProgram: RegularFileProperty
 
     @get:Internal abstract val cmakeBin: DirectoryProperty
 
@@ -181,12 +187,14 @@ val hostNativeBuild =
         jniLibrary = hostBuildDir.map { it.file(System.mapLibraryName("p2pml")) }
         testProgram = hostBuildDir.map { it.file("engine_test") }
         rtcTestProgram = hostBuildDir.map { it.file("rtc_test") }
+        peerTestProgram = hostBuildDir.map { it.file("peer_test") }
     }
 
 val hostNativeTest =
     tasks.register<HostNativeTest>("hostNativeTest") {
         testProgram = hostNativeBuild.flatMap { it.testProgram }
         rtcTestProgram = hostNativeBuild.flatMap { it.rtcTestProgram }
+        peerTestProgram = hostNativeBuild.flatMap { it.peerTestProgram }
         cmakeBin = sdkCmakeBin
         passed = layout.buildDirectory.file("host-test/passed")
     }
