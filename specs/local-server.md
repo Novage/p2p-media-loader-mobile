@@ -51,6 +51,42 @@ host in lower case and leaves out the scheme's default port, as the core does
 when it resolves a URL. So the real URL that the server makes from a local one is
 the URL that the core knows.
 
+## Which requests are for a playlist
+
+The server knows from the URL that a request is for a playlist of the stream,
+before the response comes. There are two kinds:
+
+1. **The first playlist.** Its URL is the `manifestUrl` that the app gives to
+   `openStream`.
+2. **The playlists that the master names:** those of the variants, and of the
+   audio and video renditions. The server reads their lines for the rewrite
+   ("What the server rewrites"), and keeps their URLs, relative ones too, until
+   the stream closes.
+
+Only these go to the core, and only in these does the server rewrite URLs. The
+response must also start with `#EXTM3U`, as the core needs it. When it does not,
+as an MPD or an error page, the server passes it on as it is.
+
+Every other request is for a segment that the core knows, or goes to the origin.
+So the core does not get:
+
+- **the playlists of an ad (an interstitial).** An ad can have a master of its
+  own, whose streams would get the same IDs as those of the stream (`main0`). The
+  web library's HLS.js adapter keeps them from the core for the same reason;
+- **subtitle and I-frame playlists,** which the core has no use for;
+- **a playlist that a steering server names** and the master does not.
+
+They play with no P2P. If the server looked only at the content, it could not
+tell the playlist of an ad from one of the stream, and it would have to check
+every response.
+
+**How URLs are compared.** The URL is the one that the player asked for first,
+before a redirect. The server brings both URLs to one form, because a player can
+write a character in another way than the master, such as a space as `%20`. It
+ignores the query parameters that a player adds: those that start with `_HLS_`,
+which low-latency HLS changes at each refresh, and `CMCD`. The core also ignores
+them. A playlist that the server does not find in this way plays with no P2P.
+
 ## What the server rewrites
 
 The server changes as little of a manifest as it can. It rewrites a URL only
@@ -119,7 +155,7 @@ origin's:
 ### What it does not rewrite
 
 Everything else stays as it is, known or not: subtitle playlists, I-frame
-playlists, `EXT-X-MAP`, `EXT-X-PART`, `EXT-X-PRELOAD-HINT`, and keys.
+playlists, ads, `EXT-X-MAP`, `EXT-X-PART`, `EXT-X-PRELOAD-HINT`, and keys.
 
 The core knows an initialization segment and does not share it, so it does not
 need the player's request for it.
@@ -180,26 +216,24 @@ request follows it.
 ### The first URL of a redirect
 
 The player asks for the new URL in a request of its own, which does not say
-where it comes from. So the server keeps a note for each redirect that it gives:
-the first URL, and the latest URL that it leads to. When a manifest comes from
-that latest URL, the core gets it with the first one.
+where it comes from. So when a playlist redirects, the server keeps a note: the
+first URL, and the latest URL that it leads to. A request for that latest URL is
+then a request for the playlist, and the core gets it with the first URL. A
+redirect of anything else needs no note.
 
 - **One note for each first URL.** A live playlist can redirect at each refresh,
   each time to a URL with a new token. The new URL replaces the one in the note,
-  so there are about as many notes as playlists, and they need no limit.
+  so there are never more notes than playlists.
 - **A chain has one note.** When A leads to B, and B to C, the note is from A to
   C: the server finds that B came from A.
-- **The parameters that start with `_HLS_` do not count** when the server
-  compares URLs, the first and the latest. A player of low-latency HLS adds them
-  with new values at each refresh, and each one would look like a new playlist.
-  The requests keep them.
-- **A note ends** when its latest URL gives a successful response that is not a
-  manifest, such as a key or subtitles. After an error the note stays, because
-  the player can ask again. When the stream closes, all its notes end.
+- **Both URLs are compared as every playlist's** ("Which requests are for a
+  playlist"). The requests keep all their parameters.
+- **The notes end** when the stream closes.
 
 When a player asks for one playlist twice at the same time and gets two
-different URLs, the second replaces the first in the note. The core then gets
-one of the two responses without its first URL. The playback does not change.
+different URLs, the second replaces the first in the note. The server then does
+not know the request for the first of them, and passes its response on as it is:
+the playback goes on, and the core does not get this response.
 
 ## Bandwidth
 
