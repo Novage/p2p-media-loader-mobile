@@ -90,9 +90,8 @@ class CoreTest {
     private fun loadInBackground(path: String): Deferred<Result<SegmentResponse>> =
         CoroutineScope(ioDispatcher).async { runCatching { core.loadSegment(url(path)) } }
 
-    private fun Deferred<Result<SegmentResponse>>.failure(): Throwable = runBlocking {
-        assertNotNull(withTimeout(TIMEOUT) { await() }.exceptionOrNull())
-    }
+    private fun Deferred<Result<SegmentResponse>>.failure(): Throwable =
+        assertNotNull(get().exceptionOrNull())
 
     // The thread on which the engine runs JS and its tasks.
     private fun threadOf(engine: JsEngine?): Any {
@@ -753,32 +752,15 @@ class CoreTest {
         assertEquals("aborted", assertIs<CoreRequestError>(result.failure()).type)
     }
 
-    // A line for each abort that reaches the JS core. Its onSegmentAbort does not show one: the
-    // core can go on with a download that the player no longer waits for.
-    private fun logTheAborts() {
-        val engine = assertNotNull(engine)
-        engine.post {
-            engine.evaluateScript(
-                "import('p2p-media-loader-core').then(({ Core }) => {" +
-                    " const abort = Core.prototype.abortSegmentLoading;" +
-                    " Core.prototype.abortSegmentLoading = function (...args) {" +
-                    " console.log('abort ' + args[0]); return abort.apply(this, args); }; })",
-                "patch.js",
-            )
-        }
-    }
-
-    private fun awaitTheAbort(path: String) = assertEquals("abort ${url(path)}", lines.next())
-
     @Test
     fun aCancelAbortsTheLoad() {
-        logTheAborts()
+        assertNotNull(engine).logTheAborts()
         giveManifests()
         val load = CoroutineScope(ioDispatcher).async { core.loadSegment(url("/seg2.ts")) }
         awaitTheRequest("/seg2.ts")
         load.cancel()
         assertFailsWith<CancellationException> { runBlocking { load.await() } }
-        awaitTheAbort("/seg2.ts")
+        assertEquals("abort ${url("/seg2.ts")}", lines.next())
     }
 
     @Test
@@ -908,7 +890,6 @@ class CoreTest {
         const val FORBIDDEN = 403
         const val DEFAULT_HTTP_TRIES = 3
         const val MAIN_HTTP_TRIES = 5
-        const val SWARM_ID = "a\"b"
         const val MEMORY_MIB = 64.0
         const val BUFFER_AHEAD = 30.0
         // The range of range.ts in MEDIA, and another one.
@@ -1009,15 +990,5 @@ class CoreTest {
             }
             return bytes.readByteArray()
         }
-
-        // No prefetch: the core loads only the segments that the tests ask for. No tracker: the
-        // tests need no network.
-        fun testConfig() =
-            CoreConfig().apply {
-                httpDownloadTimeWindow = 0.0
-                p2pDownloadTimeWindow = 0.0
-                announceTrackers = emptyList()
-                swarmId = SWARM_ID
-            }
     }
 }

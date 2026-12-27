@@ -47,13 +47,7 @@ class CoreJvmTest {
             JsEngine("test-agent") { _, message -> lines.put(message) }.also { engine = it }
         }
     }
-    private val config =
-        CoreConfig().apply {
-            httpDownloadTimeWindow = 0.0
-            p2pDownloadTimeWindow = 0.0
-            announceTrackers = emptyList()
-            swarmId = "swarm"
-        }
+    private val config = testConfig()
 
     @AfterTest
     fun stop() {
@@ -81,18 +75,8 @@ class CoreJvmTest {
     // As a player's load ends: the interrupt cancels the coroutine of runBlocking.
     @Test
     fun anInterruptedWaitAbortsTheLoad() {
-        core
-        // A line for each abort that reaches the JS core.
-        assertNotNull(engine).post {
-            assertNotNull(engine)
-                .evaluateScript(
-                    "import('p2p-media-loader-core').then(({ Core }) => {" +
-                        " const abort = Core.prototype.abortSegmentLoading;" +
-                        " Core.prototype.abortSegmentLoading = function (...args) {" +
-                        " console.log('abort ' + args[0]); return abort.apply(this, args); }; })",
-                    "patch.js",
-                )
-        }
+        core // Makes the engine.
+        assertNotNull(engine).logTheAborts()
         giveManifests()
         val result = CompletableDeferred<Result<SegmentResponse>>()
         val loader = thread {

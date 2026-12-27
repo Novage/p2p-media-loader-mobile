@@ -1,5 +1,6 @@
 package com.novage.p2pml.engine
 
+import com.novage.p2pml.core.libraryUserAgent
 import com.novage.p2pml.player.CoreSession
 
 /** The JS engine that runs a core, as [com.novage.p2pml.core.Core] uses it (specs/engine.md). */
@@ -14,8 +15,8 @@ internal interface CoreEngine : AutoCloseable {
     override fun close()
 }
 
-/** The platform's engine, or null when it has none: the core then loads nothing. */
-internal expect fun newCoreEngine(): CoreEngine?
+/** The engine of a core, or null without the native code: the core then loads nothing. */
+internal fun newCoreEngine(): CoreEngine? = nativeOrNull { JsEngine(libraryUserAgent()) }
 
 /** What [create] gives, or null without the library's native code (on 32-bit x86). */
 internal expect fun <T : Any> nativeOrNull(create: () -> T): T?

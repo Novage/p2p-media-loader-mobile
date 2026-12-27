@@ -1,8 +1,7 @@
 package com.novage.p2pml.testing
 
 // The script of NodePeerDeviceTest and, on macOS, NodePeerTest: the core plays a live HLS stream
-// with no player. It is a
-// reduced copy of tools/node-peer's headless player:
+// with no player. It is a reduced copy of tools/node-peer's headless player:
 // - It plays the main stream with the highest bitrate, as the Node peer does. So both peers
 //   announce the same infohash in the swarm of SWARM_ID.
 // - It starts at the core's live delay and buffers up to the core's buffer cap.

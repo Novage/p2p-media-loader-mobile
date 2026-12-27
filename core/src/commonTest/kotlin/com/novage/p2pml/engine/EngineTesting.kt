@@ -3,7 +3,7 @@ package com.novage.p2pml.engine
 import com.novage.p2pml.testing.TIMEOUT
 import com.novage.p2pml.testing.TestQueue
 import kotlin.time.Duration
-import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 
@@ -22,4 +22,4 @@ internal class LogLines : JsLog {
 }
 
 /** Waits for the value on the test's thread. */
-internal fun <T> CompletableDeferred<T>.get(): T = runBlocking { withTimeout(TIMEOUT) { await() } }
+internal fun <T> Deferred<T>.get(): T = runBlocking { withTimeout(TIMEOUT) { await() } }
