@@ -135,8 +135,8 @@ silicon and the Command Line Tools. This builds it and starts it:
 samples/macos/run.sh
 ```
 
-Each start is one more window, and one more peer. These options set what the
-window's own fields set:
+Each start is one more window, and one more peer. These options set how
+it starts:
 
 - `-stream <url>`: an HLS stream in place of BBB live.
 - `-swarm <id>`: a swarm ID. Without it, the URL names the swarm, as on a web page

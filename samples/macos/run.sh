@@ -21,13 +21,14 @@ rm -rf "$app"
 mkdir -p "$app/Contents/MacOS" "$app/Contents/Frameworks" "$build/logs"
 cp "$here/Info.plist" "$app/Contents/"
 cp -R "$framework" "$app/Contents/Frameworks/"
-swiftc -O -swift-version 5 -warnings-as-errors -parse-as-library \
+swiftc -O -wmo -swift-version 5 -warnings-as-errors -parse-as-library \
   -target arm64-apple-macos12.0 \
   -F "$app/Contents/Frameworks" -framework P2PMediaLoader \
   -Xlinker -rpath -Xlinker @executable_path/../Frameworks \
   -o "$app/Contents/MacOS/P2PDemo" "$here"/Sources/*.swift
-# For this Mac only: "-" is no developer's identity.
-codesign --force --deep --sign - "$app"
+# For this Mac only: "-" is no developer's identity. The framework first: the app's signature
+# includes it.
+codesign --force --sign - "$app/Contents/Frameworks/P2PMediaLoader.framework" "$app"
 
 if [ "${1:-}" = "--build-only" ]; then exit; fi
 log="$build/logs/$(date +%Y%m%d-%H%M%S)-$$.log"

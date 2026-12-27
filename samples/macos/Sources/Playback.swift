@@ -25,7 +25,8 @@ final class Playback: ObservableObject {
 
     let player = AVPlayer()
     private let log = Log()
-    // One for each stream: it keeps the live values of its stream.
+    // One for each stream: the window asks it for the buffer with P2P off too, and one with the
+    // values of the stream before would place the player.
     private lazy var adapter = AVPlayerAdapter(player: player)
     private var engine: ProxyP2PEngine?
     // The events come much more often than the window needs them.
@@ -39,12 +40,12 @@ final class Playback: ObservableObject {
         stop()
         guard let url = URL(string: options.stream) else { return note("not a URL") }
         note("play \(options.stream) p2p \(options.isP2POn) swarm \(options.swarm)")
-        let item = AVPlayerItem(url: options.isP2POn ? open(url, swarm: options.swarm) : url)
+        let item = AVPlayerItem(url: options.isP2POn ? open(url) : url)
         if options.maxHeight > 0 {
             item.preferredMaximumResolution = CGSize(width: 10_000, height: options.maxHeight)
         }
         observe(item)
-        player.isMuted = UserDefaults.standard.bool(forKey: "muted")
+        player.isMuted = options.isMuted
         player.replaceCurrentItem(with: item)
         player.play()
         timer = Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { [weak self] _ in
@@ -64,9 +65,9 @@ final class Playback: ObservableObject {
     }
 
     /// Gives the URL for the player.
-    private func open(_ url: URL, swarm: String) -> URL {
+    private func open(_ url: URL) -> URL {
         let core = CoreConfig()
-        core.swarmId = swarm.isEmpty ? nil : swarm
+        core.swarmId = options.swarm.isEmpty ? nil : options.swarm
         do {
             let engine = try ProxyP2PEngine(config: ProxyP2PEngineConfig(core: core))
             self.engine = engine
@@ -136,7 +137,7 @@ extension Playback {
     }
 
     private func observe(_ item: AVPlayerItem) {
-        stallObserver.map(NotificationCenter.default.removeObserver)
+        if let stallObserver { NotificationCenter.default.removeObserver(stallObserver) }
         stallObserver = NotificationCenter.default.addObserver(
             forName: .AVPlayerItemPlaybackStalled, object: item, queue: .main
         ) { [weak self] _ in

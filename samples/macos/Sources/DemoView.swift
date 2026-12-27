@@ -22,8 +22,8 @@ struct DemoView: View {
     private var settings: some View {
         Form {
             Picker("Stream", selection: $playback.options.stream) {
-                ForEach(Options.streams, id: \.1) { Text($0.0).tag($0.1) }
-                if !Options.streams.contains(where: { $0.1 == playback.options.stream }) {
+                ForEach(Options.streams, id: \.url) { Text($0.name).tag($0.url) }
+                if !Options.streams.contains(where: { $0.url == playback.options.stream }) {
                     Text("Other").tag(playback.options.stream)
                 }
             }

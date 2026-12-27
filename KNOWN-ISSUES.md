@@ -131,6 +131,11 @@ that describes the behaviour, not here.
   delay grows with the playlist, but `AVPlayerAdapter` places the player once,
   because each new place is a jump in the picture. A viewer who joins in the first
   minute stays near the live edge, with few segments left to peers.
+- **Apple's player controls can end an app on macOS 27.** The macOS demo crashed in
+  5 of 18 starts with a live playlist of two or three segments, also when AVPlayer
+  played the origin's URL without the library: AVKit sets up its time slider
+  (`Binding.init` in the report) and stops the app. A short playlist is not enough:
+  24 later starts had no crash, and the second condition is not known.
 - **The first segment of a file with byte ranges can give no P2P in AVPlayer.**
   AVPlayer joins the requests for the initialization segment and for the first
   segment when one follows the other in the file. The core does not know this
