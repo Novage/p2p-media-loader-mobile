@@ -28,6 +28,7 @@ removed from the folder. When it is rejected, it is deleted.
 | -------------------------------------------------------------- | -------------------------------------------------------------- |
 | [js-core-host.md](proposals/js-core-host.md)                   | Whether the library runs the web core in an embedded JS engine |
 | [javascriptcore-on-ios.md](proposals/javascriptcore-on-ios.md) | The engine's size and memory in iOS apps                       |
+| [local-server-dash.md](proposals/local-server-dash.md)         | An integrator with DASH streams and a URL player on Android    |
 
 ## Keeping these current
 

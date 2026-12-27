@@ -60,6 +60,22 @@ without P2P.
 item, which `DefaultMediaSourceFactory` also adds (KNOWN-ISSUES.md,
 "`Media3P2PEngine` makes HLS and DASH sources only").
 
+### Check AVPlayer with the local server
+
+The design of the local server ([specs/local-server.md](specs/local-server.md))
+expects these things of AVPlayer, and none of them is tested:
+
+- **Bandwidth.** What it measures from a segment that comes after a wait. If it
+  counts from the first byte and not from its request, a segment that the core
+  gave late looks too fast.
+- **Redirects.** That it follows one from a local port to another, and resolves
+  the relative URLs of a manifest against the new one.
+- **Content steering.** What it does when a steering server names a new host.
+
+The library's HTTP client on iOS also needs a check: it must have no cookie
+storage of its own, and must not send a cookie to another host after a redirect,
+as the one on Android does not.
+
 ### A memory limit for a phone
 
 The core keeps the segments in memory, up to `segmentMemoryStorageLimit`. With
@@ -97,6 +113,13 @@ The guides are written when the public API is final. The reference can be set up
 earlier.
 
 ## After v1
+
+### DASH through the local server
+
+The local server gives P2P to HLS only. A DASH stream plays through it with no
+P2P. The design for DASH is the proposal
+[local-server-dash.md](specs/proposals/local-server-dash.md), which also says
+when to build it. The API does not change.
 
 ### A disk storage for segments
 

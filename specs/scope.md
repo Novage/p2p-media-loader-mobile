@@ -78,7 +78,8 @@ server in place of its data source.
 | Android  | HLS, DASH |
 | iOS      | HLS       |
 
-AVPlayer does not play DASH.
+AVPlayer does not play DASH. On Android, DASH gets P2P through a data source,
+as in Media3, and not through the local server.
 
 - **Live and VOD**, as the web core supports them for each protocol.
 - **Media:** what the web core supports: MPEG-TS and fMP4 segments, alternate
@@ -100,9 +101,9 @@ it:
 
 - **Through a data source,** every URL in a manifest gets P2P, relative and
   absolute.
-- **Through the local server,** the same URLs, relative and absolute: the
-  server rewrites the absolute URLs of segments, and of the playlists and MPDs
-  that lead to them ([local-server.md](local-server.md), "What the server
+- **Through the local server,** the same URLs of an HLS stream, relative and
+  absolute: the server rewrites the absolute URLs of segments, and of the
+  playlists that lead to them ([local-server.md](local-server.md), "What the server
   rewrites"), and gives the player a redirect of the origin with a local URL.
 
 ### What plays without P2P
@@ -110,6 +111,7 @@ it:
 These play as they would without the library:
 
 - a request the core does not recognise;
+- a DASH stream through the local server;
 - through the local server, a request to an absolute URL that the server does
   not rewrite, such as one for subtitles: it goes to the origin directly;
 - AirPlay and other casting: the receiver cannot reach a local server on the
@@ -148,7 +150,7 @@ policy.
 
 ## Outside the scope
 
-- DASH on iOS.
+- DASH on iOS, and P2P for DASH through the local server.
 - P2P while casting.
 - Downloads for offline playback.
 - Ready integrations for players other than Media3 and AVPlayer, ExoPlayer 2.x

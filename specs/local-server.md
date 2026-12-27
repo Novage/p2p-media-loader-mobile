@@ -4,6 +4,12 @@ The local HTTP server gives P2P to a player that plays a URL and has no place
 for the library's own data source. [scope.md](scope.md) says which players use
 it.
 
+**P2P through the local server is for HLS only.** AVPlayer plays HLS only, and
+Media3 plays DASH with P2P through its own integration. A DASH stream plays
+through the server with no P2P: the server passes each response on as it is, and
+the core gets nothing. The proposal
+[local-server-dash.md](proposals/local-server-dash.md) has the design for DASH.
+
 ## One more integration
 
 The local server is a player integration, as those for HLS.js, dash.js and
@@ -18,9 +24,9 @@ player. The server sees only the player's HTTP requests:
 | ---------------------------------------- | ---------------------- | ------------------------------------------------ |
 | Give the core every manifest             | From the player's load | From the player's request, which it also answers |
 | Load segments through the core           | Yes                    | Yes                                              |
-| Give the core the `sidx` of a file       | Yes                    | Yes                                              |
 | Report the playback state                | Reads the player       | Cannot see it: asks the app                      |
 | Place a live player and limit its buffer | Sets the player        | Cannot: gives the app the values                 |
+| Tell the player the core's bandwidth     | Gives it the number    | Cannot: sends each segment at that speed         |
 | Know that the stream changed or stopped  | Sees the player        | Cannot see it: the app says so                   |
 
 So the app does a part of the work that the Media3 engine does itself
@@ -51,37 +57,30 @@ The server changes as little of a manifest as it can. It rewrites a URL only
 when the URL is absolute (`https://cdn.example/a.ts`, or `//cdn.example/a.ts`)
 and at least one of these is true:
 
-1. It leads to bytes that the core can give to the player: a segment, or the
-   base of segment URLs.
-2. It leads to a manifest that has such URLs: a media playlist, or the next
-   MPD. A player that loads a manifest from the origin also resolves the
-   manifest's relative URLs to the origin, and all its segments go past the
-   server.
+1. It leads to bytes that the core can give to the player: a segment.
+2. It leads to a manifest that has such URLs: a media playlist. A player that
+   loads a manifest from the origin also resolves the manifest's relative URLs to
+   the origin, and all its segments go past the server.
 
 A rewrite replaces the origin with the local port of that origin, and keeps
 the path and the query. Every other byte of the manifest stays as the origin
-sent it, with one exception ("`PatchLocation`"). The core gets the original
-manifest with its real URL, so the swarm ID and the segment identity are those
-of every other peer.
+sent it. The core gets the original manifest with its real URL, so the swarm ID
+and the segment identity are those of every other peer.
 
-| Manifest           | Rewritten                                                                                 | What it leads to                                       |
-| ------------------ | ----------------------------------------------------------------------------------------- | ------------------------------------------------------ |
-| HLS master         | The URI line after `EXT-X-STREAM-INF`                                                     | The playlist of a variant                              |
-| HLS master         | `URI` of `EXT-X-MEDIA` with `TYPE=AUDIO` or `TYPE=VIDEO`                                  | The playlist of an audio or video rendition            |
-| HLS media playlist | The URI line of a segment                                                                 | A segment                                              |
-| MPD                | `BaseURL` of the MPD, a Period, and a video or audio AdaptationSet or its Representations | The base of segment URLs, or the file of `SegmentBase` |
-| MPD                | `media` of a `SegmentTemplate`, and of a `SegmentURL` in a `SegmentList`, at each level   | Segments                                               |
-| MPD                | `Location`                                                                                | The next MPD                                           |
+The server reads a playlist line by line, only to find these URLs. Everything
+else in it, such as the segments' numbers and times, only the core reads.
+
+| Manifest           | Rewritten                                                | What it leads to                            |
+| ------------------ | -------------------------------------------------------- | ------------------------------------------- |
+| HLS master         | The URI line after `EXT-X-STREAM-INF`                    | The playlist of a variant                   |
+| HLS master         | `URI` of `EXT-X-MEDIA` with `TYPE=AUDIO` or `TYPE=VIDEO` | The playlist of an audio or video rendition |
+| HLS media playlist | The URI line of a segment                                | A segment                                   |
 
 The list is what the core shares, and the manifests that lead to it. An audio
 or video rendition that no variant uses is rewritten too: the core ignores it,
 and a check for it would add code with no gain.
 
-"At each level" is a Period, and a video or audio AdaptationSet or its
-Representations: what is on a Period applies to all its AdaptationSets, also to
-those for text, as a `BaseURL` does.
-
-### Variables in HLS
+### Variables
 
 A playlist can define a variable and use it in a URL, such as `{$base}/a.ts`.
 The server puts the values in the URL first, and then looks if it is absolute.
@@ -95,15 +94,6 @@ too.
 The server reads the variables that the core reads: those with `NAME` and
 `VALUE` in the same playlist. With another one (`IMPORT` or `QUERYPARAM`), the
 core does not know the segment's URL, and a rewrite would give no P2P.
-
-### `PatchLocation`
-
-The server removes the `PatchLocation` elements from an MPD. A player that
-follows one no longer loads the whole MPD at a refresh, only the changes. The
-core cannot read these: it would keep the old segments, and P2P would end in a
-live stream while the playback goes on. Without the element, the player loads the
-whole MPD, as it does for a stream that has none. The web library's adapters
-remove it for the same reason.
 
 ### Content steering
 
@@ -128,24 +118,14 @@ origin's:
 
 ### What it does not rewrite
 
-Everything else stays as it is, known or not:
+Everything else stays as it is, known or not: subtitle playlists, I-frame
+playlists, `EXT-X-MAP`, `EXT-X-PART`, `EXT-X-PRELOAD-HINT`, and keys.
 
-- **HLS:** subtitle playlists, I-frame playlists, `EXT-X-MAP`, `EXT-X-PART`,
-  `EXT-X-PRELOAD-HINT`, and keys.
-- **DASH:** URLs inside text, image and trick-mode AdaptationSets,
-  initialization segments (`initialization` of a `SegmentTemplate`,
-  `sourceURL` of `Initialization`), `UTCTiming`, and licence URLs.
-- **DASH index files:** `sourceURL` of `RepresentationIndex`, and the `index`
-  attributes of `SegmentTemplate` and `SegmentURL`. The core does not read
-  them.
-
-The core uses some of these, but does not need the player's request for them.
-It knows an initialization segment and does not share it, and it loads the
-time of `UTCTiming` itself.
+The core knows an initialization segment and does not share it, so it does not
+need the player's request for it.
 
 A URL that is not rewritten still plays. An absolute one goes to its origin. A
-relative one, such as an initialization segment under a rewritten `BaseURL`,
-comes to the server, which passes the request to the origin as it is. So a
+relative one, such as that of an initialization segment, comes to the server, which passes the request to the origin as it is. So a
 URL that the server fails to rewrite costs P2P, and not the playback.
 
 **The exception is a URL that starts with `//`** and that the server does not
@@ -181,10 +161,6 @@ places. So a stream that starts with a redirect to a CDN gets P2P as any other.
 - **Every request, not manifests only.** A redirect does not say what it leads
   to. If the server followed the redirect of a manifest that it did not know as
   one, playback would fail. A redirect that goes to the player always works.
-- **The index is the exception.** The server knows its request
-  (`isSegmentIndex`), and nothing resolves against its URL, so the server
-  follows that redirect itself. The core then gets the index with the URL that
-  the MPD gives.
 - **The core gets both URLs of a manifest:** the one that the player asked for
   first, and the one after the redirects, as from every integration
   ([api.md](api.md), "Media3"). The swarm ID comes from the first, so the
@@ -225,17 +201,39 @@ When a player asks for one playlist twice at the same time and gets two
 different URLs, the second replaces the first in the note. The core then gets
 one of the two responses without its first URL. The playback does not change.
 
-## The segment index (`sidx`)
+## Bandwidth
 
-A DASH `SegmentBase` representation is one file, and the `sidx` box in it says
-where each segment is. For the rewrite, the index is as a segment: it is in
-the same file, so the rewrite of `BaseURL` covers it.
+A player chooses the quality from the bandwidth that it measures. A segment from
+the core's store or from a peer on the same network can come at once, and the
+player would then choose a quality that is too high. The other integrations give
+the player the core's own number, which the core measures from its downloads,
+HTTP and P2P. A player that plays a URL has no place for this number.
 
-For a request, it is not. The core never loads an index. The integration does,
-as in the web library: the server knows the player's request for it with
-`isSegmentIndex`, loads it from the origin, and gives the same bytes to the
-player and to `processSegmentIndex`. So the index is loaded once. Without it,
-the core knows no segments of the stream, and the stream has no P2P.
+So the server sends each segment from the core at the speed that the core
+measured, and the player's own measurement gives the core's number:
+
+1. The time for the segment is `bytes * 8 / bandwidth`, as the web library's
+   adapters calculate it for their players.
+2. The server subtracts the time that the player has waited for the core.
+3. It sends the bytes evenly over the rest of the time, or at once when no time
+   is left.
+
+A segment of 2.5 MB takes 1 s at 20 Mbit/s. When the core gives it after 0.2 s,
+the server sends it in 0.8 s.
+
+- **One number for all segments.** The player measures the segments of all
+  streams together, and the core measures each stream type in its own way. So
+  the server uses the last bandwidth of the main stream for each segment, also
+  for one of an audio rendition, as the Media3 engine does.
+- **At once, when a delay can stop the playback:** when the player's buffer
+  (`playbackState()`) is shorter than the time that the server would take. Also
+  when the core has no bandwidth yet.
+- **What comes from the origin** goes to the player as it arrives.
+
+**The server does not use the player's quality settings.** AVPlayer takes no
+bandwidth from an app, only a limit (`preferredPeakBitRate`). An app uses this
+limit itself, such as for a quality menu or to save mobile data. If the library
+also set it, one would replace the other.
 
 ## DRM and keys
 
@@ -305,8 +303,8 @@ engine.close()
   `addEventListener`, `removeEventListener`, and `close()`, which ends the
   core and the server.
 - **`openStream(manifestUrl, adapter)`** opens the local port and gives a
-  `ProxyStream`. `manifestUrl` is the real URL of the HLS playlist or the
-  MPD. `adapter` connects the engine to the app's player (below).
+  `ProxyStream`. `manifestUrl` is the real URL of the HLS playlist, a master or
+  a media one. `adapter` connects the engine to the app's player (below).
 - **`ProxyStream.localUrl`** is the URL for the player. The app always takes
   it from the stream and never builds it: the port is another one each time.
 - **`ProxyStream.close()`** says that the player no longer plays the stream.
@@ -380,7 +378,7 @@ each start, and no two viewers would meet. With the original URL, a phone and a
 browser that play the same URL meet with no setting.
 
 So the server changes each local URL back to the real one before it calls the
-core, for manifests, segments and indexes, and the core never sees a local URL.
+core, for manifests and segments, and the core never sees a local URL.
 The app's functions in the settings, such as `swarmIdFunction` and
 `segmentFilter`, get real URLs too. A redirect does not change the swarm ID
 ("Redirects").
@@ -397,7 +395,7 @@ for an engine that plays one stream.
 The server sends a request that the core does not load to the origin, with the
 player's own headers. The app can change it with the core's
 `httpRequestSetup` ([api.md](api.md), "Functions in the settings"): the server
-calls the same function for its requests (manifests, indexes, initialization
+calls the same function for its requests (manifests, initialization
 segments, keys and every other one) as the core does for segments. An app
 writes a token header or signs a URL in one place.
 
