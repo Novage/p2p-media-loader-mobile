@@ -45,7 +45,7 @@ open the project in Android Studio, which writes `local.properties`.
 | `media3`          | `Media3P2PEngine`: Media3 plays HLS and DASH through the core (specs/api.md, "Media3")             |
 | `native`          | QuickJS, the JS engine in C, and the web core's bundle                                             |
 | `proxy`           | The local server, for a player that plays a URL (specs/local-server.md)                            |
-| `samples/android` | A sample app that plays the BBB live stream with Media3, through `media3`                          |
+| `samples/android` | A sample app that plays the BBB live stream with Media3, through `media3` or `proxy`               |
 
 `tools/node-peer` is a Node tool, not a Gradle module: it runs the web core as
 a peer; see its README. `tools/phone-measure` measures the library's CPU,
@@ -77,8 +77,10 @@ The sample takes optional intent extras: `swarm`, a swarm ID for a test
 swarm that no stranger joins; `stream`, an HLS or DASH stream URL in place of
 BBB live; `highest`, which keeps the player on the rendition with the highest
 bitrate that its decoders support; `maxHeight`, an integer (`--ei`), which
-keeps `highest` at or below that height; and `p2p`, which plays with Media3
-alone when it is `false`, the baseline of a measurement. A rendition is a swarm, so the
+keeps `highest` at or below that height; `p2p`, which plays with Media3
+alone when it is `false`, the baseline of a measurement; and `proxy`, which
+plays a plain ExoPlayer through the local server when it is `true`
+([specs/local-server.md](specs/local-server.md)). A rendition is a swarm, so the
 other peers of a test must play the same one. A blank extra is the same as no
 extra. The extras apply when the sample's playback service starts: `-S`
 stops a sample that runs, so that a new start gets them. For example, with a
@@ -108,7 +110,8 @@ core's counts stay 0. Use it to measure the library's own cost.
 - A segment that Media3 loads past the core, such as before the core has the
   item, is not in the totals.
 - A playback error is not a stall: it has a line of its own,
-  `playback error`. A seek is a stall, so do not seek during a window.
+  `playback error`. A seek is a stall, so do not seek during a window. With
+  `proxy`, the sample seeks once at the start, to the live place.
 - Buffering while another app's audio holds the player, such as a call or an
   alarm, is not a stall: the viewer sees no stall then.
 - The difference of two lines gives the totals of a time window. The totals

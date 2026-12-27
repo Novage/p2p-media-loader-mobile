@@ -617,7 +617,7 @@ next stream when it starts to play it.
 - **Cleartext to `127.0.0.1`.** A local URL is `http`. Android 9 and later
   blocks it for a player that follows the app's network security config, so
   the app allows cleartext for `127.0.0.1` there. The library does not change
-  the app's config.
+  the app's config. The sample has one (`network_security_config.xml`).
 - **One process on Android.** The player runs in the process of the engine: the
   server refuses a player in another process of the app.
 - **Casting.** A receiver cannot reach the phone's local port. The app gives it

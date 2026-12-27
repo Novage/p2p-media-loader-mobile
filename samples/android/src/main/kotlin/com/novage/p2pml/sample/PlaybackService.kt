@@ -18,9 +18,12 @@ import androidx.media3.session.MediaSession
 import androidx.media3.session.MediaSessionService
 import com.novage.p2pml.core.CoreConfig
 import com.novage.p2pml.core.CoreEvent
+import com.novage.p2pml.core.CoreEventListener
 import com.novage.p2pml.core.DownloadSource
 import com.novage.p2pml.media3.Media3P2PEngine
 import com.novage.p2pml.media3.Media3P2PEngineConfig
+import com.novage.p2pml.proxy.ProxyP2PEngine
+import com.novage.p2pml.proxy.ProxyP2PEngineConfig
 import java.util.concurrent.atomic.AtomicLong
 
 /**
@@ -34,7 +37,9 @@ import java.util.concurrent.atomic.AtomicLong
 class PlaybackService : MediaSessionService() {
     private lateinit var session: MediaSession
     private lateinit var player: ExoPlayer
+    // One of the two, or none.
     private var engine: Media3P2PEngine? = null
+    private var proxyEngine: ProxyP2PEngine? = null
     private val totals = Totals()
     private val handler = Handler(Looper.getMainLooper())
 
@@ -60,9 +65,9 @@ class PlaybackService : MediaSessionService() {
 
             override fun onPlayerError(error: PlaybackException) {
                 Log.w(TAG, "playback error: ${error.errorCodeName}", error)
-                // The engine starts a live player that fell out of the window again. With no
-                // engine (p2p false), the sample does it, as the engine does, so that a
-                // measurement's baseline goes on playing.
+                // The Media3 engine starts a live player that fell out of the window again.
+                // Without it (p2p false, or the local server), the sample does it, as the engine
+                // does, so that a measurement goes on.
                 if (
                     engine == null &&
                         error.errorCode == PlaybackException.ERROR_CODE_BEHIND_LIVE_WINDOW
@@ -83,7 +88,7 @@ class PlaybackService : MediaSessionService() {
                 // core's threads need them as the player's loads do.
                 .setWakeMode(C.WAKE_MODE_NETWORK)
         // With p2p false, the same player with no engine: the baseline of a measurement.
-        engine = if (settings.p2p) newEngine(settings) else null
+        engine = if (settings.p2p && !settings.proxy) newEngine(settings) else null
         player = engine?.buildPlayer(this, builder) ?: builder.build()
         player.addListener(listener)
         if (settings.highest) {
@@ -99,7 +104,12 @@ class PlaybackService : MediaSessionService() {
                     .setMaxVideoSize(Int.MAX_VALUE, settings.maxHeight ?: Int.MAX_VALUE)
                     .build()
         }
-        player.setMediaItem(MediaItem.fromUri(settings.stream ?: STREAM_URL))
+        val stream = settings.stream ?: STREAM_URL
+        player.setMediaItem(
+            MediaItem.fromUri(
+                if (settings.p2p && settings.proxy) openOnLocalServer(stream) else stream
+            )
+        )
         player.prepare()
         player.play()
         // A tap on the media notification brings the sample's activity back. Its intent has the
@@ -124,30 +134,55 @@ class PlaybackService : MediaSessionService() {
     }
 
     private fun newEngine(settings: Settings): Media3P2PEngine {
-        val engine =
-            Media3P2PEngine(Media3P2PEngineConfig(CoreConfig().apply { swarmId = settings.swarm }))
-        // The core sends Kotlin only the events that a listener takes: with no listener, a
-        // measurement gives the library's own cost.
-        if (settings.totals) listen(engine)
+        val engine = Media3P2PEngine(Media3P2PEngineConfig(coreConfig(settings)))
+        listen(
+            object : Events {
+                override fun <T> on(event: CoreEvent<T>, listener: CoreEventListener<T>) =
+                    engine.addEventListener(event, listener)
+            }
+        )
         return engine
     }
 
-    private fun listen(engine: Media3P2PEngine) {
+    // The player is ExoPlayer with nothing of the library in it: it plays the URL that this gives.
+    private fun openOnLocalServer(url: String): String {
+        val engine = ProxyP2PEngine(ProxyP2PEngineConfig(coreConfig(settings)))
+        proxyEngine = engine
+        listen(
+            object : Events {
+                override fun <T> on(event: CoreEvent<T>, listener: CoreEventListener<T>) =
+                    engine.addEventListener(event, listener)
+            }
+        )
+        val stream = engine.openStream(url, ExoPlayerAdapter(player))
+        Log.i(TAG, "local URL ${stream.localUrl}")
+        return stream.localUrl
+    }
+
+    private fun coreConfig(settings: Settings) = CoreConfig().apply { swarmId = settings.swarm }
+
+    // The events of either engine.
+    private interface Events {
+        fun <T> on(event: CoreEvent<T>, listener: CoreEventListener<T>)
+    }
+
+    private fun listen(engine: Events) {
+        // The core sends Kotlin only the events that a listener takes: with no listener, a
+        // measurement gives the library's own cost.
+        if (!settings.totals) return
         // One HTTP chunk is one read of the body in JS, and one event of the bridge to it.
-        engine.addEventListener(CoreEvent.OnChunkDownloaded) {
+        engine.on(CoreEvent.OnChunkDownloaded) {
             if (it.downloadSource == DownloadSource.HTTP) {
                 totals.http.addAndGet(it.bytesLength)
                 totals.httpChunks.incrementAndGet()
             } else totals.p2p.addAndGet(it.bytesLength)
         }
-        engine.addEventListener(CoreEvent.OnSegmentLoaded) {
+        engine.on(CoreEvent.OnSegmentLoaded) {
             if (it.downloadSource == DownloadSource.HTTP) totals.httpSegments.incrementAndGet()
         }
-        engine.addEventListener(CoreEvent.OnChunkUploaded) {
-            totals.uploaded.addAndGet(it.bytesLength)
-        }
-        engine.addEventListener(CoreEvent.OnPeerConnect) { totals.peers.incrementAndGet() }
-        engine.addEventListener(CoreEvent.OnPeerClose) { totals.peers.decrementAndGet() }
+        engine.on(CoreEvent.OnChunkUploaded) { totals.uploaded.addAndGet(it.bytesLength) }
+        engine.on(CoreEvent.OnPeerConnect) { totals.peers.incrementAndGet() }
+        engine.on(CoreEvent.OnPeerClose) { totals.peers.decrementAndGet() }
     }
 
     override fun onGetSession(controllerInfo: MediaSession.ControllerInfo): MediaSession = session
@@ -171,6 +206,7 @@ class PlaybackService : MediaSessionService() {
         player.release()
         // After the player, which loads through the engine until it is released.
         engine?.close()
+        proxyEngine?.close()
         super.onDestroy()
     }
 
@@ -183,7 +219,8 @@ class PlaybackService : MediaSessionService() {
      * swarm"): the swarm ID (`swarm`), the stream URL (`stream`), and a fixed rendition
      * (`highest`): the one with the highest bitrate that the phone's decoders support, and no
      * higher than `maxHeight` when it is set. With `p2p` false, the sample plays with Media3 alone,
-     * as the baseline of a measurement (tools/phone-measure/README.md). With `totals` false, the
+     * as the baseline of a measurement (tools/phone-measure/README.md). With `proxy` true, a plain
+     * ExoPlayer plays through the local server (specs/local-server.md). With `totals` false, the
      * sample does not listen to the core, whose events cost CPU: the line's counts of the core then
      * stay 0. A blank extra is the same as no extra.
      */
@@ -195,6 +232,7 @@ class PlaybackService : MediaSessionService() {
         val highest = intent.getBooleanExtra("highest", false)
         val maxHeight = intent.getIntExtra("maxHeight", 0).takeIf { it > 0 }
         val p2p = intent.getBooleanExtra("p2p", true)
+        val proxy = intent.getBooleanExtra("proxy", false)
         val totals = intent.getBooleanExtra("totals", true)
     }
 
