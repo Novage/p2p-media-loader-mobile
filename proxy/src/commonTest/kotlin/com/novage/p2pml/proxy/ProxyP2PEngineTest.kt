@@ -86,7 +86,8 @@ class ProxyP2PEngineTest {
             "/short.ts",
             "/whole.ts",
             "/wrong.ts",
-            "/busy.ts" -> answerCut()
+            "/busy.ts",
+            "/packed.ts" -> answerCut()
             "/late.ts" -> answerLate()
             "/ranges.ts" -> {
                 val range = assertNotNull(request.headers["Range"]).substringAfter('=').split('-')
@@ -430,19 +431,27 @@ class ProxyP2PEngineTest {
     @Test
     fun theAppsFunctionCanAskForOtherBytes() {
         isForAppOnly = true
-        engine.close()
-        val config = testConfig()
-        config.httpRequestSetup = HttpRequestSetup { context ->
-            val bytes = context.requestByteRange
-            val headers = bytes?.let {
-                mapOf("range" to "bytes=${it.start + 5000}-${it.end!! + 5000}")
+        fun openWith(shift: Int): String {
+            engine.close()
+            val config = testConfig()
+            config.httpRequestSetup = HttpRequestSetup { context ->
+                val range =
+                    context.requestByteRange?.let {
+                        "bytes=${it.start + shift}-${checkNotNull(it.end) + shift}"
+                    }
+                HttpRequest(context.segmentUrl, range?.let { mapOf("range" to it) }.orEmpty())
             }
-            HttpRequest(context.segmentUrl, headers.orEmpty())
+            engine = testEngine(playerThread, core = config)
+            return play()
         }
-        engine = testEngine(playerThread, core = config)
-        val part = get(play().sibling("ranges.ts"), mapOf("Range" to "bytes=1000-1999"))
+        val range = mapOf("Range" to "bytes=1000-1999")
+        val part = get(openWith(shift = 5000).sibling("ranges.ts"), range)
         assertEquals(206, part.status)
         assertContentEquals(segment.copyOfRange(6000, 7000), part.body)
+        // The size of the app's file says nothing about the end of the player's range: this body,
+        // which the origin cuts, is not whole.
+        val cut = openWith(shift = -150_000).sibling("packed.ts")
+        assertFailsWith<IOException> { get(cut, mapOf("Range" to "bytes=250000-349999")) }
     }
 
     private companion object {
@@ -462,6 +471,7 @@ class ProxyP2PEngineTest {
                 "#EXTINF:4.0,\nwhole.ts\n#EXTINF:4.0,\nwrong.ts\n" +
                 "#EXTINF:4.0,\n#EXT-X-BYTERANGE:150000@1000\nlate.ts\n" +
                 "#EXTINF:4.0,\nbusy.ts\n#EXTINF:4.0,\n#EXT-X-BYTERANGE:100000@150000\nshort.ts\n" +
+                "#EXTINF:4.0,\n#EXT-X-BYTERANGE:100000@250000\npacked.ts\n" +
                 "#EXT-X-ENDLIST\n"
         const val LIVE_MASTER = "#EXTM3U\n#EXT-X-STREAM-INF:BANDWIDTH=1280000\nlive/media.m3u8\n"
         val LIVE =

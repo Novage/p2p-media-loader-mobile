@@ -74,18 +74,24 @@ internal class OriginSegment(
 
     // Of the whole file. A playlist can name a range that goes on after its end.
     private fun HttpResponse.fileSize(): Long? =
-        if (status == HttpStatusCode.OK) contentLength()
-        else headers[HttpHeaders.ContentRange]?.substringAfterLast('/')?.toLongOrNull()
+        when {
+            status == HttpStatusCode.OK -> contentLength()
+            // Else the app's function asked for a range of its own, of another file.
+            hasNext() -> contentRange()?.substringAfterLast('/')?.toLongOrNull()
+            else -> null
+        }
+
+    private fun HttpResponse.contentRange() = headers[HttpHeaders.ContentRange]
+
+    private fun HttpResponse.hasNext() = contentRange()?.startsWith("bytes $next-") == true
 
     // Whether the body has the bytes that come next: the ones of [rest], or the first ones.
     private fun HttpResponse.check(rest: RequestByteRange?) {
         val expected =
             if (rest == null) this@OriginSegment.status else HttpStatusCode.PartialContent
         check(status == expected) { "The origin answered ${status.value}" }
-        val sent = headers[HttpHeaders.ContentRange]
-        val isRest = sent?.startsWith("bytes $next-") == true
-        check(rest == null || isRest && HttpHeaders.ContentEncoding !in headers) {
-            "The origin sent $sent"
+        check(rest == null || hasNext() && HttpHeaders.ContentEncoding !in headers) {
+            "The origin sent ${contentRange()}"
         }
     }
 

@@ -583,9 +583,9 @@ bytes as it asked for them. On Apple platforms it does that for each request wit
 `Range`: Apple's client decodes each response, also a cut piece of a compressed one.
 
 The app's function can replace a header, but not the ones that a playlist request
-leaves out, and it gets no range for such a request. A `Range` of its own stays, such
-as for a file that has many segments. When the origin then breaks off the segment,
-the server does not get the rest.
+leaves out, and it gets no range for such a request. For a segment that has a byte
+range, a `Range` of its own stays, such as for a file that has many segments. When
+the origin then breaks off the segment, the server does not get the rest.
 
 **The answers.** The player gets the origin's status, headers and body as they
 come, except for a manifest and a redirect (above), the headers of one
