@@ -3,6 +3,8 @@ import P2PMediaLoader
 
 /// What the window shows of the playback.
 struct Totals {
+    /// The core counts the bytes: without the library, there are no numbers.
+    var hasCore = false
     var http: Int64 = 0
     var p2p: Int64 = 0
     var uploaded: Int64 = 0
@@ -61,6 +63,7 @@ final class Playback: ObservableObject {
         engine = nil
         adapter = AVPlayerAdapter(player: player)
         counted = Totals()
+        totals = counted
         seconds = 0
     }
 
@@ -154,6 +157,7 @@ extension Playback {
 
     private func update() {
         guard let item = player.currentItem else { return }
+        counted.hasCore = engine != nil
         counted.position = item.currentTime().seconds
         counted.buffer = adapter.playbackState().bufferAhead
         counted.height = Int(item.presentationSize.height)

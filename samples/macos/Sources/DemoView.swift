@@ -47,9 +47,9 @@ struct DemoView: View {
             row("Behind live", totals.delay.map { String(format: "%.1f s", $0) } ?? "–")
             row("Stalls", "\(totals.stalls)")
             Divider()
-            row("From HTTP", size(totals.http))
-            row("From peers", size(totals.p2p))
-            row("To peers", size(totals.uploaded))
+            row("From HTTP", totals.hasCore ? size(totals.http) : "–")
+            row("From peers", totals.hasCore ? size(totals.p2p) : "–")
+            row("To peers", totals.hasCore ? size(totals.uploaded) : "–")
             row("Peers", "\(totals.peers)")
         }
     }

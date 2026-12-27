@@ -138,7 +138,8 @@ samples/macos/run.sh
 Each start is one more window, and one more peer. These options set how
 it starts:
 
-- `-stream <url>`: an HLS stream in place of BBB live.
+- `-stream <url>`: an HLS stream in place of BBB live. macOS lets the app load only
+  `https` from the internet, and also `http` from this Mac and the local network.
 - `-swarm <id>`: a swarm ID. Without it, the URL names the swarm, as on a web page
   with no swarm ID.
 - `-p2p NO`: AVPlayer plays the stream without the library.

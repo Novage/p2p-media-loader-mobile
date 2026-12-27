@@ -82,8 +82,8 @@ its own, tested with web peers in the same swarm.
     code is deliberate, with the reason next to it.
   - CI (`.github/workflows/build.yml`) runs the same `./gradlew build` on
     Linux for each push and pull request to `next`, and on a Mac the tests on
-    macOS and in the iOS simulator; it does not run the device test or the
-    `tools/node-peer` checks.
+    macOS and in the iOS simulator, and compiles the macOS demo; it does not
+    run the device test or the `tools/node-peer` checks.
   - On a Mac without Xcode, put `tools/no-xcode` in `PATH` (README.md,
     "Build"), so that the build also tests the library on macOS. Without it,
     the build is for Android only, and does not see common code that uses
