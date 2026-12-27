@@ -14,9 +14,8 @@ val TIMEOUT: Duration = 10.seconds
 class TestQueue<T> {
     private val values = Channel<T>(Channel.UNLIMITED)
 
-    fun put(value: T) {
-        values.trySend(value)
-    }
+    /** Always true: the queue has no limit. */
+    fun put(value: T): Boolean = values.trySend(value).isSuccess
 
     /** Fails after [timeout]. */
     fun next(timeout: Duration = TIMEOUT): T = runBlocking {

@@ -181,26 +181,21 @@ private class RecordedEvents : HttpEvents {
         statusText: String,
         url: String,
         headers: List<String>,
-    ): Boolean = add("response $status $url")
+    ): Boolean = queue.put("response $status $url")
 
     override fun data(id: Int, bytes: ByteArray, length: Int): Boolean {
         if (refuse == "data") return refused()
         runBlocking { delay(dataTime) }
         this.bytes += length
-        return add("data $length")
+        return queue.put("data $length")
     }
 
-    override fun end(id: Int): Boolean = if (refuse == "end") refused() else add("end")
+    override fun end(id: Int): Boolean = if (refuse == "end") refused() else queue.put("end")
 
-    override fun fail(id: Int, message: String): Boolean = add("fail")
+    override fun fail(id: Int, message: String): Boolean = queue.put("fail")
 
     private fun refused(): Boolean {
         queue.put("refused")
         return false
-    }
-
-    private fun add(event: String): Boolean {
-        queue.put(event)
-        return true
     }
 }

@@ -14,7 +14,9 @@ internal expect fun currentThread(): Any
 internal class LogLines : JsLog {
     private val lines = TestQueue<Pair<JsLog.Level, String>>()
 
-    override fun write(level: JsLog.Level, message: String) = lines.put(level to message)
+    override fun write(level: JsLog.Level, message: String) {
+        lines.put(level to message)
+    }
 
     fun next(timeout: Duration = TIMEOUT): Pair<JsLog.Level, String> = lines.next(timeout)
 }

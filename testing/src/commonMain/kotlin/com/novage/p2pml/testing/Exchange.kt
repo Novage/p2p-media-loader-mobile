@@ -7,9 +7,7 @@ import io.ktor.utils.io.writeFully
 import io.ktor.websocket.Frame
 import io.ktor.websocket.RawWebSocket
 import io.ktor.websocket.WebSocketSession
-import kotlinx.coroutines.cancelChildren
 import kotlinx.coroutines.coroutineScope
-import kotlinx.coroutines.job
 import kotlinx.io.IOException
 
 private const val OK = 200
@@ -58,15 +56,14 @@ internal constructor(
         talk: suspend WebSocketSession.() -> Unit,
     ): Nothing {
         val key = checkNotNull(request.headers["Sec-WebSocket-Key"])
-        val accept =
-            listOf(
+        start(
+            SWITCHING_PROTOCOLS,
+            listOfNotNull(
                 "Upgrade" to "websocket",
                 "Connection" to "Upgrade",
                 "Sec-WebSocket-Accept" to websocketServerAccept(key),
-            )
-        start(
-            SWITCHING_PROTOCOLS,
-            accept + listOfNotNull(protocol?.let { "Sec-WebSocket-Protocol" to it }),
+                protocol?.let { "Sec-WebSocket-Protocol" to it },
+            ),
         )
         coroutineScope {
             RawWebSocket(input, output, masking = false, coroutineContext = coroutineContext)
@@ -74,9 +71,9 @@ internal constructor(
                     talk()
                     flush()
                 }
-            coroutineContext.job.cancelChildren()
+            // Also ends the coroutines of the socket.
+            cut()
         }
-        cut()
     }
 }
 

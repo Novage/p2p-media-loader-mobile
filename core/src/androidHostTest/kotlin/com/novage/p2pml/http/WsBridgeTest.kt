@@ -181,13 +181,8 @@ private class RecordedWsEvents : WsEvents {
         return all
     }
 
-    private fun add(event: String): Boolean {
-        queue.put(event)
-        return true
-    }
-
     override fun open(id: Int, protocol: String, extensions: String): Boolean =
-        add("open $protocol|$extensions")
+        queue.put("open $protocol|$extensions")
 
     override fun message(id: Int, binary: Boolean, bytes: ByteArray): Boolean {
         val kind = if (binary) "binary" else "text"
@@ -198,7 +193,7 @@ private class RecordedWsEvents : WsEvents {
         val text =
             if (binary) bytes.joinToString(" ") { it.toUByte().toString(HEX).padStart(2, '0') }
             else bytes.decodeToString()
-        return add("$kind $text")
+        return queue.put("$kind $text")
     }
 
     override fun close(
@@ -213,7 +208,7 @@ private class RecordedWsEvents : WsEvents {
             queue.put("refused")
             return false
         }
-        return add("close $code ${reason.decodeToString()} $how")
+        return queue.put("close $code ${reason.decodeToString()} $how")
     }
 
     private companion object {

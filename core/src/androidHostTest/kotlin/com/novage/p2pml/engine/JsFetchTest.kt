@@ -55,8 +55,7 @@ class JsFetchTest {
                 "fetch.js",
             )
         }
-        val (level, message) = lines.next()
-        assertEquals(JsLog.Level.INFO to "loaded $SEGMENT_BYTES", level to message)
+        assertEquals(JsLog.Level.INFO to "loaded $SEGMENT_BYTES", lines.next())
         assertEquals("test-agent", server.requests.first().headers["User-Agent"])
     }
 
