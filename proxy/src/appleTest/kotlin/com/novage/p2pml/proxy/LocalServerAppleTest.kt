@@ -2,7 +2,9 @@
 
 package com.novage.p2pml.proxy
 
+import com.novage.p2pml.testing.TestConnection
 import com.novage.p2pml.testing.TestQueue
+import io.ktor.http.Url
 import kotlin.test.Test
 import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
@@ -21,6 +23,7 @@ import platform.posix.dup
 import platform.posix.getrlimit
 import platform.posix.rlimit
 import platform.posix.setrlimit
+import platform.posix.usleep
 
 class LocalServerAppleTest {
     // The number of the server's socket is then too high for Ktor. Without the handler, its throw
@@ -37,11 +40,19 @@ class LocalServerAppleTest {
         val server =
             LocalServer({ _, _, _ -> true }, Dispatchers.Default, { warnings.put(it) }) { _, _ -> }
         try {
-            runBlocking { server.localOf("http://a.example") }
+            val local = runBlocking { server.localOf("http://a.example") }
             assertTrue("larger" in warnings.next())
+            // The test's own connection has the same limit.
+            files.forEach(::close)
+            // A few tries: many of them fill the queue of an open port, which then looks closed.
+            val isClosed =
+                (1..20).any {
+                    usleep(50_000u)
+                    runCatching { TestConnection(Url(local).port).close() }.isFailure
+                }
+            assertTrue(isClosed, "The port is still open")
         } finally {
             server.close()
-            files.forEach(::close)
             limit.rlim_cur = before
             setrlimit(RLIMIT_NOFILE, limit.ptr)
         }

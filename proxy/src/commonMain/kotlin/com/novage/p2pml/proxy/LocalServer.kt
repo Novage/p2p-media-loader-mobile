@@ -52,7 +52,8 @@ internal class LocalServer(
             dispatcher +
                 CoroutineExceptionHandler { _, e ->
                     warn("The local server stopped: $e")
-                    close()
+                    // Closes the ports. The selector is dead, and can still have no name here.
+                    scope.cancel()
                 }
         )
     private val mutex = Mutex()

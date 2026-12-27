@@ -85,7 +85,8 @@ class ProxyP2PEngineTest {
             "/cut.ts",
             "/short.ts",
             "/whole.ts",
-            "/wrong.ts" -> answerCut()
+            "/wrong.ts",
+            "/busy.ts" -> answerCut()
             "/late.ts" -> answerLate()
             "/ranges.ts" -> {
                 val range = assertNotNull(request.headers["Range"]).substringAfter('=').split('-')
@@ -99,10 +100,12 @@ class ProxyP2PEngineTest {
 
     // Each time a part of the file, and then a cut. The rest is another one for each path.
     private suspend fun Exchange.answerCut() {
+        val count = requests.count { it.path == request.path && isPlayers(it) }
+        if (request.path == "/busy.ts" && count == 2) return respond(status = 503)
         val asked = request.headers["Range"].takeIf { request.path != "/whole.ts" }
         val range = asked?.substringAfter('=')?.split('-')
         val from = range?.first()?.toInt()?.takeIf { request.path != "/wrong.ts" } ?: 0
-        val last = range?.last()?.toIntOrNull()?.plus(1) ?: segment.size
+        val last = range?.last()?.toIntOrNull()?.plus(1)?.coerceAtMost(segment.size) ?: segment.size
         val isShort = range != null && request.path == "/short.ts"
         val part = segment.copyOfRange(from, if (isShort) minOf(last, from + CUT_BYTES) else last)
         val name = "Content-Range" to "bytes $from-${from + part.size - 1}/${segment.size}"
@@ -268,6 +271,12 @@ class ProxyP2PEngineTest {
         val late = get(media.sibling("late.ts"), mapOf("Range" to "bytes=1000-150999"))
         assertContentEquals(segment.copyOfRange(1000, 151_000), late.body)
         assertEquals(1, asked("/late.ts"))
+        assertContentEquals(segment, get(media.sibling("busy.ts")).body)
+        assertEquals(4, asked("/busy.ts"))
+        // The playlist names more bytes than the file has.
+        val beyond = get(media.sibling("short.ts"), mapOf("Range" to "bytes=150000-249999"))
+        assertContentEquals(segment.copyOfRange(150_000, 200_000), beyond.body)
+        assertEquals(4, asked("/short.ts"))
         // The origin has no ranges, or sends other bytes: there is no rest.
         for (path in listOf("/whole.ts", "/wrong.ts")) {
             assertTrue(runCatching { get(media.sibling(path.drop(1))) }.isFailure)
@@ -433,6 +442,7 @@ class ProxyP2PEngineTest {
                 "#EXTINF:4.0,\n#EXT-X-BYTERANGE:150000@1000\ncut.ts\n#EXTINF:4.0,\nshort.ts\n" +
                 "#EXTINF:4.0,\nwhole.ts\n#EXTINF:4.0,\nwrong.ts\n" +
                 "#EXTINF:4.0,\n#EXT-X-BYTERANGE:150000@1000\nlate.ts\n" +
+                "#EXTINF:4.0,\nbusy.ts\n#EXTINF:4.0,\n#EXT-X-BYTERANGE:100000@150000\nshort.ts\n" +
                 "#EXT-X-ENDLIST\n"
         const val LIVE_MASTER = "#EXTM3U\n#EXT-X-STREAM-INF:BANDWIDTH=1280000\nlive/media.m3u8\n"
         val LIVE =

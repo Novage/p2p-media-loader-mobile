@@ -7,6 +7,7 @@ import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.contentLength
 import kotlin.time.Duration.Companion.seconds
+import kotlin.time.TimeMark
 import kotlin.time.TimeSource
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
@@ -31,7 +32,8 @@ internal class OriginSegment(
     private var next = first
     // Null when it is not known.
     private var end = range?.end?.plus(1)
-    private var lastByte = TimeSource.Monotonic.markNow()
+    // The first failure since the last byte.
+    private var failed: TimeMark? = null
     // Another request would get the same answer.
     private var isFinal = false
 
@@ -40,8 +42,9 @@ internal class OriginSegment(
             val failure = runCatching { load() }.exceptionOrNull()
             currentCoroutineContext().ensureActive()
             if (end?.let { next >= it } ?: (failure == null)) return
+            val since = failed ?: TimeSource.Monotonic.markNow().also { failed = it }
             // With no byte, the player asks for the segment again.
-            if (isFinal || next == first || lastByte.elapsedNow() > LONGEST_WAIT) {
+            if (isFinal || next == first || since.elapsedNow() > LONGEST_WAIT) {
                 failure?.let { throw it }
                 error("The body ended at $next of $end")
             }
@@ -56,14 +59,23 @@ internal class OriginSegment(
             isFinal = answer.status.value !in TRY_AGAIN
             answer.check(rest)
             isFinal = false
-            end = end ?: answer.contentLength()?.plus(next)
+            val size = answer.fileSize()
+            if (size != null) end = minOf(size, range?.end?.plus(1) ?: size)
             answer.bodyAsChannel().writeTo { bytes, offset, count ->
+                // When this fails, the player left.
+                isFinal = true
                 body.write(bytes, offset, count)
+                isFinal = false
                 next += count
-                lastByte = TimeSource.Monotonic.markNow()
+                failed = null
             }
         }
     }
+
+    // Of the whole file. A playlist can name a range that goes on after its end.
+    private fun HttpResponse.fileSize(): Long? =
+        if (status == HttpStatusCode.OK) contentLength()
+        else headers[HttpHeaders.ContentRange]?.substringAfterLast('/')?.toLongOrNull()
 
     // Whether the body has the bytes that come next: the ones of [rest], or the first ones.
     private fun HttpResponse.check(rest: RequestByteRange?) {
