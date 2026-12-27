@@ -332,16 +332,19 @@ class StreamServerTest {
     // The player has the start of the body, and sees at once that the rest does not come.
     private fun assertBreaksOff(url: String) {
         val target = Url(url)
-        val answer = raw(target.port, requestOf(target.port, "GET ${target.encodedPath}"))
-        val (head, body) = answer.split("\r\n\r\n", limit = 2)
-        assertTrue(head.startsWith("HTTP/1.1 200 "), head)
-        assertTrue("x" in body, "No start of the body")
-        val length = Regex("Content-Length: (\\d+)").find(head)?.groupValues?.get(1)?.toInt()
-        if (length != null) {
-            assertTrue(body.length < length, "${body.length} of $length")
-        } else {
-            assertTrue("Transfer-Encoding: chunked" in head, head)
-            assertFalse(body.endsWith("0\r\n\r\n"), "The last chunk came")
+        TestConnection(target.port).use { connection ->
+            connection.write(requestOf(target.port, "GET ${target.encodedPath}"))
+            val head = connection.readHead()
+            assertEquals(200, head.status)
+            val body = connection.readRest().decodeToString()
+            assertTrue("x" in body, "No start of the body")
+            val length = head["Content-Length"]?.toInt()
+            if (length != null) {
+                assertTrue(body.length < length, "${body.length} of $length")
+            } else {
+                assertEquals("chunked", head["Transfer-Encoding"])
+                assertFalse(body.endsWith("0\r\n\r\n"), "The last chunk came")
+            }
         }
     }
 

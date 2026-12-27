@@ -2,7 +2,6 @@
 
 package com.novage.p2pml.proxy
 
-import com.novage.p2pml.core.Core
 import com.novage.p2pml.core.PlaybackState
 import kotlin.experimental.ExperimentalNativeApi
 import kotlin.native.ref.WeakReference
@@ -11,7 +10,6 @@ import kotlin.native.runtime.NativeRuntimeApi
 import kotlin.random.Random
 import kotlin.test.Test
 import kotlin.test.fail
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
 
@@ -21,19 +19,17 @@ import kotlinx.coroutines.runBlocking
 class ProxyP2PEngineMemoryTest {
     @Test
     fun theEngineKeepsNoPlayersOfClosedStreams() {
-        val config = ProxyP2PEngineConfig(testConfig())
-        ProxyP2PEngine(config, Core(testConfig()), { _, _, _ -> true }, { Dispatchers.Default })
-            .use { engine ->
-                val players = List(STREAMS) { openAndClose(engine) }
-                var held = STREAMS
-                repeat(TRIES) {
-                    GC.collect()
-                    held = players.count { it.value != null }
-                    if (held < STREAMS / 2) return
-                    runBlocking { delay(INTERVAL_MS) }
-                }
-                fail("the engine holds $held of $STREAMS adapters")
+        testEngine().use { engine ->
+            val players = List(STREAMS) { openAndClose(engine) }
+            var held = STREAMS
+            repeat(TRIES) {
+                GC.collect()
+                held = players.count { it.value != null }
+                if (held < STREAMS / 2) return
+                runBlocking { delay(INTERVAL_MS) }
             }
+            fail("the engine holds $held of $STREAMS adapters")
+        }
     }
 
     // A function of its own, so that no variable of the test holds the adapter.

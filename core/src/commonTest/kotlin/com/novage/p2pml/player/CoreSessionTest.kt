@@ -1,7 +1,7 @@
 package com.novage.p2pml.player
 
-import com.novage.p2pml.engine.get
 import com.novage.p2pml.testing.currentThread
+import com.novage.p2pml.testing.get
 import kotlin.coroutines.Continuation
 import kotlin.coroutines.CoroutineContext
 import kotlin.coroutines.EmptyCoroutineContext

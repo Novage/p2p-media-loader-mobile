@@ -1,12 +1,12 @@
 package com.novage.p2pml.core
 
 import com.novage.p2pml.engine.JsEngine
-import com.novage.p2pml.engine.get
 import com.novage.p2pml.testing.Exchange
 import com.novage.p2pml.testing.TIMEOUT
 import com.novage.p2pml.testing.TestQueue
 import com.novage.p2pml.testing.TestServer
 import com.novage.p2pml.testing.currentThread
+import com.novage.p2pml.testing.get
 import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertContentEquals

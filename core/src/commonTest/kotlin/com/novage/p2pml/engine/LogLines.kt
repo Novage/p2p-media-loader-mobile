@@ -1,13 +1,8 @@
-@file:Suppress("MatchingDeclarationName") // Also a function.
-
 package com.novage.p2pml.engine
 
 import com.novage.p2pml.testing.TIMEOUT
 import com.novage.p2pml.testing.TestQueue
 import kotlin.time.Duration
-import kotlinx.coroutines.Deferred
-import kotlinx.coroutines.runBlocking
-import kotlinx.coroutines.withTimeout
 
 /** The lines of an engine's log, for a test that waits for them. */
 internal class LogLines : JsLog {
@@ -19,6 +14,3 @@ internal class LogLines : JsLog {
 
     fun next(timeout: Duration = TIMEOUT): Pair<JsLog.Level, String> = lines.next(timeout)
 }
-
-/** Waits for the value on the test's thread. */
-internal fun <T> Deferred<T>.get(): T = runBlocking { withTimeout(TIMEOUT) { await() } }

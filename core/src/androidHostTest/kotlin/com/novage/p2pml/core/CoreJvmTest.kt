@@ -1,11 +1,11 @@
 package com.novage.p2pml.core
 
 import com.novage.p2pml.engine.JsEngine
-import com.novage.p2pml.engine.get
 import com.novage.p2pml.engine.nativeOrNull
 import com.novage.p2pml.testing.TIMEOUT
 import com.novage.p2pml.testing.TestQueue
 import com.novage.p2pml.testing.TestServer
+import com.novage.p2pml.testing.get
 import java.lang.reflect.Proxy
 import kotlin.concurrent.thread
 import kotlin.test.AfterTest

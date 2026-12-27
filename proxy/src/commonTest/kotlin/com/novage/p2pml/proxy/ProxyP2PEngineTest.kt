@@ -1,7 +1,6 @@
 package com.novage.p2pml.proxy
 
 import com.novage.p2pml.core.Core
-import com.novage.p2pml.core.CoreConfig
 import com.novage.p2pml.core.CoreEvent
 import com.novage.p2pml.core.DynamicCoreConfig
 import com.novage.p2pml.core.HttpRequest
@@ -71,17 +70,7 @@ class ProxyP2PEngineTest {
                 delays.put(delay)
             }
         }
-    private var engine = newEngine()
-
-    private fun newEngine(isOwn: Boolean? = true, core: CoreConfig = testConfig()): ProxyP2PEngine {
-        val config = ProxyP2PEngineConfig(core)
-        return ProxyP2PEngine(
-            config,
-            Core(core),
-            isOwn?.let { { _, _, _ -> it } },
-            { playerThread },
-        )
-    }
+    private var engine = testEngine(playerThread)
 
     private suspend fun Exchange.answer() {
         if (isForAppOnly && !isPlayers(request)) return respond(status = 403)
@@ -328,7 +317,7 @@ class ProxyP2PEngineTest {
         assertEquals("file:///a.m3u8", engine.openStream("file:///a.m3u8", adapter).localUrl)
         engine.close()
         assertEquals("$base/master.m3u8", engine.openStream("$base/master.m3u8", adapter).localUrl)
-        engine = newEngine(isOwn = null)
+        engine = testEngine(playerThread, isOwn = null)
         assertEquals("$base/master.m3u8", engine.openStream("$base/master.m3u8", adapter).localUrl)
     }
 
@@ -338,7 +327,8 @@ class ProxyP2PEngineTest {
         fun setupOf(value: String) = HttpRequestSetup { context ->
             HttpRequest(context.segmentUrl, mapOf("X-App" to value))
         }
-        engine = newEngine(core = testConfig().apply { httpRequestSetup = setupOf("1") })
+        val config = testConfig().apply { httpRequestSetup = setupOf("1") }
+        engine = testEngine(playerThread, core = config)
         val local = engine.openStream("$base/master.m3u8", adapter).localUrl
         get(local)
         assertEquals("1", requests.last().headers["X-App"])

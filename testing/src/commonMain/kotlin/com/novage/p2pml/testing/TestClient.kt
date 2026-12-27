@@ -14,6 +14,7 @@ import kotlinx.coroutines.withTimeout
 import kotlinx.io.Buffer
 import kotlinx.io.IOException
 import kotlinx.io.readByteArray
+import kotlinx.io.readLine
 
 private const val HEX = 16
 private const val NOT_MODIFIED = 304
@@ -130,19 +131,11 @@ private fun chunksOf(body: ByteArray): ByteArray {
     val rest = Buffer().apply { write(body) }
     val whole = Buffer()
     while (true) {
-        val size = rest.readLine().toIntOrNull(HEX) ?: throw IOException("No last chunk")
+        val size = rest.readLine()?.toIntOrNull(HEX) ?: throw IOException("No last chunk")
         if (rest.size < size + 2) throw IOException("A chunk breaks off")
         whole.write(rest, size.toLong())
         check(rest.readLine() == "") { "No end of a chunk" }
         if (size == 0) return whole.readByteArray()
-    }
-}
-
-private fun Buffer.readLine(): String = buildString {
-    while (size > 0) {
-        val char = readByte().toInt().toChar()
-        if (char == '\n') break
-        if (char != '\r') append(char)
     }
 }
 

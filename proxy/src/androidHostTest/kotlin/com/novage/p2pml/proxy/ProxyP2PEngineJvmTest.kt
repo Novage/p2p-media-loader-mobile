@@ -1,6 +1,5 @@
 package com.novage.p2pml.proxy
 
-import com.novage.p2pml.core.Core
 import com.novage.p2pml.core.PlaybackState
 import java.io.IOException
 import java.lang.ref.WeakReference
@@ -13,19 +12,12 @@ import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.fail
-import kotlinx.coroutines.Dispatchers
 
 // What needs Java: its proxy selector, and its garbage collector. The rest is in
 // ProxyP2PEngineTest.
 @Suppress("MagicNumber")
 class ProxyP2PEngineJvmTest {
-    private val engine =
-        ProxyP2PEngine(
-            ProxyP2PEngineConfig(testConfig()),
-            Core(testConfig()),
-            { _, _, _ -> true },
-            { @Suppress("InjectDispatcher") Dispatchers.Default },
-        )
+    private val engine = testEngine()
 
     @AfterTest
     fun stop() {

@@ -3,6 +3,7 @@ package com.novage.p2pml.engine
 import com.novage.p2pml.core.ioDispatcher
 import com.novage.p2pml.testing.TIMEOUT
 import com.novage.p2pml.testing.currentThread
+import com.novage.p2pml.testing.get
 import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertContains
