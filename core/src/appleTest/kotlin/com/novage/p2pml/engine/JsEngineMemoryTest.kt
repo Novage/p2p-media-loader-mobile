@@ -1,5 +1,6 @@
 package com.novage.p2pml.engine
 
+import com.novage.p2pml.testing.TIMEOUT
 import kotlin.experimental.ExperimentalNativeApi
 import kotlin.native.ref.WeakReference
 import kotlin.native.runtime.GC

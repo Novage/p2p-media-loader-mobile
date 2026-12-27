@@ -87,6 +87,7 @@ kotlin {
         }
         commonTest.dependencies {
             implementation(kotlin("test"))
+            implementation(project(":testing"))
             implementation(libs.ktor.network)
         }
         getByName("androidHostTest").dependencies {

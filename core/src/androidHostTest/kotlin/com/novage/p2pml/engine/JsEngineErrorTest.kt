@@ -1,5 +1,6 @@
 package com.novage.p2pml.engine
 
+import com.novage.p2pml.testing.TIMEOUT
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse

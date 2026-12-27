@@ -108,8 +108,9 @@ its own, tested with web peers in the same swarm.
   logs or the HTTP engine; a plan names each such file and its reason. What
   iOS and macOS share is in `appleMain`, and `iosMain` holds only what macOS
   does not have: macOS is where the library for iOS is developed and tested.
-  Tests go in `commonTest` in the same way. `:media3` is Android only, as
-  Media3 is.
+  Tests go in `commonTest` in the same way, with the HTTP and WebSocket server
+  of `testing/`, which is not published. `:media3` is Android only, as Media3
+  is.
 - **Known issues go in [`KNOWN-ISSUES.md`](KNOWN-ISSUES.md)**: an issue found
   and not fixed gets an entry; a fix removes its entry.
 - Match the surrounding code's style, comment density and naming. Comments

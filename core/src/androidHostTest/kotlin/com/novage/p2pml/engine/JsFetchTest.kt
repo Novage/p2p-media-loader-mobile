@@ -1,52 +1,32 @@
 package com.novage.p2pml.engine
 
-import java.util.concurrent.LinkedBlockingQueue
-import java.util.concurrent.TimeUnit
+import com.novage.p2pml.testing.TIMEOUT
+import com.novage.p2pml.testing.TestServer
 import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
-import kotlin.test.assertNotNull
-import kotlin.time.Duration.Companion.seconds
-import mockwebserver3.Dispatcher
-import mockwebserver3.MockResponse
-import mockwebserver3.MockWebServer
-import mockwebserver3.RecordedRequest
-import okio.Buffer
+import kotlin.test.assertTrue
 
 // fetch end to end: the engine, the JNI glue, HttpBridge and a real local server. The core
 // downloads the playlists and a segment through it. The rules of fetch are tested in
 // native/test/js/fetch_test.js.
 class JsFetchTest {
-    private val server =
-        MockWebServer().apply {
-            dispatcher =
-                object : Dispatcher() {
-                    override fun dispatch(request: RecordedRequest): MockResponse =
-                        when (request.url.encodedPath) {
-                            "/master.m3u8" -> MockResponse.Builder().body(MASTER).build()
-                            "/media.m3u8" -> MockResponse.Builder().body(MEDIA).build()
-                            "/many" ->
-                                MockResponse.Builder()
-                                    .apply {
-                                        repeat(MANY_HEADERS) { addHeader("X-Header-$it", "$it") }
-                                    }
-                                    .build()
-                            "/seg0.ts" ->
-                                MockResponse.Builder()
-                                    .body(Buffer().write(ByteArray(SEGMENT_BYTES)))
-                                    .build()
-                            else -> MockResponse.Builder().code(NOT_FOUND).build()
-                        }
-                }
-            start()
+    private val server = TestServer {
+        when (request.path) {
+            "/master.m3u8" -> respond(MASTER)
+            "/media.m3u8" -> respond(MEDIA)
+            "/many" -> respond(headers = List(MANY_HEADERS) { "X-Header-$it" to "$it" })
+            "/seg0.ts" -> respond(ByteArray(SEGMENT_BYTES))
+            else -> respond(status = NOT_FOUND)
         }
-    private val lines = LinkedBlockingQueue<Pair<JsLog.Level, String>>()
-    private val engine = JsEngine("test-agent") { level, message -> lines.put(level to message) }
+    }
+    private val lines = LogLines()
+    private val engine = JsEngine("test-agent", lines)
 
     @AfterTest
     fun stop() {
         engine.close()
-        assertEquals(true, engine.awaitClosed(TIMEOUT_SECONDS.seconds))
+        assertTrue(engine.awaitClosed(TIMEOUT))
         server.close()
     }
 
@@ -75,9 +55,9 @@ class JsFetchTest {
                 "fetch.js",
             )
         }
-        val (level, message) = assertNotNull(lines.poll(TIMEOUT_SECONDS, TimeUnit.SECONDS))
+        val (level, message) = lines.next()
         assertEquals(JsLog.Level.INFO to "loaded $SEGMENT_BYTES", level to message)
-        assertEquals("test-agent", server.takeRequest().headers["User-Agent"])
+        assertEquals("test-agent", server.requests.first().headers["User-Agent"])
     }
 
     // More headers than the 512 local references that Android 7 allows a JNI call: jni.c copies
@@ -93,13 +73,12 @@ class JsFetchTest {
                 "many.js",
             )
         }
-        val (_, message) = assertNotNull(lines.poll(TIMEOUT_SECONDS, TimeUnit.SECONDS))
-        // Each response also has OkHttp's Content-Length header.
+        val (_, message) = lines.next()
+        // And Content-Length.
         assertEquals("headers ${MANY_HEADERS + 1} ${MANY_HEADERS - 1}", message)
     }
 
     private companion object {
-        const val TIMEOUT_SECONDS = 10L
         const val MANY_HEADERS = 600
         const val SEGMENT_BYTES = 300 * 1024
         const val NOT_FOUND = 404

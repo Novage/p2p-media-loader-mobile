@@ -1,59 +1,47 @@
 package com.novage.p2pml.engine
 
-import com.novage.p2pml.http.EchoListener
-import java.util.concurrent.LinkedBlockingQueue
-import java.util.concurrent.TimeUnit
+import com.novage.p2pml.testing.TIMEOUT
+import com.novage.p2pml.testing.TestQueue
+import com.novage.p2pml.testing.TestServer
+import com.novage.p2pml.testing.echo
+import io.ktor.websocket.Frame
+import io.ktor.websocket.readText
 import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
-import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
-import kotlin.time.Duration.Companion.seconds
-import mockwebserver3.Dispatcher
-import mockwebserver3.MockResponse
-import mockwebserver3.MockWebServer
-import mockwebserver3.RecordedRequest
-import okhttp3.WebSocket
-import okio.Buffer
 
 // WebSocket end to end: the engine, the JNI glue, WsBridge and a real local server, which is an
 // echo server and a tracker. The rules of WebSocket are tested in native/test/js/websocket_test.js.
 class JsWebSocketTest {
-    // The tracker's first message from each socket.
-    private val announces = LinkedBlockingQueue<String>()
-    private val server =
-        MockWebServer().apply {
-            dispatcher =
-                object : Dispatcher() {
-                    override fun dispatch(request: RecordedRequest): MockResponse =
-                        when (request.url.encodedPath) {
-                            "/echo" ->
-                                MockResponse.Builder().webSocketUpgrade(EchoListener()).build()
-                            "/tracker" -> MockResponse.Builder().webSocketUpgrade(Tracker()).build()
-                            "/master.m3u8" -> MockResponse.Builder().body(MASTER).build()
-                            "/media.m3u8" -> MockResponse.Builder().body(MEDIA).build()
-                            "/seg0.ts" ->
-                                MockResponse.Builder()
-                                    .body(Buffer().write(ByteArray(SEGMENT_BYTES)))
-                                    .build()
-                            else -> MockResponse.Builder().code(NOT_FOUND).build()
-                        }
+    // What the tracker gets.
+    private val announces = TestQueue<String>()
+    private val server = TestServer {
+        when (request.path) {
+            "/echo" -> webSocket { echo() }
+            "/tracker" ->
+                webSocket {
+                    for (frame in incoming) if (frame is Frame.Text) announces.put(frame.readText())
                 }
-            start()
+            "/master.m3u8" -> respond(MASTER)
+            "/media.m3u8" -> respond(MEDIA)
+            "/seg0.ts" -> respond(ByteArray(SEGMENT_BYTES))
+            else -> respond(status = NOT_FOUND)
         }
-    private val lines = LinkedBlockingQueue<String>()
-    private val engine = JsEngine("test-agent") { _, message -> lines.put(message) }
+    }
+    private val lines = LogLines()
+    private val engine = JsEngine("test-agent", lines)
 
     @AfterTest
     fun stop() {
         engine.close()
-        assertEquals(true, engine.awaitClosed(TIMEOUT_SECONDS.seconds))
+        assertTrue(engine.awaitClosed(TIMEOUT))
         server.close()
     }
 
-    private fun wsUrl(path: String) = server.url(path).toString().replaceFirst("http", "ws")
+    private fun wsUrl(path: String) = server.url(path, "ws")
 
-    private fun nextLine() = assertNotNull(lines.poll(TIMEOUT_SECONDS, TimeUnit.SECONDS))
+    private fun nextLine() = lines.next().second
 
     @Test
     fun textAndBinaryGoBothWays() {
@@ -84,7 +72,7 @@ class JsWebSocketTest {
         assertEquals("binary 1,2,3", nextLine())
         // An empty reason crosses JNI too.
         assertEquals("close 4000  true", nextLine())
-        assertEquals("test-agent", server.takeRequest().headers["User-Agent"])
+        assertEquals("test-agent", server.requests.first().headers["User-Agent"])
     }
 
     // The core opens its tracker socket at the first segment request and announces the stream:
@@ -114,21 +102,14 @@ class JsWebSocketTest {
             )
         }
         // JSON.stringify's text, with no spaces.
-        val announce = assertNotNull(announces.poll(TIMEOUT_SECONDS, TimeUnit.SECONDS))
+        val announce = announces.next()
         assertTrue(announce.startsWith("{\"action\":\"announce\","), announce)
         assertTrue(announce.contains("\"event\":\"started\""), announce)
         assertTrue(Regex("\"info_hash\":\"[^\"]+\"").containsMatchIn(announce), announce)
         engine.post { engine.evaluateScript("globalThis.core.destroy()", "destroy.js") }
     }
 
-    private inner class Tracker : EchoListener() {
-        override fun onMessage(webSocket: WebSocket, text: String) {
-            announces.add(text)
-        }
-    }
-
     private companion object {
-        const val TIMEOUT_SECONDS = 10L
         const val SEGMENT_BYTES = 1024
         const val NOT_FOUND = 404
         const val MASTER = "#EXTM3U\n#EXT-X-STREAM-INF:BANDWIDTH=1280000\nmedia.m3u8\n"

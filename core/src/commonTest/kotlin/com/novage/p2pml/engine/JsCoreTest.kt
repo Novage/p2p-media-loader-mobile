@@ -2,6 +2,7 @@ package com.novage.p2pml.engine
 
 import com.novage.p2pml.core.P2pMediaLoader
 import com.novage.p2pml.core.libraryUserAgent
+import com.novage.p2pml.testing.TIMEOUT
 import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals

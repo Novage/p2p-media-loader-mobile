@@ -1,24 +1,24 @@
 package com.novage.p2pml.http
 
-import java.util.concurrent.Executors
-import java.util.concurrent.LinkedBlockingQueue
-import java.util.concurrent.TimeUnit
+import com.novage.p2pml.testing.Exchange
+import com.novage.p2pml.testing.TestQueue
+import com.novage.p2pml.testing.TestServer
+import kotlin.concurrent.Volatile
 import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
-import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
-import mockwebserver3.MockResponse
-import mockwebserver3.MockWebServer
-import mockwebserver3.SocketEffect
-import okio.Buffer
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.milliseconds
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.runBlocking
 
-// HttpBridge over the production client (SharedHttpClient: Ktor's OkHttp engine) and a real local
-// server. One thread stands in for the engine thread.
+// HttpBridge over the production client (SharedHttpClient) and a real local server.
 class HttpBridgeTest {
-    private val server = MockWebServer().apply { start() }
-    private val engineThread = Executors.newSingleThreadExecutor()
+    private var answer: suspend Exchange.() -> Unit = { respond() }
+    private val server = TestServer { answer() }
+    private val engineThread = EventThread()
     private val events = RecordedEvents()
 
     private val bridge =
@@ -31,27 +31,27 @@ class HttpBridgeTest {
     @AfterTest
     fun stop() {
         bridge.close()
-        engineThread.shutdownNow()
+        engineThread.close()
         server.close()
     }
 
-    private fun onEngine(block: () -> Unit) = engineThread.submit(block).get()
-
     private fun start(url: String, headers: List<String> = emptyList(), method: String = "GET") =
-        onEngine {
+        engineThread.run {
             bridge.start(1, method, url, headers)
         }
 
+    private suspend fun Exchange.respondSlowly(partBytes: Int) {
+        start(OK, listOf("Content-Length" to "$BODY_BYTES"))
+        repeat(BODY_BYTES / partBytes) {
+            write(ByteArray(partBytes))
+            delay(PERIOD)
+        }
+    }
+
     @Test
     fun aThrottledBodyArrivesInChunks() {
-        val body = Buffer().write(ByteArray(BODY_BYTES))
-        server.enqueue(
-            MockResponse.Builder()
-                .body(body)
-                .throttleBody(BODY_BYTES / CHUNKS, PERIOD_MILLISECONDS, TimeUnit.MILLISECONDS)
-                .build()
-        )
-        start(server.url("/segment").toString())
+        answer = { respondSlowly(BODY_BYTES / CHUNKS) }
+        start(server.url("/segment"))
         val all = events.all()
         assertEquals("response 200 ${server.url("/segment")}", all.first())
         assertEquals("end", all.last())
@@ -61,30 +61,24 @@ class HttpBridgeTest {
 
     @Test
     fun theHeadersOfTheRequestAreSent() {
-        server.enqueue(MockResponse.Builder().code(PARTIAL_CONTENT).body("x").build())
-        start(server.url("/a").toString(), listOf("Range", "bytes=0-9", "User-Agent", "agent"))
+        answer = { respond("x", PARTIAL_CONTENT) }
+        start(server.url("/a"), listOf("Range", "bytes=0-9", "User-Agent", "agent"))
         events.all()
-        val request = server.takeRequest()
+        val request = server.requests.single()
         assertEquals("bytes=0-9", request.headers["Range"])
         assertEquals("agent", request.headers["User-Agent"])
     }
 
     @Test
     fun aCancelStopsTheEvents() {
-        val body = Buffer().write(ByteArray(BODY_BYTES))
-        server.enqueue(
-            MockResponse.Builder()
-                .body(body)
-                .throttleBody(SLOW_BYTES, PERIOD_MILLISECONDS, TimeUnit.MILLISECONDS)
-                .build()
-        )
-        start(server.url("/slow").toString())
+        answer = { respondSlowly(SLOW_BYTES) }
+        start(server.url("/slow"))
         assertTrue(events.next().startsWith("response"))
         assertTrue(events.next().startsWith("data"))
-        onEngine { bridge.cancel(1) }
+        engineThread.run { bridge.cancel(1) }
         // At most one chunk that was already on its way, then nothing.
-        events.queue.poll(CANCEL_WAIT_MILLISECONDS, TimeUnit.MILLISECONDS)
-        assertNull(events.queue.poll(CANCEL_WAIT_MILLISECONDS, TimeUnit.MILLISECONDS))
+        events.queue.nextOrNull(CANCEL_WAIT)
+        assertNull(events.queue.nextOrNull(CANCEL_WAIT))
         assertTrue(events.bytes < BODY_BYTES)
     }
 
@@ -97,44 +91,51 @@ class HttpBridgeTest {
                 "end" to listOf("data 1", "refused", "fail"),
             )) {
             events.refuse = refused
-            server.enqueue(MockResponse.Builder().body("x").build())
-            start(server.url("/segment").toString())
+            answer = { respond("x") }
+            start(server.url("/segment"))
             assertEquals(listOf("response 200 ${server.url("/segment")}") + expected, events.all())
         }
     }
 
     @Test
     fun aBodyThatTheNetworkCutsOffIsAFailure() {
-        server.enqueue(
-            MockResponse.Builder()
-                .chunkedBody(Buffer().write(ByteArray(BODY_BYTES)), CHUNK_BYTES)
-                .onResponseBody(SocketEffect.CloseSocket())
-                .build()
-        )
-        start(server.url("/cut").toString())
-        // Not an end: the core would take a truncated body as complete.
-        assertEquals("fail", events.all().last())
-        assertTrue(events.bytes < BODY_BYTES)
+        // The end comes while the engine takes a chunk, so the next read finds the channel closed.
+        events.dataTime = CUT_WAIT
+        // Chunked, and with a length.
+        for (framing in
+            listOf("Transfer-Encoding" to "chunked", "Content-Length" to "$BODY_BYTES")) {
+            answer = {
+                start(OK, listOf(framing))
+                if (framing.second == "chunked") write("400\r\n".encodeToByteArray())
+                write(ByteArray(CUT_BYTES))
+                cut()
+            }
+            start(server.url("/cut"))
+            // Not an end: the core would take a truncated body as complete.
+            assertEquals("fail", events.all().last(), "$framing")
+        }
     }
 
     @Test
     fun aRedirectIsFollowed() {
-        server.enqueue(MockResponse.Builder().code(FOUND).addHeader("Location", "/b").build())
-        server.enqueue(MockResponse.Builder().body("b").build())
-        start(server.url("/a").toString())
+        answer = {
+            if (request.path == "/a") respond(status = FOUND, headers = listOf("Location" to "/b"))
+            else respond("b")
+        }
+        start(server.url("/a"))
         assertEquals(listOf("response 200 ${server.url("/b")}", "data 1", "end"), events.all())
     }
 
     @Test
     fun a404IsAResponse() {
-        server.enqueue(MockResponse.Builder().code(NOT_FOUND).build())
-        start(server.url("/missing").toString(), method = "HEAD")
+        answer = { respond(status = NOT_FOUND) }
+        start(server.url("/missing"), method = "HEAD")
         assertEquals(listOf("response 404 ${server.url("/missing")}", "end"), events.all())
     }
 
     @Test
     fun aRefusedConnectionIsAFailure() {
-        val url = server.url("/a").toString()
+        val url = server.url("/a")
         server.close()
         start(url)
         assertEquals(listOf("fail"), events.all())
@@ -142,11 +143,13 @@ class HttpBridgeTest {
 
     private companion object {
         const val BODY_BYTES = 200 * 1024
-        const val CANCEL_WAIT_MILLISECONDS = 300L
-        const val CHUNKS = 8L
-        const val CHUNK_BYTES = 4096
-        const val SLOW_BYTES = 1024L
-        const val PERIOD_MILLISECONDS = 20L
+        val CANCEL_WAIT = 300.milliseconds
+        val CUT_WAIT = 100.milliseconds
+        const val CHUNKS = 8
+        const val CUT_BYTES = 1024
+        const val SLOW_BYTES = 1024
+        val PERIOD = 20.milliseconds
+        const val OK = 200
         const val PARTIAL_CONTENT = 206
         const val FOUND = 302
         const val NOT_FOUND = 404
@@ -155,12 +158,15 @@ class HttpBridgeTest {
 
 // The events of the bridge, as lines such as "data 1024", for the tests to read in order.
 private class RecordedEvents : HttpEvents {
-    val queue = LinkedBlockingQueue<String>()
+    val queue = TestQueue<String>()
     @Volatile var bytes = 0
     // The kind of event that the engine refuses ("data" or "end"), as when it is out of memory.
     @Volatile var refuse: String? = null
 
-    fun next(): String = assertNotNull(queue.poll(TIMEOUT_SECONDS, TimeUnit.SECONDS))
+    // How long the engine takes for a chunk.
+    @Volatile var dataTime = Duration.ZERO
+
+    fun next(): String = queue.next()
 
     // The events up to an end or a failure.
     fun all(): List<String> {
@@ -175,24 +181,26 @@ private class RecordedEvents : HttpEvents {
         statusText: String,
         url: String,
         headers: List<String>,
-    ): Boolean = queue.add("response $status $url")
+    ): Boolean = add("response $status $url")
 
     override fun data(id: Int, bytes: ByteArray, length: Int): Boolean {
         if (refuse == "data") return refused()
+        runBlocking { delay(dataTime) }
         this.bytes += length
-        return queue.add("data $length")
+        return add("data $length")
     }
 
-    override fun end(id: Int): Boolean = if (refuse == "end") refused() else queue.add("end")
+    override fun end(id: Int): Boolean = if (refuse == "end") refused() else add("end")
 
-    override fun fail(id: Int, message: String): Boolean = queue.add("fail")
+    override fun fail(id: Int, message: String): Boolean = add("fail")
 
     private fun refused(): Boolean {
-        queue.add("refused")
+        queue.put("refused")
         return false
     }
 
-    private companion object {
-        const val TIMEOUT_SECONDS = 10L
+    private fun add(event: String): Boolean {
+        queue.put(event)
+        return true
     }
 }
