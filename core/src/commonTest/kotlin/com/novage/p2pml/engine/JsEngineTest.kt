@@ -1,5 +1,6 @@
 package com.novage.p2pml.engine
 
+import com.novage.p2pml.core.ioDispatcher
 import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertContains
@@ -10,8 +11,6 @@ import kotlin.test.assertIs
 import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
 import kotlinx.coroutines.CompletableDeferred
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.IO
 import kotlinx.coroutines.joinAll
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
@@ -140,8 +139,7 @@ class JsEngineTest {
             val engine = JsEngine(USER_AGENT)
             val callers =
                 List(CALLERS) {
-                    @Suppress("InjectDispatcher") // Threads of their own.
-                    launch(Dispatchers.IO) {
+                    launch(ioDispatcher) {
                         do {
                             val isOpen = engine.post { engine.evaluateScript("1 + 1", "test.js") }
                         } while (isOpen)

@@ -9,8 +9,7 @@ import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 // The web core in the engine through JNI and cinterop, with the library's user agent. The core's
-// own checks are
-// in native/test/js/core_test.js.
+// own checks are in native/test/js/core_test.js.
 class JsCoreTest {
     private val userAgent = libraryUserAgent(system = "Android 12")
     private val lines = LogLines()

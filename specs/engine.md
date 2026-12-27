@@ -54,10 +54,9 @@ their headers are system headers.
 
 An engine has one QuickJS runtime and one thread. The platform creates the
 thread (with a 2 MiB stack) and calls the engine's blocking `run` on it. `run`
-creates the runtime on that thread, so that
-QuickJS measures its stack from there (it stops JS at 1 MiB of stack, its
-default), runs the loop until the engine is closed, then frees the runtime
-and returns.
+creates the runtime on that thread, so that QuickJS measures its stack from
+there (it stops JS at 1 MiB of stack, its default), runs the loop until the
+engine is closed, then frees the runtime and returns.
 
 Only the engine thread touches the runtime. A call that needs the runtime
 from another thread posts a task. In Kotlin, a call that needs the runtime
@@ -109,8 +108,10 @@ does not have. They are in C or in the built-in JS polyfills (see
   or `%c` substitution. On Android the log is Logcat, with the tag `P2PML`:
   `debug` at DEBUG, `log` and `info` at INFO, `warn` at WARN, `error` at
   ERROR. On iOS and macOS it is the unified log, where each line starts with
-  `P2PML` and the level. A `console` call that the close stops, or that starts
-  after it, writes nothing and throws the close's error.
+  `P2PML`: `log` and `info` have its type Info, and `warn` its type Default,
+  which has no name for a warning. The text is public there, as in Logcat, so
+  whoever has the device can read it. A `console` call that the close stops,
+  or that starts after it, writes nothing and throws the close's error.
 - **`window`**, which is `globalThis`.
 - **`navigator`**, with only `userAgent`: a string that the platform gives
   when it creates the engine. JS cannot assign either of them, as in a
@@ -613,8 +614,8 @@ Closing again does nothing.
   exception. An `Error`, such as `OutOfMemoryError`, ends the engine thread,
   as in any thread of the app. So does an exception from the log, which
   closes the engine. No exception of Kotlin passes through C, where it would
-  end the app at once: the binding keeps it, closes the engine, and throws it
-  when C has returned.
+  skip what C has to free: the binding keeps it, closes the engine, and throws
+  it when C has returned.
 
 ## Strings between JS and Kotlin
 

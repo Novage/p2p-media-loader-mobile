@@ -1,8 +1,10 @@
 package com.novage.p2pml.engine
 
-import platform.Foundation.NSLog
+import com.novage.p2pml.cinterop.p2pml_system_log
+import kotlinx.cinterop.ExperimentalForeignApi
 
+// A line of its own for each line of a stack: the system cuts a long one.
+@OptIn(ExperimentalForeignApi::class)
 internal actual val systemLog: JsLog = JsLog { level, message ->
-    // The message is the format: NSLog takes no Kotlin string as an argument of one.
-    NSLog("P2PML $level: ${message.replace("%", "%%")}")
+    for (line in message.lineSequence()) p2pml_system_log(level.ordinal, line)
 }

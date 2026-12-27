@@ -4,7 +4,10 @@ import kotlin.time.Duration
 
 /** A thread for [run], with a stack of [ENGINE_STACK_BYTES]. */
 internal expect class EngineThread(run: () -> Unit) {
-    /** Throws an `OutOfMemoryError` when the system has no thread to give. */
+    /**
+     * When the system has no thread to give, it throws an `OutOfMemoryError` on Android. Apple's
+     * threads do not report it, and [run] never runs: an app is then at some 2000 threads.
+     */
     fun start()
 
     /** Whether the caller is on this thread. */

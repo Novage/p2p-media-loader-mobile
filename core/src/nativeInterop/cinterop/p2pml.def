@@ -8,3 +8,15 @@ noStringConversion = p2pml_engine_eval
 staticLibraries = libp2pml.a
 # Ada and libdatachannel are C++.
 linkerOpts = -lc++
+
+---
+
+#include <os/log.h>
+
+// The unified log hides a text unless its format says that it is public, and
+// that format must be a constant of C. `level` is a p2pml_log_level.
+static inline void p2pml_system_log(int level, const char *line) {
+  static const os_log_type_t types[] = {OS_LOG_TYPE_DEBUG, OS_LOG_TYPE_INFO, OS_LOG_TYPE_DEFAULT,
+                                        OS_LOG_TYPE_ERROR};
+  os_log_with_type(OS_LOG_DEFAULT, types[level], "P2PML: %{public}s", line);
+}

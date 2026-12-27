@@ -215,6 +215,8 @@ internal actual object NativeEngine {
         val isTaken = p2pml_player_event(engineOf(engine), name, id, count.convert(), args)
         // NULL once JS has the bytes: its ArrayBuffer frees them.
         if (data != null) free(args[texts.size].pointer)
+        // From a sink, while JS ran: it goes to the caller.
+        current?.takeThrown()?.let { throw it }
         isTaken
     }
 
@@ -240,8 +242,8 @@ private class EngineRun(
 // Each engine has a thread of its own.
 @ThreadLocal private var current: EngineRun? = null
 
-// Every call from C: an exception that reaches C ends the app. The engine thread lives long, so
-// each call has a pool for Apple's objects.
+// Every call from C: an exception that passes through C skips what C has to free, or ends the app.
+// The engine thread lives long, so each call has a pool for Apple's objects.
 private inline fun inKotlin(crossinline block: EngineRun.() -> Unit) {
     val run = current ?: return
     if (run.thrown != null) return
@@ -312,7 +314,7 @@ private fun MemScope.playerClient() =
             }
             call_async = staticCFunction { _, function, id, json, length, bytes, bytesLength ->
                 inKotlin {
-                    val data = bytes?.let { bytes.toByteArray(bytesLength) }
+                    val data = bytes?.readBytes(bytesLength.toInt())
                     player.callAsync(function, id, json.toByteArray(length), data)
                 }
             }
