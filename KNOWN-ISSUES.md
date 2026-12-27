@@ -100,8 +100,14 @@ that describes the behaviour, not here.
   download, or a wait for a peer while the buffer is long, can take longer than
   the player's read timeout, which is 8 s in ExoPlayer. The player then asks
   again, and the core's download goes on. On a phone with one peer, 1080p and a
-  fast network, each wait was below 0.6 s. An app sets a longer timeout where its
-  player has one (`DefaultHttpDataSource.Factory.setReadTimeoutMs`).
+  fast network, each wait was below 0.7 s. An app sets a longer timeout where its
+  player has one (`DefaultHttpDataSource.Factory.setReadTimeoutMs`). AVPlayer on
+  macOS 27 waited 90 s, the longest wait tested, with no new request.
+- **AVPlayer can lose the rest of a segment from the local server.** When the
+  core fails to load a segment, and then the origin's connection breaks in the
+  middle of it, the body breaks off. The response has no length, and AVPlayer
+  (tested on macOS 27) then plays on without the rest: the viewer can see a jump
+  or a damaged picture. When no byte came, it requests the segment again.
 - **A network change can stop a stream of the local server.** When the device
   moves to a network whose proxy also takes the requests to `127.0.0.1`, the
   player's next connection goes to that proxy. The app opens the stream again,

@@ -340,12 +340,12 @@ measured, and the player's own measurement gives the core's number:
 A segment of 2.5 MB takes 1 s at 20 Mbit/s. When the core gives it after 0.2 s,
 the server sends it in 0.8 s.
 
-**The headers go first, before the core loads the segment.** ExoPlayer measures
-from the headers of a response to its end. If the server waited for the core
-before it sent them, the player would not count that time: a segment that took
-1 s to download would seem to come at once, and the player would choose the
-highest quality at every start. So the response has no length: the server does
-not know it at that time.
+**The headers go first, before the core loads the segment.** ExoPlayer, and
+AVPlayer on macOS, measure from the headers of a response to its end. If the
+server waited for the core before it sent them, the player would not count that
+time: a segment that took 1 s to download would seem to come at once, and the
+player would choose the highest quality at every start. So the response has no
+length: the server does not know it at that time.
 
 - **One number for all segments.** The player measures the segments of all
   streams together, and the core measures each stream type in its own way. So
@@ -511,9 +511,11 @@ core does not know the segment, the origin answers the request.
 when the core fails to load a segment ("Bandwidth"), so the server requests it
 from the origin and sends these bytes as the body. The player gets them
 uncompressed, because the headers named no compression. When the origin does not
-have it either, the body breaks off. The player requests the segment again, as
-after a fault of the network, and that request goes to the origin alone: the
-player gets its status, such as a 404, or its redirect.
+have it either, the body breaks off with no byte. The player requests the
+segment again, as after a fault of the network, and that request goes to the
+origin alone: the player gets its status, such as a 404, or its redirect. When
+the origin's connection breaks after some bytes, AVPlayer does not request the
+segment again ([KNOWN-ISSUES.md](../KNOWN-ISSUES.md)).
 
 ### The swarm ID
 
