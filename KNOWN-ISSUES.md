@@ -48,8 +48,8 @@ that describes the behaviour, not here.
 - **No engine on iOS.** `Core` compiles for iOS, but it has no engine there
   (`newCoreEngine()` gives null): it loads nothing, and a player plays without
   P2P. The engine itself runs on macOS, with its network and WebRTC. The local
-  server is common code, and does not run there for the same reason.
-  `ProxyP2PEngine` gives the player the real URL.
+  server is common code, but does not run there yet: `sharedHttpClient()` gives
+  null. `ProxyP2PEngine` gives the player the real URL.
 - **`tools/node-peer` can end on Node 26.** On Node 26.14.0, a run on BBB live
   ended after about 25 s with an unhandled `error` event of Node's own HTTP/2
   client (`InformationalError: socket idle timeout`, `UND_ERR_INFO`, from

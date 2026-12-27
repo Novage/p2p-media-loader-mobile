@@ -143,9 +143,9 @@ platform's network clients"). Update them as one group.
    `incoming`, `outgoing`, `closeReason`; Ktor's `OkHttpWebsocketSession`
    turns the frames into OkHttp's calls), the configuration of both engines
    (`SharedHttpClient.*.kt`), and the Kotlin version it needs. For the Darwin
-   engine, also `KtorNSURLSessionDelegate`: our `HeaderCheck` gives it each call
+   engine, also `KtorNSURLSessionDelegate`: our `ResponseCheck` gives it each call
    that it implements, so a new one needs a new line there. When Ktor no longer
-   ends the app at a wrong header, `HeaderCheck` can go. The local server
+   ends the app at a wrong response, `ResponseCheck` can go. The local server
    (`proxy/`) uses two more of Ktor's modules: `ktor-http-cio` (`parseRequest`)
    and `ktor-network` (the sockets). Its parser is not made for an app's use, so
    read its changes. The tests' server (`testing/`) uses both, and

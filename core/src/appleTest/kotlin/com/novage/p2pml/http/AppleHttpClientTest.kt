@@ -14,19 +14,21 @@ import kotlinx.io.IOException
 
 // What differs in Apple's client. The rest of its rules are in HttpBridgeTest and WsBridgeTest.
 class AppleHttpClientTest {
-    // Without the check of the headers, the whole process ends here.
+    // Without the check of the response, the whole process ends here.
     @Test
-    fun aHeaderThatKtorRefusesFailsOnlyTheRequest() {
+    fun aResponseThatKtorRefusesFailsOnlyTheRequest() {
         val server = TestServer {
             when (request.path) {
                 "/name" -> respond("x", headers = listOf("X Odd" to "1"))
                 "/value" -> respond("x", headers = listOf("X-Odd" to "a\u0001b"))
+                // Its response is not one of HTTP: it has no status.
+                "/data" -> respond(status = FOUND, headers = listOf("Location" to "data:,x"))
                 else -> respond("fine")
             }
         }
         server.use {
             runBlocking {
-                for (path in listOf("/name", "/value")) {
+                for (path in listOf("/name", "/value", "/data")) {
                     assertFailsWith<IOException>(path) { SharedHttpClient.client.get(it.url(path)) }
                 }
                 assertEquals("fine", SharedHttpClient.client.get(it.url("/")).bodyAsText())
@@ -47,5 +49,9 @@ class AppleHttpClientTest {
                     assertNull(response.contentLength())
                 }
             }
+    }
+
+    private companion object {
+        const val FOUND = 302
     }
 }

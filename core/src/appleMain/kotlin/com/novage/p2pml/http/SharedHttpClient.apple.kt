@@ -49,19 +49,20 @@ internal actual fun platformHttpClient(
                 }
             val delegate = KtorNSURLSessionDelegate()
             usePreconfiguredSession(
-                NSURLSession.sessionWithConfiguration(configuration, HeaderCheck(delegate), null),
+                NSURLSession.sessionWithConfiguration(configuration, ResponseCheck(delegate), null),
                 delegate,
             )
         }
     }
 
 /**
- * Ktor's delegate, after a check of each response's headers. A header that Ktor refuses, such as a
- * name with a space, makes its delegate throw, and an exception in a call from Apple's code ends
- * the app. With the check, only the request fails. A call that is not here has the system's
- * default, as with Ktor's own delegate: an authentication challenge.
+ * Ktor's delegate, after a check of each response. A header that Ktor refuses, such as a name with
+ * a space, and a response that is not HTTP, after a redirect to `data:` or `file:`, make its
+ * delegate throw, and an exception in a call from Apple's code ends the app. With the check, only
+ * the request fails. A call that is not here has the system's default, as with Ktor's own delegate:
+ * an authentication challenge.
  */
-private class HeaderCheck(private val ktor: KtorNSURLSessionDelegate) :
+private class ResponseCheck(private val ktor: KtorNSURLSessionDelegate) :
     NSObject(), NSURLSessionDataDelegateProtocol, NSURLSessionWebSocketDelegateProtocol {
     override fun URLSession(
         session: NSURLSession,
@@ -69,9 +70,9 @@ private class HeaderCheck(private val ktor: KtorNSURLSessionDelegate) :
         didReceiveResponse: NSURLResponse,
         completionHandler: (NSURLSessionResponseDisposition) -> Unit,
     ) {
-        val headers = (didReceiveResponse as? NSHTTPURLResponse)?.allHeaderFields.orEmpty()
+        val headers = (didReceiveResponse as? NSHTTPURLResponse)?.allHeaderFields
         val isValid = runCatching {
-            for ((name, value) in headers) {
+            for ((name, value) in requireNotNull(headers)) {
                 HttpHeaders.checkHeaderName(name as String)
                 HttpHeaders.checkHeaderValue(value as String)
             }
@@ -92,14 +93,20 @@ private class HeaderCheck(private val ktor: KtorNSURLSessionDelegate) :
         didCompleteWithError: NSError?,
     ) = ktor.URLSession(session, task = task, didCompleteWithError = didCompleteWithError)
 
-    // Ktor follows the redirects itself.
     override fun URLSession(
         session: NSURLSession,
         task: NSURLSessionTask,
         willPerformHTTPRedirection: NSHTTPURLResponse,
         newRequest: NSURLRequest,
         completionHandler: (NSURLRequest?) -> Unit,
-    ) = completionHandler(null)
+    ) =
+        ktor.URLSession(
+            session,
+            task = task,
+            willPerformHTTPRedirection = willPerformHTTPRedirection,
+            newRequest = newRequest,
+            completionHandler = completionHandler,
+        )
 
     override fun URLSession(
         session: NSURLSession,

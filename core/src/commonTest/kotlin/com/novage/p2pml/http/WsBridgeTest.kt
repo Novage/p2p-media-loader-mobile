@@ -28,14 +28,13 @@ class WsBridgeTest {
     // A client of a test's own, in place of the shared one; stop() closes it.
     private var ownClient: HttpClient? = null
 
-    private val bridge by lazy {
+    private val bridge =
         WsBridge(
             { ownClient ?: SharedHttpClient.client },
             "test-agent",
             events,
             onEngine = { engineThread.execute(it) },
         )
-    }
 
     @AfterTest
     fun stop() {

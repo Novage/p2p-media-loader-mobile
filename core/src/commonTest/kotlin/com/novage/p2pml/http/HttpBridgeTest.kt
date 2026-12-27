@@ -3,6 +3,7 @@ package com.novage.p2pml.http
 import com.novage.p2pml.testing.Exchange
 import com.novage.p2pml.testing.TestQueue
 import com.novage.p2pml.testing.TestServer
+import io.ktor.client.HttpClient
 import kotlin.concurrent.Volatile
 import kotlin.test.AfterTest
 import kotlin.test.Test
@@ -22,11 +23,12 @@ class HttpBridgeTest {
     private val engineThread = EventThread()
     private val events = RecordedEvents()
 
-    private var client = SharedHttpClient.client
+    // A client of a test's own, in place of the shared one; stop() closes it.
+    private var ownClient: HttpClient? = null
 
     private val bridge =
         HttpBridge(
-            { client },
+            { ownClient ?: SharedHttpClient.client },
             events,
             onEngine = { engineThread.execute(it) },
         )
@@ -34,6 +36,7 @@ class HttpBridgeTest {
     @AfterTest
     fun stop() {
         bridge.close()
+        ownClient?.close()
         engineThread.close()
         server.close()
     }
@@ -138,11 +141,10 @@ class HttpBridgeTest {
 
     @Test
     fun aRequestWithNoBytesFailsAfterTheReadTimeout() {
-        client = newHttpClient(SHORT_TIMEOUT)
+        ownClient = newHttpClient(SHORT_TIMEOUT)
         answer = { awaitCancellation() }
         start(server.url("/silent"))
         assertEquals(listOf("fail"), events.all())
-        client.close()
     }
 
     @Test

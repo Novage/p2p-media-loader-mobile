@@ -124,10 +124,9 @@ internal class WsBridge(
         }
         val reason = end ?: return
         val code = reason.code.toInt()
-        // No close frame has this code: on Apple platforms, Ktor gives it for a connection that
-        // ended
-        // without one. A refused close would leave the socket open in JS for good: then a failed
-        // close.
+        // No close frame has the code 1006: Ktor gives it, on Apple platforms, for a connection
+        // that ended without one. And a close that the engine refuses would leave the socket open
+        // in JS for good. Both are a failed close.
         if (
             code == ABNORMAL ||
                 !events.close(id, code, reason.message.encodeToByteArray(), true, false)
