@@ -120,11 +120,12 @@ class AVPlayerAdapterTest {
     @Test
     fun aChangeOfTheDelayDoesNotMoveThePlayer() {
         val item = play("$base/live.m3u8")
-        adapter.setLiveDelay(delay(16.0))
-        adapter.setLiveDelay(delay(20.0))
         waitUntil("plays") { adapter.playbackState().rate == 1.0 }
-        assertEquals(16.0, item.offset, NEAR)
-        assertEquals(12.0, item.preferredForwardBufferDuration)
+        // The same as AVPlayer recommends, as for a playlist that starts with 3 segments.
+        adapter.setLiveDelay(delay(12.0))
+        adapter.setLiveDelay(delay(20.0))
+        assertEquals(12.0, item.offset, NEAR)
+        assertEquals(8.0, item.preferredForwardBufferDuration)
     }
 
     @Test
