@@ -126,7 +126,9 @@ if ("macosArm64" in appleTargets) {
             commandLine(
                 "sh",
                 "-euc",
-                "swiftc -swift-version 5 -warnings-as-errors -parse-as-library " +
+                // The types of Ktor come with a declaration that has no @InternalP2pmlApi.
+                "if grep -m 1 Ktor \"\$1\"/*.framework/Headers/*.h; then exit 1; fi; " +
+                    "swiftc -swift-version 5 -warnings-as-errors -parse-as-library " +
                     "-target arm64-apple-macos12.0 -F \"\$1\" -framework P2PMediaLoader " +
                     "-Xlinker -rpath -Xlinker \"\$1\" -o \"\$2\" \"\$3\"/*.swift && \"\$2\"",
                 "swiftTest",
