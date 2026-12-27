@@ -24,6 +24,31 @@ val ndkHost =
 
 extra.set("ndkHost", ndkHost)
 
+// The Apple targets that this computer can build: none on Linux and Windows, macOS where Kotlin
+// finds an Xcode (or tools/no-xcode, see the README), and iOS where Xcode has its SDK.
+fun xcrun(vararg arguments: String): Boolean =
+    providers
+        .exec {
+            commandLine("xcrun", *arguments)
+            isIgnoreExitValue = true
+        }
+        .result
+        .get()
+        .exitValue == 0
+
+val appleTargets = buildList {
+    if (System.getProperty("os.name").startsWith("Mac")) {
+        if (xcrun("--find", "xcodebuild")) add("macosArm64")
+        else logger.warn("No Xcode: this build has no Apple targets. See README.md, \"Build\".")
+        if (xcrun("--sdk", "iphoneos", "--show-sdk-path")) {
+            add("iosArm64")
+            add("iosSimulatorArm64")
+        }
+    }
+}
+
+extra.set("appleTargets", appleTargets)
+
 // One formatter for every Kotlin and Gradle file: ktfmt leaves no style to
 // choose, so code from any author comes out the same.
 spotless {

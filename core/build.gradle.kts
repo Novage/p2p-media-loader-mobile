@@ -1,4 +1,5 @@
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
+import org.jetbrains.kotlin.gradle.plugin.mpp.KotlinNativeTarget
 
 plugins {
     alias(libs.plugins.detekt)
@@ -7,6 +8,9 @@ plugins {
     // The KMP Android library plugin registers no lint task of its own.
     alias(libs.plugins.android.lint)
 }
+
+// The Apple targets that this computer can build (the root build file).
+val appleTargets = rootProject.extra["appleTargets"] as List<*>
 
 kotlin {
     // Public API only where it says so: the library goes to Maven Central and
@@ -49,9 +53,24 @@ kotlin {
         }
     }
 
-    // iOS: its compilation, on any computer, fails on common code that uses Android or Java.
-    iosArm64()
-    iosSimulatorArm64()
+    if ("macosArm64" in appleTargets) macosArm64()
+    if ("iosArm64" in appleTargets) iosArm64()
+    if ("iosSimulatorArm64" in appleTargets) iosSimulatorArm64()
+
+    // The C engine (native/), built for each target.
+    targets.withType<KotlinNativeTarget>().configureEach {
+        val library = project(":native").layout.buildDirectory.file("apple/$name/libp2pml.a").get()
+        val buildTask = ":native:appleNativeBuild_$name"
+        val interop =
+            compilations.getByName("main").cinterops.create("p2pml") {
+                includeDirs(rootDir.resolve("native/src"), rootDir.resolve("native/.deps/quickjs"))
+                extraOpts("-libraryPath", library.asFile.parent)
+            }
+        tasks.named(interop.interopProcessingTaskName) {
+            dependsOn(buildTask)
+            inputs.file(library).withPathSensitivity(PathSensitivity.NONE)
+        }
+    }
 
     sourceSets {
         commonMain.dependencies {
@@ -64,7 +83,10 @@ kotlin {
             implementation(project(":native"))
             implementation(libs.ktor.client.okhttp)
         }
-        commonTest.dependencies { implementation(kotlin("test")) }
+        commonTest.dependencies {
+            implementation(kotlin("test"))
+            implementation(libs.ktor.network)
+        }
         getByName("androidHostTest").dependencies {
             implementation(libs.okhttp.mockwebserver3)
         }
@@ -85,13 +107,7 @@ detekt {
 // found" is about the expect and actual declarations, which detekt sees in one module.
 tasks.named("check") {
     dependsOn("detektMainAndroid", "detektHostTestAndroid", "detektDeviceTestAndroid")
-    dependsOn("compileTestKotlinIosArm64", "compileTestKotlinIosSimulatorArm64")
 }
-
-// The tests on the simulator need Xcode, and iOS has no engine to test yet (KNOWN-ISSUES.md).
-val simulatorTestTasks = setOf("linkDebugTestIosSimulatorArm64", "iosSimulatorArm64Test")
-
-tasks.matching { it.name in simulatorTestTasks }.configureEach { enabled = false }
 
 // The JVM host tests load the native library from :native's host build.
 val hostNativeDir = project(":native").layout.buildDirectory.dir("host").get()

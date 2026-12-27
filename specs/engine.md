@@ -33,7 +33,12 @@ The engine is plain C, so that iOS calls the same code through cinterop, and
 native libraries such as libdatachannel call it with no JNI. The C code,
 QuickJS, Ada and libdatachannel make one shared library, `libp2pml.so`. Ada
 and libdatachannel are C++: the library links libc++ statically on Android,
-and exports only the JNI functions.
+and exports only the JNI functions. For iOS and macOS, the same sources without
+the JNI glue make one static library, `libp2pml.a`, which Kotlin/Native puts
+into its own (`core/src/nativeInterop/cinterop/p2pml.def`). Each API that the
+engine uses is on both systems, so one source set, `appleMain`, serves them, and
+macOS is a place to develop and test for iOS, not a platform of the library
+([scope.md](scope.md)).
 
 The external sources are downloaded at build time, not kept in the
 repository: QuickJS, Ada, and the WebRTC library (see "The WebRTC

@@ -81,8 +81,13 @@ its own, tested with web peers in the same swarm.
     yet (see KNOWN-ISSUES.md). Fix a finding; suppress one only where the
     code is deliberate, with the reason next to it.
   - CI (`.github/workflows/build.yml`) runs the same `./gradlew build` on
-    Linux for each push and pull request to `next`; it does not run the
-    device test or the `tools/node-peer` checks.
+    Linux for each push and pull request to `next`, and on a Mac the tests on
+    macOS and in the iOS simulator; it does not run the device test or the
+    `tools/node-peer` checks.
+  - On a Mac without Xcode, put `tools/no-xcode` in `PATH` (README.md,
+    "Build"), so that the build also tests the library on macOS. Without it,
+    the build is for Android only, and does not see common code that uses
+    Android or Java. iOS is then compiled only by CI: say so in the report.
   - For a change to `native/` or to the engine: also
     `./gradlew :core:connectedAndroidDeviceTest` on a connected device.
     For a change to `media3/` or to `Core`: also
@@ -100,9 +105,11 @@ its own, tested with web peers in the same swarm.
     `tools/node-peer/node_modules/.bin/prettier --check --ignore-unknown <files>`.
 - **Kotlin goes in `commonMain`.** The library is for Android and iOS. A
   platform source set holds only what needs the platform, such as JNI, the
-  logs or the HTTP engine; a plan names each such file and its reason. The
-  build compiles `:core` for iOS, so common code that uses Android or Java
-  fails it. `:media3` is Android only, as Media3 is.
+  logs or the HTTP engine; a plan names each such file and its reason. What
+  iOS and macOS share is in `appleMain`, and `iosMain` holds only what macOS
+  does not have: macOS is where the library for iOS is developed and tested.
+  Tests go in `commonTest` in the same way. `:media3` is Android only, as
+  Media3 is.
 - **Known issues go in [`KNOWN-ISSUES.md`](KNOWN-ISSUES.md)**: an issue found
   and not fixed gets an entry; a fix removes its entry.
 - Match the surrounding code's style, comment density and naming. Comments

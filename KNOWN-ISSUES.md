@@ -46,14 +46,13 @@ that describes the behaviour, not here.
   one `NoClassDefFoundError`. `Core` then has no core: the player loads every
   request itself and plays without P2P (specs/api.md).
 - **No engine on iOS.** `Core` compiles for iOS, but it has no engine there
-  (`newCoreEngine()` gives null): it loads nothing, and a player plays
-  without P2P. `JsEngine`, the Kotlin side of the engine, is in `androidMain`
-  with its JNI calls. A fix calls the same C code through cinterop, moves what
-  both platforms share of `JsEngine` to `commonMain`, and gives Ktor its Darwin
-  engine. The local server is common code, and does not run there for the same
-  reason: it has no HTTP client, and no check of who connects (TODO.md).
-  `ProxyP2PEngine` gives the player the real URL. The build compiles the common
-  code for iOS and runs no test there: the tests need Xcode.
+  (`newCoreEngine()` gives null): it loads nothing, and a player plays without
+  P2P. `JsEngine`, the Kotlin side of the engine, is in `androidMain` with its
+  JNI calls. A fix calls the C code, which the library for iOS already has,
+  through cinterop, moves what both platforms share of `JsEngine` to
+  `commonMain`, and gives Ktor its Darwin engine. The local server is common
+  code, and does not run there for the same reason: it has no HTTP client.
+  `ProxyP2PEngine` gives the player the real URL.
 - **`tools/node-peer` can end on Node 26.** On Node 26.14.0, a run on BBB live
   ended after about 25 s with an unhandled `error` event of Node's own HTTP/2
   client (`InformationalError: socket idle timeout`, `UND_ERR_INFO`, from

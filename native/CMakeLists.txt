@@ -1,7 +1,8 @@
 # libp2pml: QuickJS and the engine. The Android build (AGP's externalNativeBuild)
 # makes the shared library for each ABI. The host build (P2PML_HOST, from the
 # Gradle task hostNativeBuild) makes the same library for the JVM host tests,
-# and the C tests with sanitizers.
+# and the C tests with sanitizers. The Apple build (P2PML_APPLE, from the Gradle
+# tasks appleNativeBuild*) makes a static library for Kotlin/Native.
 
 # 3.25: add_subdirectory(... SYSTEM).
 cmake_minimum_required(VERSION 3.25)
@@ -15,6 +16,7 @@ set(CMAKE_C_EXTENSIONS ON)
 set(CMAKE_C_VISIBILITY_PRESET hidden)
 
 option(P2PML_HOST "Build for the host: the JNI library for JVM tests and the C tests" OFF)
+option(P2PML_APPLE "Build only the static library for Kotlin/Native on Apple platforms" OFF)
 option(P2PML_RTC_TEST "Build rtc_test also for Android, to run it on a device" OFF)
 set(P2PML_CLANG_TIDY "" CACHE FILEPATH "clang-tidy to run on our sources, every finding an error")
 
@@ -187,6 +189,24 @@ add_ada(ada)
 # Android debug build; a failed check aborts the process. Only the C tests
 # keep them (ada_sanitized).
 target_compile_definitions(ada PRIVATE ADA_DEVELOPMENT_CHECKS=0)
+
+if(P2PML_APPLE)
+  add_library(p2pml_engine STATIC ${ENGINE_SOURCES} src/peer.c)
+  target_include_directories(p2pml_engine PRIVATE src)
+  target_link_libraries(p2pml_engine PRIVATE quickjs ada datachannel-static)
+  use_our_checks(p2pml_engine)
+  # One archive with all of them: Kotlin's cinterop puts it in the klib. By its
+  # path, because GNU's libtool can come first in PATH.
+  set(PARTS p2pml_engine quickjs ada datachannel-static juice-static usrsctp
+    mbedtls mbedx509 mbedcrypto everest p256m)
+  list(TRANSFORM PARTS REPLACE "(.+)" "$<TARGET_FILE:\\1>" OUTPUT_VARIABLE PART_FILES)
+  add_custom_command(OUTPUT ${CMAKE_BINARY_DIR}/libp2pml.a
+    COMMAND /usr/bin/libtool -static -no_warning_for_no_symbols
+      -o ${CMAKE_BINARY_DIR}/libp2pml.a ${PART_FILES}
+    DEPENDS ${PARTS})
+  add_custom_target(p2pml_archive ALL DEPENDS ${CMAKE_BINARY_DIR}/libp2pml.a)
+  return()
+endif()
 
 add_library(p2pml SHARED ${ENGINE_SOURCES} src/peer.c src/jni.c)
 target_include_directories(p2pml PRIVATE src)

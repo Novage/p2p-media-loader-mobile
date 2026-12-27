@@ -4,6 +4,9 @@ android-compileSdk = "37"
 android-targetSdk = "36"
 # What an app that uses the library must compile against (aar-metadata).
 android-minCompileSdk = "37"
+# The lowest that Kotlin 2.4 supports.
+ios-min = "15.0"
+macos-min = "12.0"
 agp = "9.5.3"
 kotlin = "2.4.21"
 media3 = "1.11.1"

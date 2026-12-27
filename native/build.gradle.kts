@@ -135,6 +135,62 @@ abstract class HostNativeTest : DefaultTask() {
     }
 }
 
+/**
+ * Builds the engine and what it needs as one static library, for the Kotlin/Native target [sdk] and
+ * [minVersion] (see CMakeLists.txt, P2PML_APPLE).
+ */
+abstract class AppleNativeBuild : DefaultTask() {
+    @get:Inject abstract val exec: ExecOperations
+
+    @get:InputFiles
+    @get:PathSensitive(PathSensitivity.RELATIVE)
+    abstract val sources: ConfigurableFileCollection
+
+    @get:Internal abstract val sourceDir: DirectoryProperty
+
+    @get:Internal abstract val cmakeBin: DirectoryProperty
+
+    // Its path names the CMake version, so a new version builds again.
+    @get:Input
+    val cmakePath: String
+        get() = cmakeBin.get().asFile.path
+
+    @get:Input abstract val sdk: Property<String>
+
+    @get:Input abstract val minVersion: Property<String>
+
+    @get:LocalState abstract val buildDir: DirectoryProperty
+
+    @get:OutputFile abstract val library: RegularFileProperty
+
+    @TaskAction
+    fun build() {
+        val cmake = cmakeBin.file("cmake").get().asFile.path
+        val out = buildDir.get().asFile.path
+        exec.exec {
+            commandLine(
+                cmake,
+                "-S",
+                sourceDir.get().asFile.path,
+                "-B",
+                out,
+                "-G",
+                "Ninja",
+                "-DCMAKE_MAKE_PROGRAM=${cmakeBin.file("ninja").get().asFile.path}",
+                // As the Android release: optimized, with the symbols for a crash report.
+                "-DCMAKE_BUILD_TYPE=RelWithDebInfo",
+                "-DP2PML_APPLE=ON",
+                // CMake's own default on a Mac, where its name would mean a cross-compilation.
+                *(if (sdk.get() == "macosx") arrayOf() else arrayOf("-DCMAKE_SYSTEM_NAME=iOS")),
+                "-DCMAKE_OSX_SYSROOT=${sdk.get()}",
+                "-DCMAKE_OSX_ARCHITECTURES=arm64",
+                "-DCMAKE_OSX_DEPLOYMENT_TARGET=${minVersion.get()}",
+            )
+        }
+        exec.exec { commandLine(cmake, "--build", out) }
+    }
+}
+
 // The npm packages whose files CMakeLists.txt embeds, the web core's bundle and xmldom's files: at
 // the versions and the sha512 that package-lock.json pins. All of node_modules is the output, so
 // CMakeLists.txt alone lists the files.
@@ -200,3 +256,25 @@ val hostNativeTest =
     }
 
 tasks.named("check") { dependsOn(hostNativeTest) }
+
+// For the Kotlin/Native targets of :core, by the target's name.
+val appleSdks =
+    mapOf(
+        "macosArm64" to ("macosx" to libs.versions.macos.min.get()),
+        "iosArm64" to ("iphoneos" to libs.versions.ios.min.get()),
+        "iosSimulatorArm64" to ("iphonesimulator" to libs.versions.ios.min.get()),
+    )
+
+for (target in rootProject.extra["appleTargets"] as List<*>) {
+    val (appleSdk, appleMin) = appleSdks.getValue(target.toString())
+    tasks.register<AppleNativeBuild>("appleNativeBuild_$target") {
+        sources.from("CMakeLists.txt", "cmake", "src", npmCi)
+        dependsOn(fetchNativeDeps)
+        sourceDir = layout.projectDirectory
+        cmakeBin = sdkCmakeBin
+        this.sdk = appleSdk
+        minVersion = appleMin
+        buildDir = layout.buildDirectory.dir("apple/$target")
+        library = buildDir.file("libp2pml.a")
+    }
+}

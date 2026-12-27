@@ -8,6 +8,8 @@ plugins {
     alias(libs.plugins.android.lint)
 }
 
+val appleTargets = rootProject.extra["appleTargets"] as List<*>
+
 // The local server, for a player that plays a URL (specs/local-server.md).
 // Its settings are :core's, whose comments say why.
 kotlin {
@@ -40,8 +42,9 @@ kotlin {
         }
     }
 
-    iosArm64()
-    iosSimulatorArm64()
+    if ("macosArm64" in appleTargets) macosArm64()
+    if ("iosArm64" in appleTargets) iosArm64()
+    if ("iosSimulatorArm64" in appleTargets) iosSimulatorArm64()
 
     sourceSets {
         commonMain.dependencies {
@@ -75,13 +78,7 @@ detekt {
 
 tasks.named("check") {
     dependsOn("detektMainAndroid", "detektHostTestAndroid", "detektDeviceTestAndroid")
-    dependsOn("compileTestKotlinIosArm64", "compileTestKotlinIosSimulatorArm64")
 }
-
-// The tests on the simulator need Xcode.
-val simulatorTestTasks = setOf("linkDebugTestIosSimulatorArm64", "iosSimulatorArm64Test")
-
-tasks.matching { it.name in simulatorTestTasks }.configureEach { enabled = false }
 
 // The host tests load :core's native library from :native's host build.
 val hostNativeDir = project(":native").layout.buildDirectory.dir("host").get()
