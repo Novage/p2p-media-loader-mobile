@@ -498,13 +498,13 @@ file too, and gets a 200. The response to another range is a 206, with `*` in it
 `Content-Range` for the size of the file, which the core does not know. When the
 core does not know the segment, the origin answers the request.
 
-**A fault of the core costs P2P, and not the playback.** The headers are out when
-the core fails to load a segment ("Bandwidth"), so the server requests it from
-the origin and sends these bytes as the body. This request asks for no compressed
-body, because the headers did not name one. When the origin does not have it
-either, the body breaks off. The player requests the segment again, as after a
-fault of the network, and that request goes to the origin alone: the player gets
-its status, such as a 404, or its redirect.
+**A fault of the core costs P2P, and not the playback.** The headers are out
+when the core fails to load a segment ("Bandwidth"), so the server requests it
+from the origin and sends these bytes as the body. The player gets them
+uncompressed, because the headers named no compression. When the origin does not
+have it either, the body breaks off. The player requests the segment again, as
+after a fault of the network, and that request goes to the origin alone: the
+player gets its status, such as a 404, or its redirect.
 
 ### The swarm ID
 

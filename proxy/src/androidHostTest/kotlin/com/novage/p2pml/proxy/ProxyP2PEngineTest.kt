@@ -9,6 +9,7 @@ import com.novage.p2pml.core.HttpRequestSetup
 import com.novage.p2pml.core.LiveDelay
 import com.novage.p2pml.core.PlaybackState
 import java.io.IOException
+import java.lang.ref.WeakReference
 import java.net.HttpURLConnection
 import java.net.InetSocketAddress
 import java.net.Proxy
@@ -29,6 +30,7 @@ import kotlin.test.assertFailsWith
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import kotlin.test.fail
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
@@ -300,6 +302,23 @@ class ProxyP2PEngineTest {
         awaitClosed(URL(second.localUrl).port)
         states.clear()
         assertNull(states.poll(1500, TimeUnit.MILLISECONDS), "the adapter of a closed stream")
+    }
+
+    @Test
+    fun theEngineKeepsNoPlayerOfAClosedStream() {
+        // A function of its own, so that no variable here holds the adapter.
+        fun openAndClose(): WeakReference<PlayerAdapter> {
+            val own = PlayerAdapter { PlaybackState(buffer, 1.0) }
+            engine.openStream("$base/master.m3u8", own).close()
+            return WeakReference(own)
+        }
+        val player = openAndClose()
+        repeat(50) {
+            if (player.get() == null) return
+            System.gc()
+            Thread.sleep(20)
+        }
+        fail("the engine holds the adapter")
     }
 
     @Test

@@ -93,6 +93,10 @@ that describes the behaviour, not here.
   again, and the core's download goes on. On a phone with one peer, 1080p and a
   fast network, each wait was below 0.6 s. An app sets a longer timeout where its
   player has one (`DefaultHttpDataSource.Factory.setReadTimeoutMs`).
+- **A network change can stop a stream of the local server.** When the device
+  moves to a network whose proxy also takes the requests to `127.0.0.1`, the
+  player's next connection goes to that proxy. The app opens the stream again,
+  and the player then gets the real URL (specs/local-server.md).
 - **A player that loads two segments of one type at once costs traffic with the
   local server.** The core has one load for each stream type, and a new one ends
   the open one. The server then loads the first segment from the origin again.
@@ -222,12 +226,11 @@ that describes the behaviour, not here.
   keeps and gives an MPD only after Media3 accepts it.
 - **The embedded core does not read HLS delta updates.** The Media3 engine
   lets Media3 ask for them (specs/api.md, "Media3"), but the embedded core
-  (5.1.0) reads one (`EXT-X-SKIP`) as a whole playlist and numbers
-  its segments wrongly. The local server too passes the player's request for one
-  (`_HLS_skip`) to the origin, and the answer to the core. On a live stream whose
-  server offers delta updates,
-  peers can then get wrong segments from each other. The fix is in the web
-  project
+  (5.1.0) reads one (`EXT-X-SKIP`) as a whole playlist and numbers its
+  segments wrongly. The local server too passes the player's request for one
+  (`_HLS_skip`) to the origin, and the answer to the core. On a live stream
+  whose server offers delta updates, peers can then get wrong segments from
+  each other. The fix is in the web project
   ([Novage/p2p-media-loader#597](https://github.com/Novage/p2p-media-loader/pull/597));
   this entry goes when the embedded core has it.
 - **A delta update can give live byte-range segments wrong ranges.** An
@@ -262,14 +265,16 @@ that describes the behaviour, not here.
   summary of deprecations instead. Set the mode to `fail` in
   `gradle.properties` once releases of both stop the call.
 - **Ktor can change a request's URL.** `fetch`, `WebSocket` and the local
-  server give Ktor the URL as the WHATWG parser writes it, and Ktor parses it again before OkHttp
-  sends it: a repeated query name is regrouped (`?a=1&b=2&a=3` goes out as
-  `?a=1&a=3&b=2`), an empty pair is dropped (`?x=1&&y=2`, `?=x&k`), and OkHttp
-  encodes `|` and `^` in a path. A URL that a CDN signed over its exact text,
-  or a cache key that uses it, can then fail where a browser succeeds. A fix
-  that sent the exact URL through an OkHttp interceptor needed OkHttp to
-  follow the redirects, which blocked those from http to https; it was
-  removed. See specs/engine.md, "The platform's network clients".
+  server give Ktor the URL as the WHATWG parser writes it, and Ktor parses it
+  again before OkHttp sends it: a repeated query name is regrouped
+  (`?a=1&b=2&a=3` goes out as `?a=1&a=3&b=2`), an empty pair is dropped
+  (`?x=1&&y=2`, `?=x&k`), and OkHttp encodes `|` and `^` in a path. A URL that
+  a CDN signed over its exact text, or a cache key that uses it, can then fail
+  where a browser succeeds. Ktor refuses a query with a `%` that is no correct
+  escape (`?b=50%`): the request fails, and the local server gives the player
+  a 502. A fix that sent the exact URL through an OkHttp interceptor needed
+  OkHttp to follow the redirects, which blocked those from http to https; it
+  was removed. See specs/engine.md, "The platform's network clients".
 - **Some request headers make a fetch fail.** OkHttp refuses a header value
   with a character above U+007F, which `Headers` accepts up to U+00FF, and
   Ktor refuses the headers that it sets itself: `Content-Length`,
