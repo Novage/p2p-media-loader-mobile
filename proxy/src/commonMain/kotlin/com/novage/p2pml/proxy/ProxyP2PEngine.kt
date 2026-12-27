@@ -198,5 +198,6 @@ internal constructor(
             session = null
         }
         core.close()
+        setup = null
     }
 }

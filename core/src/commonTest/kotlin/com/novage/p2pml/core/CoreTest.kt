@@ -831,6 +831,18 @@ class CoreTest {
     }
 
     @Test
+    fun aClosedCoreHasNoFunctions() {
+        val setup = HttpRequestSetup { null }
+        withCore(testConfig().apply { httpRequestSetup = setup }) { closed ->
+            closed.close()
+            // It would get the number of the first one.
+            closed.applyDynamicConfig(DynamicCoreConfig().apply { httpRequestSetup = setup })
+            val main = assertNotNull(runBlocking { closed.getConfig() }.mainStream)
+            assertEquals(null, main.httpRequestSetup)
+        }
+    }
+
+    @Test
     fun withNoNativeLibraryTheCoreLoadsNothing() {
         val config =
             testConfig().apply {

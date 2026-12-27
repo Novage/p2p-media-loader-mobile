@@ -40,13 +40,15 @@ import kotlinx.coroutines.runBlocking
  */
 internal class StreamSession(
     private val core: Core,
-    private val adapter: PlayerAdapter,
+    adapter: PlayerAdapter,
     caller: CoroutineDispatcher,
 ) : StreamCore, AutoCloseable {
     // The player's state, and when it was so.
     private class Playback(val state: PlaybackState, val since: TimeMark)
 
     private val scope = CoroutineScope(SupervisorJob() + caller)
+    // Null after close: the app can keep the closed stream.
+    @Volatile private var adapter: PlayerAdapter? = adapter
     @Volatile private var playback: Playback? = null
     // The core's last bandwidth of the main stream, in bits per second; 0 before it has one.
     @Volatile private var bandwidth = 0.0
@@ -81,6 +83,7 @@ internal class StreamSession(
             core.destroy()
         }
         scope.cancel()
+        adapter = null
         server?.close()
     }
 
@@ -98,7 +101,7 @@ internal class StreamSession(
     // What the app's adapter throws would end the app here.
     private fun <T> ofAdapter(call: PlayerAdapter.() -> T): T? =
         try {
-            adapter.call()
+            adapter?.call()
         } catch (@Suppress("TooGenericExceptionCaught") e: Throwable) {
             core.warn("The player adapter failed: $e")
             null

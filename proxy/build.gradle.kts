@@ -129,8 +129,12 @@ if ("macosArm64" in appleTargets) {
                 "-c",
                 // The types of other libraries come with a declaration that has no
                 // @InternalP2pmlApi.
+                // The mode of a new app in Xcode: Swift 6 then ends the app when a closure of the
+                // main
+                // actor runs on another thread.
                 "! grep -m 1 -E 'Ktor|Kotlinx' \"\$1\"/*.framework/Headers/*.h && " +
-                    "swiftc -swift-version 5 -warnings-as-errors -parse-as-library " +
+                    "swiftc -swift-version 6 -default-isolation MainActor " +
+                    "-warnings-as-errors -parse-as-library " +
                     "-target arm64-apple-macos${libs.versions.macos.min.get()} " +
                     "-F \"\$1\" -framework P2PMediaLoader " +
                     "-Xlinker -rpath -Xlinker \"\$1\" -o \"\$2\" \"\$3\"/*.swift && \"\$2\"",

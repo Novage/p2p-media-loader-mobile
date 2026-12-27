@@ -5,6 +5,7 @@ import kotlinx.atomicfu.locks.synchronized
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 
 /**
@@ -29,6 +30,7 @@ internal class EventHub(
 
     fun <T> add(event: CoreEvent<T>, listener: CoreEventListener<T>) {
         synchronized(lock) {
+            if (!scope.isActive) return
             val all = listeners[event.name]?.all.orEmpty()
             listeners[event.name] = Listeners(event, all + listener)
             if (all.isEmpty()) subscribe(event.name, true)
@@ -78,8 +80,13 @@ internal class EventHub(
             null
         }
 
-    /** Drops the events whose delivery has not started. A listener that runs ends as usual. */
+    /**
+     * Drops the events whose delivery has not started, and the listeners: one in Swift can hold the
+     * core's owner, and Kotlin's garbage collector does not see such a cycle. A listener that runs
+     * ends as usual.
+     */
     fun close() {
         scope.cancel()
+        synchronized(lock) { listeners.clear() }
     }
 }

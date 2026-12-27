@@ -4,11 +4,11 @@ import Foundation
 // Swift does not know that Kotlin's classes are safe on each thread.
 @preconcurrency import P2PMediaLoader
 
-func check(_ condition: Bool, _ what: String) {
+nonisolated func check(_ condition: Bool, _ what: String) {
     guard condition else { fatalError("Not true: \(what)") }
 }
 
-let manifestUrl = "https://a.example/media.m3u8"
+nonisolated let manifestUrl = "https://a.example/media.m3u8"
 let playlist = """
     #EXTM3U
     #EXT-X-TARGETDURATION:4
@@ -17,22 +17,51 @@ let playlist = """
     #EXT-X-ENDLIST
     """
 
-final class NamedSwarm: SwarmIdFunction {
+// The core calls it on a thread of its own.
+nonisolated final class NamedSwarm: SwarmIdFunction {
     func swarmId(context: SwarmIdContext) -> String { "swarm of \(context.manifestUrl)" }
 }
 
-final class NoPlayer: PlayerAdapter {
+nonisolated final class NoPlayer: PlayerAdapter {
     func playbackState() -> PlaybackState { PlaybackState(bufferAhead: 0, rate: 0) }
     func setLiveDelay(delay: LiveDelay) {}
 }
 
+/// A part of an app that owns its engine, and that the engine calls in each way.
+final class Owner: PlayerAdapter {
+    private let engine: ProxyP2PEngine
+    private var stream: ProxyStream?
+
+    init() throws {
+        let setup = Setup()
+        let config = CoreConfig()
+        config.httpRequestSetup = setup
+        engine = try ProxyP2PEngine(config: ProxyP2PEngineConfig(core: config))
+        setup.owner = self
+        engine.addEventListener(
+            listener: EventListener(event: CoreEventOnPeerConnect.shared) { @Sendable _ in
+                _ = self
+            })
+        stream = try engine.openStream(manifestUrl: manifestUrl, adapter: self)
+    }
+
+    func playbackState() -> PlaybackState { PlaybackState(bufferAhead: 0, rate: 0) }
+    func setLiveDelay(delay: LiveDelay) {}
+    func close() { engine.close() }
+}
+
+nonisolated final class Setup: HttpRequestSetup {
+    nonisolated(unsafe) var owner: Owner?
+    func setUp(context: HttpRequestSetupContext) -> HttpRequest? { nil }
+}
+
 @main
 struct ApiTest {
-    @MainActor
     static func main() async throws {
         try await settingsAndEvents()
         try await errors()
         try streams()
+        try await aClosedEngineKeepsNothingOfTheApp()
         bytes()
     }
 
@@ -40,7 +69,8 @@ struct ApiTest {
         let config = CoreConfig()
         config.announceTrackers = []
         config.p2pMaxPeers = 7
-        config.isP2PUploadDisabled = true
+        let isDisabled = true
+        config.isP2PUploadDisabled = KotlinBoolean(bool: isDisabled)
         config.urgentBufferThreshold = 12.5
         config.swarmIdFunction = NamedSwarm()
         let core = try Core(config: config)
@@ -48,7 +78,7 @@ struct ApiTest {
 
         // The closure knows the type of the details.
         let (added, continuation) = AsyncStream.makeStream(of: String.self)
-        let listener = EventListener(event: CoreEventOnStreamAdded.shared) { details in
+        let listener = EventListener(event: CoreEventOnStreamAdded.shared) { @Sendable details in
             continuation.yield(details.stream.swarmId)
         }
         core.addEventListener(listener: listener)
@@ -73,7 +103,7 @@ struct ApiTest {
         core.destroy()
         let (next, nextContinuation) = AsyncStream.makeStream(of: Void.self)
         core.addEventListener(
-            listener: EventListener(event: CoreEventOnStreamAdded.shared) { _ in
+            listener: EventListener(event: CoreEventOnStreamAdded.shared) { @Sendable _ in
                 nextContinuation.yield()
             })
         _ = try await core.processManifest(url: manifestUrl, requestedUrl: nil, data: playlist)
@@ -103,12 +133,13 @@ struct ApiTest {
         }
     }
 
-    @MainActor
     static func streams() throws {
         let engine = try ProxyP2PEngine(config: ProxyP2PEngineConfig(core: CoreConfig()))
         defer { engine.close() }
         engine.addEventListener(
-            listener: EventListener(event: CoreEventOnPeerConnect.shared) { print($0.peerId) })
+            listener: EventListener(event: CoreEventOnPeerConnect.shared) { @Sendable in
+                print($0.peerId)
+            })
         let stream = try engine.openStream(manifestUrl: manifestUrl, adapter: NoPlayer())
         check(stream.localUrl.hasPrefix("http://127.0.0.1:"), stream.localUrl)
         stream.close()
@@ -121,6 +152,22 @@ struct ApiTest {
             done.signal()
         }
         done.wait()
+    }
+
+    static func aClosedEngineKeepsNothingOfTheApp() async throws {
+        weak var owner: Owner?
+        func use() throws {
+            let own = try Owner()
+            owner = own
+            own.close()
+        }
+        try use()
+        for _ in 0..<100 where owner != nil {
+            // Kotlin's garbage collector runs when there is much to collect.
+            autoreleasepool { for _ in 0..<20 { _ = KotlinByteArray(size: 1_000_000) } }
+            try await Task.sleep(nanoseconds: 50_000_000)
+        }
+        check(owner == nil, "a closed engine keeps nothing of the app")
     }
 
     static func bytes() {

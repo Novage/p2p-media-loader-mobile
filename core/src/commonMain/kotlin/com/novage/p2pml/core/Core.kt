@@ -104,10 +104,10 @@ internal constructor(config: CoreConfig, newEngine: () -> CoreEngine?) : AutoClo
 
     /**
      * Calls [listener] with the details of each [event] of the core, as the JS core's
-     * `addEventListener`: until [removeEventListener], also across [destroy]. Any thread. The
-     * listeners run one at a time, in order, on a background thread, never on the core's: they can
-     * call the core, and take their time. The same listener added twice is called twice, as in JS.
-     * With no core, nothing calls it.
+     * `addEventListener`: until [removeEventListener] or [close], also across [destroy]. Any
+     * thread. The listeners run one at a time, in order, on a background thread, never on the
+     * core's: they can call the core, and take their time. The same listener added twice is called
+     * twice, as in JS. With no core, nothing calls it.
      */
     // Swift has EventListener.
     @HiddenFromObjC
@@ -124,7 +124,8 @@ internal constructor(config: CoreConfig, newEngine: () -> CoreEngine?) : AutoClo
     /**
      * The settings that the core uses: the given ones and the core's defaults, as the JS core's
      * `getConfig()`, with the given functions. With no core, and after [close], the given settings,
-     * in the same shape.
+     * in the same shape; after [close] with no functions, because a closed core keeps nothing of
+     * the app.
      */
     @Throws(IllegalStateException::class, CancellationException::class)
     public suspend fun getConfig(): CoreConfig {

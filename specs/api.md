@@ -425,11 +425,17 @@ differences:
   place of `CoreEventListener`:
 
   ```swift
-  let listener = EventListener(event: CoreEventOnChunkDownloaded.shared) { chunk in
+  let listener = EventListener(event: CoreEventOnChunkDownloaded.shared) { @Sendable chunk in
       print(chunk.downloadSource, chunk.bytesLength)
   }
   engine.addEventListener(listener: listener)
   ```
+
+  The library calls the function on a thread of its own. **`@Sendable` is necessary in
+  Swift 6:** without it, a function that is written in a class of the main actor, such
+  as a view model, belongs to the main actor, and Swift ends the app at the first
+  event. The compiler does not warn. To change the UI, the function starts a
+  `Task { @MainActor in ... }`.
 
   An event is `CoreEventOnChunkDownloaded.shared`, and not
   `CoreEvent.OnChunkDownloaded`: Swift has no types in a generic class of
@@ -440,19 +446,30 @@ differences:
   in it: `(error as NSError).userInfo["KotlinException"] as? CoreRequestError`.
 - **The bytes of a segment** are a `Data`. Each read of the property makes a copy, so
   read it once.
-- **Suspending functions** are `async`.
+- **Suspending functions** are `async`. A cancel of the Swift `Task` does not reach
+  them: to stop a load, call `abortSegmentLoading`. The ones that answer yes or no give
+  an object: read its `boolValue`.
 - **No defaults:** Swift gives each argument, such as `byteRange: nil`.
 - **The functions in the settings** are protocols, which a class of the app
-  implements. They cannot throw.
-- **Settings** take plain values (`config.p2pMaxPeers = 10`). A setting that Swift
-  reads is an object: compare it (`== 10`), or read its `intValue`.
+  implements. They cannot throw. The core calls them on threads of its own, so in a
+  project whose default is the main actor, the class is `nonisolated`: else Swift 6
+  ends the app at the first call.
+- **A player adapter** is called on the thread that opened the stream, so its class can
+  belong to the main actor. Where that is not the project's default, Swift 6 wants
+  `class Adapter: @preconcurrency PlayerAdapter`.
+- **Settings** take plain values (`config.p2pMaxPeers = 10`), and an object for a
+  variable: `KotlinInt(int: Int32(count))`, `KotlinBoolean(bool: isOff)`,
+  `KotlinDouble(double: seconds)`. A setting that Swift reads is an object too: compare
+  it (`== 10`), or read its `intValue`.
+- **The end:** call `close()`, and not only in a `deinit`. Until then, the engine holds
+  its listeners, functions and player adapter. If one of them holds the owner of the
+  engine, the owner has no `deinit`: write `[weak self]`.
 - **`Stream`** is also a class of Foundation: write `P2PMediaLoader.Stream`.
 - **Swift's check of concurrency** does not know that these classes are safe on each
-  thread. An app writes `@preconcurrency import P2PMediaLoader`; Swift 6 then
-  compiles it with no warning.
+  thread. An app writes `@preconcurrency import P2PMediaLoader`.
 
 `:proxy:swiftTest` compiles and runs a program in Swift with this API on a Mac, as a
-part of `check`.
+part of `check`, in Swift 6 with the main actor as the default.
 
 ## Without the native code
 

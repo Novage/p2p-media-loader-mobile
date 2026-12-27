@@ -7,6 +7,7 @@ import kotlinx.atomicfu.locks.synchronized
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonNull
@@ -255,7 +256,8 @@ internal class FunctionTable(private val failed: (Throwable) -> Unit = {}) {
                 val known = functions.indexOfFirst { it.kind == kind && it.function === function }
                 if (known >= 0) known
                 else {
-                    functions += Function(kind, function, call)
+                    // After close, the number is of no function.
+                    if (scope.isActive) functions += Function(kind, function, call)
                     functions.lastIndex
                 }
             }
@@ -293,11 +295,12 @@ internal class FunctionTable(private val failed: (Throwable) -> Unit = {}) {
     }
 
     /**
-     * Takes no more async calls. It does not stop a function that runs, whose answer the closed
-     * core drops anyway.
+     * Drops the functions, as [EventHub.close] the listeners. It does not stop a function that
+     * runs, whose answer the closed core drops anyway.
      */
     fun close() {
         scope.cancel()
+        synchronized(lock) { functions.clear() }
     }
 
     private fun answerOf(number: Int, json: String, data: ByteArray?): String {
