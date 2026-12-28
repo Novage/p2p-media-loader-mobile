@@ -117,7 +117,9 @@ adb shell am start -S -n com.novage.p2pml.sample/.MainActivity --es swarm <id> -
 The sample plays in a playback service (a media session, with its
 notification), so playback goes on with the screen locked or with another app
 in front, and the activity only shows the player. A swipe of the sample out
-of the recent apps stops it. The log (tag `P2pmlSample`) has the events and, every
+of the recent apps stops it. On a TV, which shows no notification, the sample
+pauses when another app comes in front, but stays a peer until Android ends
+the service ([specs/scope.md](specs/scope.md), "In the background"). The log (tag `P2pmlSample`) has the events and, every
 10 s, the totals since the start of the stream: the bytes that the core
 loaded over HTTP and P2P, bytes uploaded, the HTTP chunks and segments that
 the core loaded (`chunks`, `segments`), and the stalls. At the time of the

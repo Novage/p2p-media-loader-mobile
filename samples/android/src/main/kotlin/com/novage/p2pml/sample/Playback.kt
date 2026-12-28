@@ -24,7 +24,7 @@ import com.novage.p2pml.proxy.ProxyP2PEngineConfig
  * 10 s it logs the totals since it started (README.md, "The sample in a test swarm"). Used on the
  * main thread.
  */
-class Playback(context: Context, val settings: Settings) {
+class Playback(context: Context, private val settings: Settings) {
     // One of the two, or none.
     private var engine: Media3P2PEngine? = null
     private var proxyEngine: ProxyP2PEngine? = null
@@ -79,7 +79,6 @@ class Playback(context: Context, val settings: Settings) {
                 // Holds the CPU and Wi-Fi while the player plays, also with the screen off: the
                 // core's threads need them as the player's loads do.
                 .setWakeMode(C.WAKE_MODE_NETWORK)
-        // With P2P off, the same player with no engine: the baseline of a measurement.
         val core =
             CoreConfig().apply {
                 swarmId = settings.swarm
@@ -88,6 +87,7 @@ class Playback(context: Context, val settings: Settings) {
         when (settings.mode) {
             Mode.MEDIA3 -> engine = Media3P2PEngine(Media3P2PEngineConfig(core))
             Mode.LOCAL_SERVER -> proxyEngine = ProxyP2PEngine(ProxyP2PEngineConfig(core))
+            // The same player with no engine: the baseline of a measurement.
             Mode.OFF -> {}
         }
         // The core sends Kotlin only the events that a listener takes: with no listener, a
@@ -104,10 +104,9 @@ class Playback(context: Context, val settings: Settings) {
                 .buildUpon()
                 .setMaxVideoSize(Int.MAX_VALUE, settings.maxHeight ?: Int.MAX_VALUE)
         // A rendition is a swarm: the other peers of a test play the same one, also on a phone
-        // whose
-        // screen is smaller than the top rendition. The selector skips a rendition that the
-        // decoders
-        // do not support, or that is higher than maxHeight: the numbers show the height that plays.
+        // whose screen is smaller than the top rendition. The selector skips a rendition that the
+        // decoders do not support, or that is higher than maxHeight: the numbers show the height
+        // that plays.
         if (settings.highest) {
             parameters.clearViewportSizeConstraints().setForceHighestSupportedBitrate(true)
         }
@@ -117,10 +116,17 @@ class Playback(context: Context, val settings: Settings) {
     fun start() {
         note("play ${settings.stream}, P2P: ${settings.mode.title}, swarm ${settings.swarm}")
         val url = proxyEngine?.let(::openOnLocalServer) ?: settings.stream
-        player.setMediaItem(MediaItem.fromUri(url))
+        handler.postDelayed(logTotals, TOTALS_INTERVAL_MS)
+        try {
+            player.setMediaItem(MediaItem.fromUri(url))
+        } catch (e: IllegalStateException) {
+            // A type of stream whose part of Media3 the sample does not have, such as RTSP.
+            Log.w(TAG, "cannot play", e)
+            show("cannot play: ${e.message}")
+            return
+        }
         player.prepare()
         player.play()
-        handler.postDelayed(logTotals, TOTALS_INTERVAL_MS)
     }
 
     fun release() {

@@ -81,8 +81,10 @@ class PlaybackService : MediaSessionService() {
 
     /** What connects the activity and the service: both are in one process, on its main thread. */
     companion object {
-        // The settings of the next start of the service.
-        private var settings = Settings()
+        /** The settings of what plays, or of the next start of the service. */
+        var settings = Settings(Intent())
+            private set
+
         private var restart: ((Settings) -> Unit)? = null
 
         /** What plays, or null when the service does not run. */

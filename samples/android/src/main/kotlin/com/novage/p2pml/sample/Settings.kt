@@ -19,23 +19,23 @@ class TestStream(val title: String, val url: String)
  * from [SettingsDialog]. A blank extra is the same as no extra.
  */
 data class Settings(
-    val stream: String = STREAMS[0].url,
+    val stream: String,
     /** Null: the URL of the stream names the swarm, as on a web page. */
-    val swarm: String? = null,
-    val mode: Mode = Mode.MEDIA3,
+    val swarm: String?,
+    val mode: Mode,
     /** Keeps the rendition with the highest bitrate that the device's decoders support. */
-    val highest: Boolean = false,
+    val highest: Boolean,
     /** No rendition above this height. */
-    val maxHeight: Int? = null,
+    val maxHeight: Int?,
     /** The limit of the core's segment storage in MiB; null for the core's own. */
-    val memoryLimit: Int? = null,
+    val memoryLimit: Int?,
     /**
      * False: the sample does not listen to the core, whose events cost CPU, and the counts of the
      * core stay 0.
      */
-    val totals: Boolean = true,
+    val totals: Boolean,
     /** False: only the video, so that a measurement does not count the panel. */
-    val panel: Boolean = true,
+    val panel: Boolean,
 ) {
     constructor(
         intent: Intent

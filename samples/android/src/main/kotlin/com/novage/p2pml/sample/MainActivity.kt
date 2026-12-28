@@ -2,6 +2,7 @@ package com.novage.p2pml.sample
 
 import android.app.Activity
 import android.content.ComponentName
+import android.content.pm.PackageManager
 import android.content.res.Configuration
 import android.os.Build
 import android.os.Bundle
@@ -13,7 +14,6 @@ import android.widget.LinearLayout
 import android.window.OnBackInvokedCallback
 import android.window.OnBackInvokedDispatcher
 import androidx.annotation.OptIn
-import androidx.annotation.RequiresApi
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.session.MediaController
@@ -30,15 +30,18 @@ import com.google.common.util.concurrent.MoreExecutors
  * already plays keeps its own.
  *
  * Playback goes on when the activity stops, such as when the screen locks: the service plays, and
- * the activity connects to it again when it comes back.
+ * the activity connects to it again when it comes back. On a TV, it pauses.
  */
 class MainActivity : Activity() {
     private lateinit var playerView: PlayerView
     private lateinit var content: LinearLayout
     private lateinit var panel: Panel
     private var isFullScreen = false
-    // Android 13 and later.
-    private var back: Back? = null
+    // Android 13 and later: before, Back is a key.
+    private val onBack =
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU)
+            OnBackInvokedCallback(::leaveFullScreen)
+        else null
     private val handler = Handler(Looper.getMainLooper())
     private var controller: ListenableFuture<MediaController>? = null
 
@@ -75,11 +78,12 @@ class MainActivity : Activity() {
             PlayerView(this).apply {
                 // A stall must show as one, not as a frozen frame.
                 setShowBuffering(PlayerView.SHOW_BUFFERING_WHEN_PLAYING)
-                if (settings().panel) setFullscreenButtonClickListener(::setFullScreen)
+                if (PlaybackService.settings.panel)
+                    setFullscreenButtonClickListener(::setFullScreen)
                 // A TV remote reaches the player's controls through it, also when they are hidden.
                 isFocusable = true
             }
-        panel = Panel(this) { SettingsDialog(this, settings(), ::play).show() }
+        panel = Panel(this) { SettingsDialog(this, PlaybackService.settings, ::play).show() }
         content =
             LinearLayout(this).apply {
                 // Android 15 and later draw the app under the system bars.
@@ -89,26 +93,7 @@ class MainActivity : Activity() {
             }
         setContentView(content)
         arrange()
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) back = Back()
     }
-
-    /** Takes the Back of the system while the video has the full screen. */
-    @RequiresApi(Build.VERSION_CODES.TIRAMISU)
-    private inner class Back {
-        private val callback = OnBackInvokedCallback(::leaveFullScreen)
-
-        fun set(isOn: Boolean) {
-            onBackInvokedDispatcher.unregisterOnBackInvokedCallback(callback)
-            if (isOn) {
-                onBackInvokedDispatcher.registerOnBackInvokedCallback(
-                    OnBackInvokedDispatcher.PRIORITY_DEFAULT,
-                    callback,
-                )
-            }
-        }
-    }
-
-    private fun settings() = PlaybackService.playback?.settings ?: Settings(intent)
 
     private fun play(settings: Settings) {
         PlaybackService.play(settings)
@@ -134,13 +119,22 @@ class MainActivity : Activity() {
             else LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, weight)
         playerView.layoutParams = size(if (isWide) WIDE_VIDEO_WEIGHT else 1f)
         panel.view.layoutParams = size(if (isWide) 1f else TALL_PANEL_WEIGHT)
-        panel.view.visibility = if (isFullScreen || !settings().panel) View.GONE else View.VISIBLE
+        panel.view.visibility =
+            if (isFullScreen || !PlaybackService.settings.panel) View.GONE else View.VISIBLE
     }
 
     private fun setFullScreen(isFull: Boolean) {
         isFullScreen = isFull
         arrange()
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) back?.set(isFull)
+        // Takes the Back of the system only while the video has the full screen.
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && onBack != null) {
+            if (isFull) {
+                onBackInvokedDispatcher.registerOnBackInvokedCallback(
+                    OnBackInvokedDispatcher.PRIORITY_DEFAULT,
+                    onBack,
+                )
+            } else onBackInvokedDispatcher.unregisterOnBackInvokedCallback(onBack)
+        }
     }
 
     @OptIn(UnstableApi::class)
@@ -160,7 +154,7 @@ class MainActivity : Activity() {
 
     override fun onStart() {
         super.onStart()
-        if (settings().panel) update.run()
+        if (PlaybackService.settings.panel) update.run()
         val token = SessionToken(this, ComponentName(this, PlaybackService::class.java))
         val future = MediaController.Builder(this, token).buildAsync()
         controller = future
@@ -185,6 +179,14 @@ class MainActivity : Activity() {
         handler.removeCallbacks(update)
         val future = controller ?: return
         controller = null
+        // A TV shows no notification: its viewer could not stop the sound of an app that is gone.
+        if (
+            !isChangingConfigurations &&
+                packageManager.hasSystemFeature(PackageManager.FEATURE_LEANBACK)
+        ) {
+            // Not through the controller, which may not be connected yet.
+            PlaybackService.playback?.player?.pause()
+        }
         // Removed first: clearing the surface still delivers events, which would turn the
         // screen-on flag back on.
         playerView.player?.removeListener(listener)

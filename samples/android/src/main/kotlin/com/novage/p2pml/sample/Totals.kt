@@ -44,7 +44,8 @@ internal class Totals {
 internal fun numbersOf(player: Player, totals: Totals, hasCounts: Boolean): Map<String, String> {
     fun count(value: AtomicLong) = if (hasCounts) megabytes(value.get()) else NONE
     val height = player.videoSize.height
-    val delay = player.currentLiveOffset
+    // A VOD can have a live offset too, from the time of its recording.
+    val delay = if (player.isCurrentMediaItemLive) player.currentLiveOffset else C.TIME_UNSET
     return linkedMapOf(
         "Player" to if (height > 0) "${stateOf(player)}, ${height}p" else stateOf(player),
         "Buffer" to seconds(player.totalBufferedDuration),
