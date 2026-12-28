@@ -53,7 +53,7 @@ tests the API in Swift, with Swift 6.2 or later (Xcode 26 and its Command Line T
 | `media3`          | `Media3P2PEngine`: Media3 plays HLS and DASH through the core (specs/api.md, "Media3")             |
 | `native`          | QuickJS, the JS engine in C, and the web core's bundle                                             |
 | `proxy`           | The local server, for a player that plays a URL (specs/local-server.md)                            |
-| `samples/android` | A sample app that plays the BBB live stream with Media3, through `media3` or `proxy`               |
+| `samples/android` | A demo app for phones and Google TV: Media3 with P2P, through `media3` or `proxy`                  |
 
 `samples/macos` and `samples/ios` are apps in Swift, and not Gradle modules ("The macOS
 demo" and "The iOS demo" below). `samples/apple` is the code that both have. `tools/node-peer` is a Node tool, not a Gradle module: it runs the
@@ -82,18 +82,30 @@ connected device or a running emulator.
 
 ### The sample in a test swarm
 
-The sample takes optional intent extras: `swarm`, a swarm ID for a test
-swarm that no stranger joins; `stream`, an HLS or DASH stream URL in place of
-BBB live; `highest`, which keeps the player on the rendition with the highest
-bitrate that its decoders support; `maxHeight`, an integer (`--ei`), which
-keeps `highest` at or below that height; `p2p`, which plays with Media3
-alone when it is `false`, the baseline of a measurement; and `proxy`, which
-plays a plain ExoPlayer through the local server when it is `true`
-([specs/local-server.md](specs/local-server.md)). A rendition is a swarm, so the
-other peers of a test must play the same one. A blank extra is the same as no
-extra. The extras apply when the sample's playback service starts: `-S`
-stops a sample that runs, so that a new start gets them. For example, with a
-new ID:
+The sample shows the video, where the bytes come from, the peers, the buffer, the
+delay, the stalls, the memory of its native code and the last events. "Settings"
+changes the stream, the swarm ID, the quality and P2P, and plays again. The same
+app runs on a Google TV, where the remote does all of this.
+
+It also takes optional intent extras, for a test that a script starts:
+
+- `swarm`: a swarm ID for a test swarm that no stranger joins.
+- `stream`: an HLS or DASH stream URL in place of BBB live.
+- `highest`: keeps the player on the rendition with the highest bitrate that its
+  decoders support.
+- `maxHeight`, an integer (`--ei`): no rendition above this height.
+- `p2p`: when it is `false`, Media3 plays alone, the baseline of a measurement.
+- `proxy`: when it is `true`, a plain ExoPlayer plays through the local server
+  ([specs/local-server.md](specs/local-server.md)).
+- `memoryLimit`, an integer: the limit of the core's memory for segments, in MiB.
+- `totals`: when it is `false`, the sample does not listen to the core (below).
+- `panel`: when it is `false`, the sample shows only the video, so that a
+  measurement does not count the numbers on the screen.
+
+A rendition is a swarm, so the other peers of a test must play the same one. A
+blank extra is the same as no extra. The extras apply when the sample's playback
+service starts: `-S` stops a sample that runs, so that a new start gets them. For
+example, with a new ID:
 
 ```bash
 adb shell am start -S -n com.novage.p2pml.sample/.MainActivity --es swarm <id> --ez highest true
@@ -105,8 +117,8 @@ adb shell am start -S -n com.novage.p2pml.sample/.MainActivity --es swarm <id> -
 The sample plays in a playback service (a media session, with its
 notification), so playback goes on with the screen locked or with another app
 in front, and the activity only shows the player. A swipe of the sample out
-of the recent apps stops it. Every 10 s the service logs
-(tag `P2pmlSample`) its totals since it started: the bytes that the core
+of the recent apps stops it. The log (tag `P2pmlSample`) has the events and, every
+10 s, the totals since the start of the stream: the bytes that the core
 loaded over HTTP and P2P, bytes uploaded, the HTTP chunks and segments that
 the core loaded (`chunks`, `segments`), and the stalls. At the time of the
 line, it also logs the connections that the core holds in all its swarms,
@@ -124,8 +136,8 @@ core's counts stay 0. Use it to measure the library's own cost.
 - Buffering while another app's audio holds the player, such as a call or an
   alarm, is not a stall: the viewer sees no stall then.
 - The difference of two lines gives the totals of a time window. The totals
-  start again when the service starts again, so a window must not include a
-  new start.
+  start again when the service or the stream starts again, so a window must not
+  include a new start.
 
 ### The macOS demo
 

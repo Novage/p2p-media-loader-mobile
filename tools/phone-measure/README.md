@@ -43,8 +43,10 @@ a run with a peer its own swarm.
 2. Start the sample, for example:
 
    ```bash
-   adb shell am start -S -n com.novage.p2pml.sample/.MainActivity --ez p2p false --ez highest true
+   adb shell am start -S -n com.novage.p2pml.sample/.MainActivity --ez p2p false --ez highest true --ez panel false
    ```
+
+   `panel false` keeps the numbers off the screen: they would add to the CPU time.
 
 3. Sample it for 15 minutes:
 
