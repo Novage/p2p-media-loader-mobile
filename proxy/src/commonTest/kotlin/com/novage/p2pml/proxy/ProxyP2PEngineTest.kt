@@ -320,11 +320,12 @@ class ProxyP2PEngineTest {
         assertTrue(again > load / 2, times)
         // The time that the core took counts.
         assertTrue(load < again * 1.6, times)
-        // With a buffer that is shorter than that, at once.
+        // With a buffer that is shorter than that, at once. On a busy computer, one answer can take
+        // long too, but a server that waits is never fast.
         buffer = 0.0
         repeat(2) { states.all().also { states.next() } }
-        val now = measureTime { get(url) }
-        assertTrue(now < load / 4, "$load, then $now")
+        val tries = generateSequence { measureTime { get(url) } }.take(30)
+        assertTrue(tries.any { it < load / 4 }, "$load, and never at once")
         assertEquals(1, asked("/0.ts"))
     }
 

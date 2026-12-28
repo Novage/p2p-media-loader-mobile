@@ -138,6 +138,14 @@ if ("iosSimulatorArm64" in appleTargets) {
         }
     tasks.named<KotlinNativeSimulatorTest>("iosSimulatorArm64Test") {
         standalone = false
+        // A simulator that starts slows down every other test: some ran out of time.
+        mustRunAfter(
+            "macosArm64Test",
+            "testAndroidHostTest",
+            ":core:iosSimulatorArm64Test",
+            ":core:macosArm64Test",
+            ":core:testAndroidHostTest",
+        )
         val simulator = device
         doFirst {
             // One of a run that did not come to its end.

@@ -19,6 +19,7 @@ import kotlin.test.assertNotNull
 import kotlin.test.assertSame
 import kotlin.test.assertTrue
 import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.Duration.Companion.seconds
 import kotlinx.atomicfu.atomic
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
@@ -142,7 +143,8 @@ class CoreTest {
         core.addEventListener(CoreEvent.OnStreamAdded) { after.put(it) }
         core.removeEventListener(CoreEvent.OnStreamAdded, removed)
         giveManifests()
-        after.next()
+        // After the stack traces of the two failures.
+        after.next(TRACE_TIMEOUT)
         assertEquals(0, removedCalls.value, "the removed listener")
         // The failure is a line of the engine's log.
         val line = lines.next()
@@ -893,6 +895,9 @@ class CoreTest {
     }
 
     private companion object {
+        // In a debug build for Apple, the first stack trace loads the system's symbolication. It
+        // takes 0.3 s in a simulator, and much longer on a busy computer.
+        val TRACE_TIMEOUT = 60.seconds
         const val SEGMENT_BYTES = 100_000
         const val RANGE_BYTES = 1000
         const val PATTERN = 251

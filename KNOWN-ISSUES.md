@@ -64,14 +64,6 @@ that describes the behaviour, not here.
   segment this is a few megabytes. For a film in one file, which the server
   passes on, it can be the whole film. AVPlayer does not play such a film as the
   first URL of a stream: the server is for HLS, and answers it with no range.
-- **A test of the local server's speed fails sometimes in the iOS simulator.**
-  `thePlayerMeasuresTheCoresBandwidth` failed in 2 of about 25 runs: the server
-  sent a segment about three times faster than the core had loaded it. The cause
-  is not known, and it was not seen on macOS or Android. A player can then take a
-  quality that is too high for a moment. The message of the test names the
-  requests that the core made. On a very busy Mac, the test can also miss its
-  limit by up to 8 %, on macOS too: the first download is then probably slower than
-  the core measures it.
 - **`tools/node-peer` can end on Node 26.** On Node 26.14.0, a run on BBB live
   ended after about 25 s with an unhandled `error` event of Node's own HTTP/2
   client (`InformationalError: socket idle timeout`, `UND_ERR_INFO`, from
