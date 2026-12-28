@@ -75,6 +75,19 @@ library. It has no documentation for an app developer.
 The guides are written when the public API is final. The reference can be set up
 earlier.
 
+### Rename the repository to `p2p-media-loader-native`
+
+The library is for phones, tablets, TVs and Macs, so "mobile" does not cover it. "Native" is
+the pair of the web library. The rename comes with the release of v1 and before the Swift
+package is published, because the package's address has the name of the repository.
+
+- Rename it on GitHub, which redirects the old links.
+- Change the name and the links in this repository and in the web library's.
+- Change the user agent, `P2PMediaLoaderMobile` (specs/engine.md).
+- Tell the users of the current version in the release notes.
+
+The names in the code stay: `com.novage.p2pml` and `P2PMediaLoader`.
+
 ## After v1
 
 ### DASH through the local server
