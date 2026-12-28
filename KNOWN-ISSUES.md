@@ -46,10 +46,10 @@ that describes the behaviour, not here.
   one `NoClassDefFoundError`. `Core` then has no core: the player loads every
   request itself and plays without P2P (specs/api.md).
 - **Tested on one iPhone only,** an iPhone 15 Pro with iOS 27: playback, P2P in both
-  directions, redirects, separate audio, a slow network, AirPlay video to a TV, and a
-  minute in the background or with the screen locked. iOS closed no port of the server
-  in that minute, so the way back from a closed port is tested on macOS only. An older
-  iOS ran in the simulator only.
+  directions, redirects, separate audio, a slow network, AirPlay video to a TV, a minute
+  in the background or with the screen locked, and the way back after iOS closed the port
+  of a paused app (11 minutes with the screen locked). An older iOS ran in the simulator
+  only.
 - **P2P with an iPhone on Wi-Fi sometimes stops for some seconds.** In 3 of 44 runs with a
   Mac on the same Wi-Fi, no data came through for 6 s, and the core closed the peer. The
   video played on from HTTP with no stall. The cause is not known. All 3 runs had our
