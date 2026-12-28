@@ -38,6 +38,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.DelicateCoroutinesApi
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.IO
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.delay
@@ -375,7 +376,7 @@ class ProxyP2PEngineTest {
         val media = engine.openStream("$base/live/media.m3u8", adapter).localUrl
         val start = TimeSource.Monotonic.markNow()
         fun CoroutineScope.playlistTime() =
-            async(@Suppress("InjectDispatcher") Dispatchers.Default) {
+            async(@Suppress("InjectDispatcher") Dispatchers.IO) {
                 get(media)
                 start.elapsedNow()
             }

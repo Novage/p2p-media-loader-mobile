@@ -3,7 +3,6 @@ package com.novage.p2pml.testing
 import io.ktor.http.Headers
 import io.ktor.http.cio.CIOHeaders
 import io.ktor.http.cio.parseRequest
-import io.ktor.network.selector.SelectorManager
 import io.ktor.network.sockets.InetSocketAddress
 import io.ktor.network.sockets.ServerSocket
 import io.ktor.network.sockets.Socket
@@ -35,7 +34,7 @@ class TestRequest(val method: String, val target: String, val headers: Headers) 
  */
 class TestServer(private val answer: suspend Exchange.() -> Unit) : AutoCloseable {
     private val scope = CoroutineScope(SupervisorJob())
-    private val selector = SelectorManager()
+    private val selector = newSelector()
     private val socket: ServerSocket = runBlocking {
         aSocket(selector).tcp().bind(InetSocketAddress(HOST, 0))
     }

@@ -1,7 +1,6 @@
 package com.novage.p2pml.testing
 
 import io.ktor.http.Url
-import io.ktor.network.selector.SelectorManager
 import io.ktor.network.sockets.aSocket
 import io.ktor.network.sockets.openReadChannel
 import io.ktor.network.sockets.openWriteChannel
@@ -24,7 +23,7 @@ const val TEST_PLAYER = "test-player"
 
 /** A connection to a server on 127.0.0.1. Its functions fail after [TIMEOUT]. */
 class TestConnection(port: Int) : AutoCloseable {
-    private val selector = SelectorManager()
+    private val selector = newSelector()
     private val socket =
         try {
             wait { aSocket(selector).tcp().connect("127.0.0.1", port) }
