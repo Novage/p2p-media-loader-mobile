@@ -140,6 +140,8 @@ if ("iosSimulatorArm64" in appleTargets) {
         standalone = false
         val simulator = device
         doFirst {
+            // One of a run that did not come to its end.
+            started.delete()
             val running = ByteArrayOutputStream()
             commands.exec.exec {
                 commandLine("xcrun", "simctl", "list", "devices", "booted")

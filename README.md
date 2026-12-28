@@ -173,7 +173,7 @@ simulators that run.
 For an iPhone, open `samples/ios/P2PDemo.xcodeproj` in Xcode, choose your team under
 "Signing & Capabilities", and run it. Xcode builds the library with Gradle: it takes the
 JDK of Android Studio when `JAVA_HOME` is not set, and `npm` from the `PATH` of your
-shell.
+shell. It does not take `ANDROID_HOME`: set `sdk.dir` in `local.properties`.
 
 ### The library for Swift
 
