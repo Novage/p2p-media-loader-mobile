@@ -52,6 +52,8 @@ import kotlinx.io.IOException
 class ProxyP2PEngineTest {
     private val segment = ByteArray(200_000) { (it % 251).toByte() }
     @Volatile private var isSegmentSlow = false
+    // How long the origin sent the slow segment.
+    @Volatile private var sendTime = Duration.ZERO
     // The origin refuses the core's requests: they have no header of the player.
     @Volatile private var isForAppOnly = false
     private val origin = TestServer { answer() }
@@ -141,7 +143,10 @@ class ProxyP2PEngineTest {
             isPacked -> respond(gzip(segment), headers = listOf("Content-Encoding" to "gzip"))
             isSegmentSlow -> {
                 start(200, listOf("Content-Length" to "${segment.size}"))
+                val start = TimeSource.Monotonic.markNow()
                 for (offset in segment.indices step 20_000) {
+                    // Before the write: the test goes on when it has the last part.
+                    sendTime = start.elapsedNow()
                     write(segment.copyOfRange(offset, offset + 20_000))
                     delay(100)
                 }
@@ -314,7 +319,10 @@ class ProxyP2PEngineTest {
         isSegmentSlow = true
         buffer = 100.0
         val url = play().sibling("0.ts")
-        val load = measureTime { get(url) }
+        get(url)
+        // Not the time of get(url): on a busy computer, the way to the origin takes long too, and
+        // the core does not count it.
+        val load = sendTime
         // From the core's memory now, but not faster than the core loaded it.
         val again = measureTime { get(url) }
         val times = "$load, then $again, with ${requests.map { it.path }}"
