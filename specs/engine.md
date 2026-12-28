@@ -567,9 +567,12 @@ playback state.
   posts `abort`, after the `load`. The caller never goes on on the engine
   thread, also when its context has no dispatcher.
 - **The background threads,** for the app's functions, its listeners, the HTTP client
-  and the local server, are those of `Dispatchers.IO` on Android, and of the system's
-  own queues on Apple platforms (`ioDispatcher`): there, each thread of
-  `Dispatchers.IO` wakes 10 to 20 times a second also when it is idle.
+  and the local server, are the library's own (`ioDispatcher`), so an app that blocks
+  its own ones does not stop the library. On Android, they are limited views of
+  `Dispatchers.IO`. On Apple platforms, each thread of `Dispatchers.IO` wakes 10 to 20
+  times a second also when it is idle, and an app can use up those of
+  `Dispatchers.Default`. So a task runs on a serial queue of the library there, which
+  always gets a thread.
 
 ## Modules
 

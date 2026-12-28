@@ -6,7 +6,6 @@ import com.novage.p2pml.core.HttpRequestSetupContext
 import com.novage.p2pml.core.RequestByteRange
 import com.novage.p2pml.internal.sharedHttpClient
 import com.novage.p2pml.testing.Exchange
-import com.novage.p2pml.testing.TestAnswer
 import com.novage.p2pml.testing.TestConnection
 import com.novage.p2pml.testing.TestQueue
 import com.novage.p2pml.testing.TestServer
@@ -527,19 +526,55 @@ class StreamServerTest {
     }
 
     @Test
+    fun aRequestHasALimitedLength() {
+        answer("/a", "one")
+        val port = Url(open("$aUrl/master.m3u8")).port
+        fun ask(lines: Int, length: Int): String {
+            val headers = (1..lines).associate { "X-$it" to "x".repeat(length) }
+            // The server can close before it has read all, which can break the connection off.
+            return runCatching { raw(port, requestOf(port, "GET /a", headers + CLOSE)) }
+                .getOrDefault("")
+        }
+        assertContains(ask(8, 8_000), "HTTP/1.1 200 OK")
+        assertEquals("", ask(9, 8_000))
+        // With the line of the request, Host, Connection, and the empty line at the end.
+        assertContains(ask(96, 1), "HTTP/1.1 200 OK")
+        assertEquals("", ask(97, 1))
+        assertEquals(2, a.requests.size)
+    }
+
+    @Test
+    fun aConnectionCannotAskWithoutTheSecretForever() {
+        check = SecretCheck()
+        answer("/a")
+        val local = Url(open("$aUrl/master.m3u8"))
+        TestConnection(local.port).use { stranger ->
+            fun ask(headers: Map<String, String>): Int {
+                stranger.write(requestOf(local.port, "GET /a", headers))
+                return stranger.readHead().status
+            }
+            assertEquals(401, ask(emptyMap()))
+            // A request with the secret does not count, and one without it can still come.
+            assertEquals(200, ask(basic(local.credentials())))
+            repeat(7) { assertEquals(401, ask(emptyMap())) }
+            assertEquals(0, stranger.readRest().size)
+        }
+    }
+
+    private fun Url.credentials() = "$user:$password"
+
+    private fun basic(credentials: String) =
+        mapOf("Authorization" to "Basic ${Base64.encode(credentials.encodeToByteArray())}")
+
+    @Test
     fun aSecretInTheUrlLetsOnlyThePlayerIn() {
         check = SecretCheck()
         answer("/master.m3u8", "#EXTM3U\n#EXT-X-STREAM-INF:BANDWIDTH=1\n$bUrl/v.m3u8\n")
         answer("/moved", status = 302, headers = listOf("Location" to "$bUrl/new"))
         val local = Url(open("$aUrl/master.m3u8"))
-        fun Url.credentials() = "$user:$password"
         val user = local.credentials()
-        fun request(path: String, credentials: String?, port: Int = local.port): TestAnswer {
-            val coded = credentials?.let { Base64.encode(it.encodeToByteArray()) }
-            val headers =
-                if (coded == null) emptyMap() else mapOf("Authorization" to "Basic $coded")
-            return get("http://127.0.0.1:$port$path", headers)
-        }
+        fun request(path: String, credentials: String?, port: Int = local.port) =
+            get("http://127.0.0.1:$port$path", credentials?.let(::basic).orEmpty())
         for (wrong in listOf(null, "p2p:", "${user}0", "x:${local.password}")) {
             val refusal = request("/master.m3u8", wrong)
             assertEquals(401, refusal.status)
@@ -563,8 +598,7 @@ class StreamServerTest {
         check = SecretCheck()
         answer("/a", "one")
         val local = Url(open("$aUrl/master.m3u8"))
-        val coded = Base64.encode("${local.user}:${local.password}".encodeToByteArray())
-        val headers = mapOf("Authorization" to "Basic $coded")
+        val headers = basic(local.credentials())
         val request = requestOf(local.port, "GET /a", headers)
         TestConnection(local.port).use { player ->
             player.write(request)
@@ -575,7 +609,7 @@ class StreamServerTest {
                 assertEquals(0, others.first().readRest().size)
                 others.last().write(request)
                 assertEquals(200, others.last().readHead().status)
-                player.write(requestOf(local.port, "GET /a", headers + ("Connection" to "close")))
+                player.write(requestOf(local.port, "GET /a", headers + CLOSE))
                 assertContains(player.readRest().decodeToString(), "HTTP/1.1 200 OK")
             } finally {
                 others.forEach { it.close() }
@@ -599,5 +633,6 @@ class StreamServerTest {
         const val LONG = 300_000
         val BREAK_WAIT = 200.milliseconds
         val CHUNKED = "Transfer-Encoding" to "chunked"
+        val CLOSE = "Connection" to "close"
     }
 }

@@ -15,7 +15,9 @@ import io.ktor.network.sockets.aSocket
 import io.ktor.network.sockets.openReadChannel
 import io.ktor.network.sockets.openWriteChannel
 import io.ktor.network.sockets.port
+import io.ktor.utils.io.ByteReadChannel
 import io.ktor.utils.io.ByteWriteChannel
+import io.ktor.utils.io.readLineStrict
 import io.ktor.utils.io.writeStringUtf8
 import kotlin.io.encoding.Base64
 import kotlinx.atomicfu.locks.SynchronizedObject
@@ -67,13 +69,17 @@ internal class LocalServer(
     private val ports = HashMap<String, Port>()
     private val appReturn = onAppReturn { scope.launch { reopen() } }
 
-    /** An open port that stands for [origin], with the [credentials] of its URLs. */
-    private class Port(val origin: String, val number: Int, val credentials: String?) {
-        val url = "http://${credentials?.let { "$it@" }.orEmpty()}$HOST:$number"
+    /** The port that stands for [origin], with the [credentials] of its URLs. */
+    private class Port(val origin: String, private val credentials: String?) {
+        // The system chooses it at the first open.
+        var number = 0
+        val url
+            get() = "http://${credentials?.let { "$it@" }.orEmpty()}$HOST:$number"
+
         // What the player sends for the user part; null when there is none.
         val authorization = credentials?.let { "Basic ${Base64.encode(it.encodeToByteArray())}" }
         val strangers = Strangers()
-        // Accepts its connections.
+        // Accepts its connections. A new one when the port opens again.
         lateinit var listener: Job
     }
 
@@ -99,9 +105,22 @@ internal class LocalServer(
         }
     }
 
+    /**
+     * The client's end of a connection, with the number of its requests that got a 401. Few of them
+     * always fit in the socket's buffer: a client that does not read them cannot hold the server.
+     */
+    private class Client(val socket: Socket) {
+        var questions = 0
+    }
+
     /** The local origin that stands for [origin]: it opens its port at the first call. */
     suspend fun localOf(origin: String): String = mutex.withLock {
-        val port = ports[origin] ?: open(origin, check.newCredentials()).also { ports[origin] = it }
+        val port =
+            ports[origin]
+                ?: Port(origin, check.newCredentials()).also {
+                    open(it)
+                    ports[origin] = it
+                }
         port.url
     }
 
@@ -112,17 +131,17 @@ internal class LocalServer(
         selector.close()
     }
 
-    private suspend fun open(origin: String, credentials: String?, number: Int = 0): Port {
+    // With the number that it has, if it was open before.
+    private suspend fun open(port: Port) {
         val server =
-            aSocket(selector).tcp().bind(HOST, number) {
+            aSocket(selector).tcp().bind(HOST, port.number) {
                 // Connections of the closed socket can still have its number.
-                reuseAddress = number != 0
+                reuseAddress = port.number != 0
             }
-        val port = Port(origin, server.localAddress.port(), credentials)
+        port.number = server.localAddress.port()
         port.listener = scope.launch { accept(server, port) }
         // Also closes it when the server is closed already, and the coroutine never starts.
         port.listener.invokeOnCompletion { server.close() }
-        return port
     }
 
     /**
@@ -130,20 +149,20 @@ internal class LocalServer(
      * port stays, because the player can use it at this moment.
      */
     private suspend fun reopen(): Unit = mutex.withLock {
-        for ((origin, port) in ports) {
+        for (port in ports.values) {
             if (isOpen(port.number)) continue
             port.listener.cancelAndJoin()
-            openAgain(port)?.let { ports[origin] = it }
+            openAgain(port)
         }
     }
 
-    // Null when it does not open: the next return of the app tries it again.
-    private suspend fun openAgain(port: Port): Port? {
+    // When it does not open, the next return of the app tries it again.
+    private suspend fun openAgain(port: Port) {
         var failure: Exception? = null
         // The system frees the number a moment after the close.
         repeat(OPEN_TRIES) {
             try {
-                return open(port.origin, port.credentials, port.number)
+                return open(port)
             } catch (@Suppress("TooGenericExceptionCaught") e: Exception) {
                 currentCoroutineContext().ensureActive()
                 failure = e
@@ -151,7 +170,6 @@ internal class LocalServer(
             }
         }
         warn("The local server could not open its port again: $failure")
-        return null
     }
 
     // Waits for an answer, 403: the system can take a connection that the server does not accept.
@@ -212,15 +230,16 @@ internal class LocalServer(
             coroutineScope {
                 val input = socket.openReadChannel()
                 val output = socket.openWriteChannel()
+                val client = Client(socket)
                 do {
-                    val request = parseRequest(input) ?: break
+                    val request = requestFrom(input) ?: break
                     // Ends the request too when the player closes the connection.
                     val next = launch {
                         if (!input.awaitContent()) this@coroutineScope.cancel()
                     }
                     val isLast =
                         try {
-                            !exchange(port, socket, request, output)
+                            !exchange(port, client, request, output)
                         } finally {
                             request.release()
                         }
@@ -238,7 +257,7 @@ internal class LocalServer(
     // Answers one request, and says if the connection can have another one.
     private suspend fun exchange(
         port: Port,
-        socket: Socket,
+        client: Client,
         request: Request,
         output: ByteWriteChannel,
     ): Boolean {
@@ -261,14 +280,15 @@ internal class LocalServer(
         }
         val given = request.headers[HttpHeaders.Authorization]?.toString()
         if (port.authorization == null || given == port.authorization) {
-            port.strangers.remove(socket)
+            port.strangers.remove(client.socket)
             pass(port, request, response)
         } else {
             // A player sends the user part of its URL only when the server asks for it.
             response.send(HttpStatusCode.Unauthorized.value, listOf(QUESTION))
+            client.questions++
         }
         val connection = request.headers[HttpHeaders.Connection]?.toString()
-        return !connection.equals("close", ignoreCase = true)
+        return client.questions < MAX_QUESTIONS && !connection.equals("close", ignoreCase = true)
     }
 
     // Gives a request of the player to [answer], and sends a 502 when that fails.
@@ -303,7 +323,28 @@ internal class LocalServer(
         const val ANSWER_MS = 2_000L
         // For each port. The player has one or two at a time.
         const val MAX_STRANGERS = 16
+        // For each connection. The player needs one.
+        const val MAX_QUESTIONS = 8
         val QUERY = Regex("\\?\\S+")
         val QUESTION = HttpHeaders.WWWAuthenticate to "Basic realm=\"p2p\""
     }
+}
+
+// The most bytes and lines of a request without its body. A player's own are far less than these.
+private const val MAX_HEAD = 65_536L
+private const val MAX_LINES = 100
+
+/**
+ * The next request of a connection, or null at its end. Throws when it is too long: [parseRequest]
+ * itself reads headers without a limit, and its time grows with the square of their number. Another
+ * app could fill the memory, or keep the CPU busy.
+ */
+private suspend fun requestFrom(input: ByteReadChannel): Request? {
+    val head = StringBuilder()
+    repeat(MAX_LINES) {
+        val line = input.readLineStrict(MAX_HEAD - head.length) ?: return null
+        if (line.isNotEmpty()) head.append(line).append("\r\n")
+        else if (head.isNotEmpty()) return parseRequest(ByteReadChannel("$head\r\n"))
+    }
+    error("Too many lines")
 }

@@ -33,6 +33,9 @@ import platform.Foundation.NSURLSessionWebSocketDelegateProtocol
 import platform.Foundation.NSURLSessionWebSocketTask
 import platform.darwin.NSObject
 
+// Far more than its short tasks need.
+private const val CLIENT_THREADS = 64
+
 internal actual fun platformHttpClient(
     readTimeout: Duration,
     configure: HttpClientConfig<*>.() -> Unit,
@@ -42,7 +45,7 @@ internal actual fun platformHttpClient(
         install(UrlEscapes)
         install(WholeRanges)
         engine {
-            dispatcher = ioDispatcher
+            dispatcher = ioDispatcher.limitedParallelism(CLIENT_THREADS)
             // Nothing on the disk, and nothing that the app's own requests share.
             val configuration =
                 NSURLSessionConfiguration.ephemeralSessionConfiguration.apply {

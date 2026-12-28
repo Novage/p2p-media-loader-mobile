@@ -117,11 +117,14 @@ player.
 - Each port has its own secret, a random UUID, in each of its URLs: also those that
   the server writes in a playlist or gives in a redirect. iOS can close the ports of a
   suspended app, and another app can then take the number of one. The player sends it
-  the secret, which opens no other port, and no port of the next stream.
+  the secret, which opens no other port, and no port of the next stream. It opens the
+  same port when the server gets it back, because the player's URL stays the same.
 - A port keeps at most 16 connections that did not show the secret: a new one closes the
   oldest one. So another app that holds connections open does not stop the player, and
   does not use up the app's file descriptors. An app that opens new ones without a
   pause can still close a connection of the player before it shows the secret.
+- A connection gets at most 8 times a 401, and then closes. A client that does not read
+  the answers would else hold the server's end open.
 - The server removes `Authorization` from the player's requests, so that the origin
   does not get the secret. An app that needs this header for its origin gives it in
   `httpRequestSetup`, and not in the options of its `AVURLAsset`.
@@ -131,6 +134,9 @@ player.
   both platforms have the same code, and a Mac tests what an iPhone does.
 
 The rules for web pages are the same there.
+
+On each platform, a request has at most 64 KB and 100 lines without its body; the server
+closes the connection of a longer one.
 
 **Without a check, the server does not run.** A platform can have none, such as
 32-bit x86, where the library's native code is missing. `ProxyStream.localUrl` is

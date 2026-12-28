@@ -54,13 +54,15 @@ that describes the behaviour, not here.
   and opens connections to the local server without a pause: the server then closes the
   oldest ones that did not show the secret, and the player's can be among them. That app
   gets no content. On Android, the server closes such a connection at once.
-- **The library wakes the CPU more than 100 times a second** on Apple platforms while it
-  has a stream, with or without a peer. About 100 of them are the timer of usrsctp,
-  which runs every 10 ms from the start (`TIMEOUT_INTERVAL`); Android has the same one,
-  not measured there. At least 20 more are two or more threads of `Dispatchers.IO`,
-  which Ktor's sockets use by name: on Apple platforms, such a thread wakes 10 to 20
-  times a second also when it is idle. Measured on a Mac. The CPU time is small: 5 % of
-  one core on an iPhone, and 2 % without the library.
+- **On iOS, an app that took a closed port can use that port later.** iOS can close the
+  ports of a suspended app. An app that then opens one of these numbers gets the secret of
+  that port from the player. When it leaves the port and the server opens it again, that app
+  can load what this port gives, with the user's token, until the stream closes. A new
+  secret would stop the player, which has the old URL.
+- **Idle threads of Ktor's sockets wake the CPU** on Apple platforms while the library has
+  a stream. The sockets use `Dispatchers.IO` by name, and there, each of its threads
+  wakes 10 to 20 times a second also when it is idle. On a Mac, two threads together wake
+  about 24 times a second.
 - **An iOS app without background audio cannot go on after the background.** iOS stops
   the app, while the player plays its buffer to the end and then stays paused. It does
   the same with the stream's real URL. An app with the background mode `audio`, as the
