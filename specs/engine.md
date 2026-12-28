@@ -34,12 +34,11 @@ The engine is plain C, so that iOS calls the same code through cinterop, and
 native libraries such as libdatachannel call it with no JNI. The C code,
 QuickJS, Ada and libdatachannel make one shared library, `libp2pml.so`. Ada
 and libdatachannel are C++: the library links libc++ statically on Android,
-and exports only the JNI functions. For iOS and macOS, the same sources without
+and exports only the JNI functions. For iOS, tvOS and macOS, the same sources without
 the JNI glue make one static library, `libp2pml.a`, which Kotlin/Native puts
 into its own (`core/src/nativeInterop/cinterop/p2pml.def`). Each API that the
-engine uses is on both systems, so one source set, `appleMain`, serves them, and
-macOS is a place to develop and test for iOS, not a platform of the library
-([scope.md](scope.md)).
+engine uses is on all of them, so one source set, `appleMain`, serves them. A Mac
+is where this code is developed and tested first.
 
 The external sources are downloaded at build time, not kept in the
 repository: QuickJS, Ada, and the WebRTC library (see "The WebRTC
@@ -117,9 +116,9 @@ does not have. They are in C or in the built-in JS polyfills (see
 - **`navigator`**, with only `userAgent`: a string that the platform gives
   when it creates the engine. JS cannot assign either of them, as in a browser
   (in strict code, an assignment throws a `TypeError`). On Android it is
-  `P2PMediaLoaderMobile/<library version> (Android <release>)`, and on iOS and
-  macOS it has their name and version, such as `(iPhone; iOS 18.1)` and
-  `(macOS 15.1)` (`UserAgent.kt`). An iPad has "iPhone" in it too. The core reads it for its
+  `P2PMediaLoaderMobile/<library version> (Android <release>)`, and on Apple
+  platforms it has their name and version, such as `(iPhone; iOS 18.1)`,
+  `(tvOS 18.1)` and `(macOS 15.1)` (`UserAgent.kt`). An iPad has "iPhone" in it too. The core reads it for its
   own default of the segment memory limit, which the library replaces ("The
   memory for segments"). The core's logger, the `debug`
   package, adds `%c` colour codes to its lines for "AppleWebKit/" or
@@ -587,7 +586,7 @@ other apps; 256 MiB leaves 0.7 GB free. A lower limit keeps fewer segments of
 a VOD for the peers.
 
 The core has a limit of its own, from the user agent: 1024 MiB for ours on
-Android and iOS, 4096 MiB on macOS. It applies only when the device does not
+Android and iOS, 4096 MiB on tvOS and macOS. It applies only when the device does not
 tell its memory.
 
 ## Modules

@@ -701,7 +701,7 @@ let stream = try engine.openStream(manifestUrl: url, adapter: AVPlayerAdapter(pl
 player.replaceCurrentItem(with: AVPlayerItem(url: URL(string: stream.localUrl)!))
 ```
 
-- **`AVPlayerAdapter` is part of the library,** for iOS and macOS. It reads the
+- **`AVPlayerAdapter` is part of the library,** for iOS, tvOS and macOS. It reads the
   loaded time ranges and the rate, and sets the live delay on the player's item:
   `configuredTimeOffsetFromLive` and `preferredForwardBufferDuration`. An app with
   AVPlayer writes no adapter.

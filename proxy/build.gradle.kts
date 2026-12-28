@@ -51,6 +51,8 @@ kotlin {
     if ("macosArm64" in appleTargets) macosArm64()
     if ("iosArm64" in appleTargets) iosArm64()
     if ("iosSimulatorArm64" in appleTargets) iosSimulatorArm64()
+    if ("tvosArm64" in appleTargets) tvosArm64()
+    if ("tvosSimulatorArm64" in appleTargets) tvosSimulatorArm64()
 
     // The library for an app in Swift, with the public API of :core in it. Dynamic, so that an app
     // with another Mbed TLS or libdatachannel can use it.

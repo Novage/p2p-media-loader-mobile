@@ -1,7 +1,7 @@
 # P2P Media Loader Mobile
 
-P2P delivery of HLS and DASH for Media3 on Android and of HLS for AVPlayer on
-iOS, and for other players through a local HTTP server. Mobile viewers share
+P2P delivery of HLS and DASH for Media3 on Android and Google TV, and of HLS for
+AVPlayer on iOS, tvOS and macOS, and for other players through a local HTTP server. Mobile viewers share
 segments with each other and with the web viewers of
 [P2P Media Loader](https://github.com/Novage/p2p-media-loader), in one swarm.
 
@@ -33,8 +33,8 @@ download of about 60 MB, about 125 MB once extracted into `native/.deps`,
 which `clean` keeps). CMake makes that download: it takes a
 proxy only from the `https_proxy` variable, not from Gradle's settings.
 On a Mac with Apple silicon and Xcode, with an iOS simulator, the build also
-makes the library for iOS and macOS, and tests it on macOS and in the iOS
-simulator. The first such build downloads the Kotlin/Native compiler, about 1.6
+makes the library for iOS, tvOS and macOS, and tests it on macOS and in the iOS
+simulator. It leaves out tvOS when Xcode has no SDK for it. The first such build downloads the Kotlin/Native compiler, about 1.6
 GB on the disk, in `~/.konan`. Without Xcode, the Command Line Tools are enough
 for macOS alone, with a stand-in for `xcodebuild` that gives Kotlin a version
 number: `export PATH="$PWD/tools/no-xcode:$PATH"`. JetBrains does not support

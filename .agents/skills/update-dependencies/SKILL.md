@@ -59,7 +59,7 @@ disagree, AGENTS.md is right.
 | Android SDK levels                                    | catalog `android-*`                                                                | the platforms that the SDK Manager offers                                                                                                                  |
 | NDK, its clang-format, CMake                          | catalog `ndk`, `clang-format`, `cmake`                                             | `https://dl.google.com/android/repository/repository2-3.xml`; the NDK's `source.properties` (`Pkg.ReleaseName`); <https://github.com/android/ndk/releases> |
 | JDK of CI                                             | `.github/workflows/build.yml` (`java-version`)                                     | the lowest JDK that `README.md` names                                                                                                                      |
-| Lowest iOS and macOS                                  | catalog `ios-min`, `macos-min`                                                     | the lowest that the Kotlin of the catalog supports (its compatibility guide)                                                                               |
+| Lowest iOS, tvOS and macOS                            | catalog `ios-min`, `tvos-min`, `macos-min`                                         | the lowest that the Kotlin of the catalog supports (its compatibility guide)                                                                               |
 | GitHub Actions                                        | `.github/workflows/build.yml` (`uses:`)                                            | `gh api repos/<owner>/<action>/releases/latest`                                                                                                            |
 | QuickJS                                               | `native/cmake/deps.cmake` (URL and sha256)                                         | <https://bellard.org/quickjs/>                                                                                                                             |
 | Ada                                                   | `native/cmake/deps.cmake` (URL and sha256)                                         | `gh api repos/ada-url/ada/releases/latest` (each asset has a `digest`)                                                                                     |
@@ -100,9 +100,9 @@ These move together; check each pair before you change one:
   which only detekt 2.0 alphas have; the reason is in the catalog). Update
   them together, and run `./gradlew check`.
 - **Kotlin and Apple:** a new Kotlin can need a newer Xcode than the CI runner
-  (`macos-*` in `.github/workflows/build.yml`) has, and raise the lowest iOS and
-  macOS that it supports (catalog `ios-min`, `macos-min`: the C code is built
-  for the same ones). It can also ask `xcodebuild` for more than the stand-in in
+  (`macos-*` in `.github/workflows/build.yml`) has, and raise the lowest iOS,
+  tvOS and macOS that it supports (catalog `ios-min`, `tvos-min`, `macos-min`: the
+  C code is built for the same ones). It can also ask `xcodebuild` for more than the stand-in in
   `tools/no-xcode` answers: run `./gradlew :core:macosArm64Test` with it, and
   put in it the version of Xcode that the new Kotlin names.
 - **Kotlin and the library's users:** see `KNOWN-ISSUES.md`, "The library's

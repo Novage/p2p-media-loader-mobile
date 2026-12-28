@@ -25,7 +25,7 @@ val ndkHost =
 extra.set("ndkHost", ndkHost)
 
 // The Apple targets that this computer can build: none on Linux and Windows, macOS where Kotlin
-// finds an Xcode (or tools/no-xcode, see the README), and iOS where Xcode has its SDK.
+// finds an Xcode (or tools/no-xcode, see the README), and iOS and tvOS where Xcode has their SDKs.
 fun xcrun(vararg arguments: String): Boolean =
     providers
         .exec {
@@ -44,10 +44,22 @@ val appleTargets = buildList {
             add("iosArm64")
             add("iosSimulatorArm64")
         }
+        if (xcrun("--sdk", "appletvos", "--show-sdk-path")) {
+            add("tvosArm64")
+            add("tvosSimulatorArm64")
+        }
     }
 }
 
 extra.set("appleTargets", appleTargets)
+
+// The library for tvOS is only built, not tested: its tests need a simulator that Xcode does not
+// bring, and iOS runs the same code.
+subprojects {
+    tasks.configureEach {
+        if (name.contains("tvos", ignoreCase = true) && "Test" in name) enabled = false
+    }
+}
 
 // One formatter for every Kotlin and Gradle file: ktfmt leaves no style to
 // choose, so code from any author comes out the same.

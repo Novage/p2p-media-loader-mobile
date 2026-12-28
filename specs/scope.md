@@ -5,7 +5,7 @@ and what it leaves out.
 
 ## Purpose
 
-The library lets a native player on a phone or a tablet get media segments
+The library lets a native player on a phone, a tablet, a TV or a Mac get media segments
 from other viewers of the same stream, and give segments to them. A segment
 that no peer can give in time comes from the origin over HTTP, as it would
 without the library. The player plays the same bytes in both cases.
@@ -20,15 +20,22 @@ segment identity and peer messages are those of the web project; see
 
 ## Platforms
 
-| Platform | Devices         | Distribution                               |
-| -------- | --------------- | ------------------------------------------ |
-| Android  | Phones, tablets | Maven Central                              |
-| iOS      | iPhones, iPads  | Swift Package Manager, with an XCFramework |
+| Platform   | Devices                 | From version       | Distribution                                                  |
+| ---------- | ----------------------- | ------------------ | ------------------------------------------------------------- |
+| Android    | Phones, tablets         | 7.0 (API level 24) | Maven Central                                                 |
+| Android TV | Google TV, Android TV   | 7.0 (API level 24) | The same artifacts as for phones                              |
+| iOS        | iPhones, iPads          | 15.0               | Swift Package Manager, with an XCFramework on GitHub Releases |
+| tvOS       | Apple TV                | 15.0               | The same package                                              |
+| macOS      | Macs with Apple silicon | 12.0               | The same package                                              |
 
-On Android, the library runs on Android 7.0 (API level 24) and later.
+- **Android TV** has nothing of its own in the library. The app gives what a TV needs: the
+  entry in the launcher, the control with a remote, and a pause when the viewer leaves
+  the app, because a TV shows no notification that stops the sound.
+- **tvOS is not tested** ([KNOWN-ISSUES.md](../KNOWN-ISSUES.md)). It has its own build of
+  the same code as iOS, and what the specs say about iOS is the design for tvOS too.
 
-Android TV, tvOS, desktop platforms and the web are outside the scope. The web
-has P2P Media Loader itself.
+Windows, Linux and the web are outside the scope. The web has P2P Media Loader
+itself.
 
 ## How requests reach the library
 
@@ -56,8 +63,8 @@ design.
 | -------- | -------------- | ----------------- |
 | Android  | Media3         | Data source       |
 | Android  | Any URL player | Local HTTP server |
-| iOS      | AVPlayer       | Local HTTP server |
-| iOS      | Any URL player | Local HTTP server |
+| Apple    | AVPlayer       | Local HTTP server |
+| Apple    | Any URL player | Local HTTP server |
 
 Each integration does the three things a web player adapter does, and no
 others: it passes manifest bytes to the core, it sends segment requests
@@ -150,10 +157,10 @@ policy.
 
 ## Outside the scope
 
-- DASH on iOS, and P2P for DASH through the local server.
+- DASH on Apple platforms, and P2P for DASH through the local server.
 - P2P while casting.
 - Downloads for offline playback.
 - Ready integrations for players other than Media3 and AVPlayer, ExoPlayer 2.x
   among them. Such players use the local server, and their app reports the
   playback state.
-- Android TV, tvOS and desktop platforms.
+- Windows and Linux, and Macs with an Intel processor.

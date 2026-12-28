@@ -60,6 +60,8 @@ kotlin {
     if ("macosArm64" in appleTargets) macosArm64()
     if ("iosArm64" in appleTargets) iosArm64()
     if ("iosSimulatorArm64" in appleTargets) iosSimulatorArm64()
+    if ("tvosArm64" in appleTargets) tvosArm64()
+    if ("tvosSimulatorArm64" in appleTargets) tvosSimulatorArm64()
 
     // The C engine (native/), built for each target.
     targets.withType<KotlinNativeTarget>().configureEach {

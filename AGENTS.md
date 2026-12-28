@@ -6,7 +6,7 @@ point here; this file is the source of truth.
 
 P2P Media Loader Mobile brings the P2P delivery of
 [P2P Media Loader](https://github.com/Novage/p2p-media-loader) to native
-players on Android and iOS. Mobile peers and web peers share one swarm, so the
+players on Android, iOS, tvOS and macOS. Mobile peers and web peers share one swarm, so the
 peer protocol and segment identity are those of the web project, not a copy of
 them. Start at [`specs/README.md`](specs/README.md).
 
@@ -108,11 +108,12 @@ its own, tested with web peers in the same swarm.
   - Prettier on the changed files, with the version `tools/node-peer` pins
     (after `npm ci` there):
     `tools/node-peer/node_modules/.bin/prettier --check --ignore-unknown <files>`.
-- **Kotlin goes in `commonMain`.** The library is for Android and iOS. A
-  platform source set holds only what needs the platform, such as JNI, the
+- **Kotlin goes in `commonMain`.** The library is for Android and for
+  Apple platforms. A platform source set holds only what needs the platform, such as JNI, the
   logs or the HTTP engine; a plan names each such file and its reason. What
-  iOS and macOS share is in `appleMain`, and `iosMain` holds only what macOS
-  does not have: macOS is where the library for iOS is developed and tested.
+  iOS, tvOS and macOS share is in `appleMain`, and `iosMain` holds only what the
+  others do not have: a Mac is where this code is developed and tested first. tvOS is
+  built and not tested (KNOWN-ISSUES.md).
   Tests go in `commonTest` in the same way, with the HTTP and WebSocket server
   of `testing/`, which is not published. `:media3` is Android only, as Media3
   is.

@@ -101,7 +101,8 @@ library. It has no documentation for an app developer.
 
 - **Guides,** short and by task: add the library to an app, play with Media3,
   play with another player through the local server, play in the background,
-  the settings, what to check when there is no P2P.
+  the settings, an app for Google TV or Apple TV (specs/scope.md, "Platforms"), what to
+  check when there is no P2P.
 - **An API reference,** made from the KDoc comments in the code with Dokka.
   The public API has these comments already.
 - **Published on GitHub Pages,** one folder for each minor version, as the

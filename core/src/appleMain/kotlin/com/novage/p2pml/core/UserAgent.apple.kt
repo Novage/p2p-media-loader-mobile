@@ -9,8 +9,13 @@ import platform.Foundation.NSProcessInfo
 
 @OptIn(ExperimentalForeignApi::class, ExperimentalNativeApi::class)
 internal actual fun systemName(): String {
-    // "iPhone" on an iPad too: its name needs UIKit.
-    val name = if (Platform.osFamily == OsFamily.MACOSX) "macOS" else "iPhone; iOS"
+    val name =
+        when (Platform.osFamily) {
+            OsFamily.MACOSX -> "macOS"
+            OsFamily.TVOS -> "tvOS"
+            // On an iPad too: its name needs UIKit.
+            else -> "iPhone; iOS"
+        }
     return NSProcessInfo.processInfo.operatingSystemVersion.useContents {
         "$name $majorVersion.$minorVersion"
     }

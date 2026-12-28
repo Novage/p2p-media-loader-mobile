@@ -419,7 +419,7 @@ engine.close()
 
 ## In Swift
 
-`:core` and `:proxy` are one framework, `P2PMediaLoader`, for iOS and macOS. It is a
+`:core` and `:proxy` are one framework, `P2PMediaLoader`, for iOS, tvOS and macOS. It is a
 dynamic one, so that the Mbed TLS and libdatachannel in it do not clash with an
 app's own. The calls, names and meanings are the ones of Kotlin, with these
 differences:

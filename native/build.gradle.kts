@@ -163,7 +163,11 @@ abstract class AppleNativeBuild : CmakeBuild() {
                 "-DCMAKE_BUILD_TYPE=RelWithDebInfo",
                 "-DP2PML_APPLE=ON",
                 // CMake's own default on a Mac, where its name would mean a cross-compilation.
-                "-DCMAKE_SYSTEM_NAME=iOS".takeIf { sdk.get() != "macosx" },
+                when {
+                    sdk.get() == "macosx" -> null
+                    sdk.get().startsWith("appletv") -> "-DCMAKE_SYSTEM_NAME=tvOS"
+                    else -> "-DCMAKE_SYSTEM_NAME=iOS"
+                },
                 "-DCMAKE_OSX_SYSROOT=${sdk.get()}",
                 "-DCMAKE_OSX_ARCHITECTURES=arm64",
                 "-DCMAKE_OSX_DEPLOYMENT_TARGET=${minVersion.get()}",
@@ -246,6 +250,8 @@ val appleSdks =
         "macosArm64" to ("macosx" to libs.versions.macos.min.get()),
         "iosArm64" to ("iphoneos" to libs.versions.ios.min.get()),
         "iosSimulatorArm64" to ("iphonesimulator" to libs.versions.ios.min.get()),
+        "tvosArm64" to ("appletvos" to libs.versions.tvos.min.get()),
+        "tvosSimulatorArm64" to ("appletvsimulator" to libs.versions.tvos.min.get()),
     )
 
 for (target in rootProject.extra["appleTargets"] as List<*>) {
