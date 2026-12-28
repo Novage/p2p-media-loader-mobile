@@ -9,9 +9,10 @@ import androidx.media3.datasource.TransferListener
 import androidx.media3.exoplayer.upstream.BandwidthMeter
 import java.util.concurrent.ConcurrentLinkedQueue
 
-// A bandwidth meter with a fixed estimate, which notes the transfers that end.
+// A bandwidth meter with a fixed estimate, which notes the transfers that start and that end.
 @OptIn(UnstableApi::class)
 internal class FixedMeter : BandwidthMeter {
+    val starts = ConcurrentLinkedQueue<DataSpec>()
     val ends = ConcurrentLinkedQueue<DataSpec>()
 
     private val listener =
@@ -20,7 +21,9 @@ internal class FixedMeter : BandwidthMeter {
                 source: DataSource,
                 dataSpec: DataSpec,
                 isNetwork: Boolean,
-            ) = Unit
+            ) {
+                starts += dataSpec
+            }
 
             override fun onTransferStart(
                 source: DataSource,

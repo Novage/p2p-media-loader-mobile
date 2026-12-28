@@ -1,5 +1,6 @@
 package com.novage.p2pml.media3
 
+import android.os.Handler
 import androidx.annotation.OptIn
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
@@ -11,6 +12,7 @@ import com.novage.p2pml.core.ByteRange
 import com.novage.p2pml.core.CoreConfig
 import com.novage.p2pml.core.LiveDelay
 import com.novage.p2pml.core.ProcessedManifest
+import java.util.concurrent.CompletableFuture
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.ConcurrentLinkedQueue
 import java.util.concurrent.TimeUnit
@@ -101,6 +103,13 @@ internal class TestLink(@Volatile override var isServed: Boolean = true) : Sourc
     override fun onManifest(manifest: ProcessedManifest) {
         manifests += manifest
     }
+}
+
+// Runs [block] on the handler's thread and gives its result, for TIMEOUT_SECONDS at most.
+internal fun <T> Handler.await(block: () -> T): T {
+    val result = CompletableFuture<T>()
+    post { runCatching(block).fold(result::complete, result::completeExceptionally) }
+    return result.get(TIMEOUT_SECONDS, TimeUnit.SECONDS)
 }
 
 // Waits until [condition] is true, for TIMEOUT_SECONDS at most.

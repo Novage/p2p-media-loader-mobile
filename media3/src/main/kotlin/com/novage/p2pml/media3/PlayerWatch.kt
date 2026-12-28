@@ -133,9 +133,12 @@ internal class PlayerWatch(
     // makes the player idle, and the app prepares the player again, or, for BEHIND_LIVE_WINDOW,
     // this watch does: the current item keeps the core for that recovery, while Media3 has its
     // source released. The state is the player's now, not the event's: a stop inside another
-    // callback comes after the calls that follow it.
+    // callback comes after the calls that follow it. A released player keeps its error and its
+    // item, and a preload manager can still prepare the engine's sources: none too.
     private fun checkCurrent() {
-        val stopped = player.playbackState == Player.STATE_IDLE && player.playerError == null
+        val stopped =
+            player.isReleased ||
+                player.playbackState == Player.STATE_IDLE && player.playerError == null
         onCurrent(if (stopped) null else player.currentMediaItem)
     }
 

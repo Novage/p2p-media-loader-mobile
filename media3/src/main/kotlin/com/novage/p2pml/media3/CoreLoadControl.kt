@@ -29,7 +29,8 @@ internal class CoreLoadControl(
     override fun shouldContinueLoading(parameters: LoadControl.Parameters): Boolean {
         // The inner control decides first, in every case, as without the limit.
         val wanted = inner.shouldContinueLoading(parameters)
-        val limit = placement()?.playerBuffer
+        // A preload is of another item than the placed one, and has a target of its own.
+        val limit = placement()?.playerBuffer.takeIf { parameters.playerId != PlayerId.PRELOAD }
         if (limit == null || !ownsDelay(parameters)) return wanted
         return wanted && parameters.bufferedDurationUs < (limit * C.MICROS_PER_SECOND).toLong()
     }

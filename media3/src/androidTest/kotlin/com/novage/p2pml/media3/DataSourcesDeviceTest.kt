@@ -498,7 +498,6 @@ class DataSourcesDeviceTest {
         const val UPSTREAM = "upstream"
         const val BODY_DELAY_SECONDS = 1L
         const val FORBIDDEN = 403
-        const val SLOW_SECONDS = 60L
         const val SEGMENT_BYTES = 100_000
         const val RANGE_BYTES = 1000
         const val PATTERN = 251

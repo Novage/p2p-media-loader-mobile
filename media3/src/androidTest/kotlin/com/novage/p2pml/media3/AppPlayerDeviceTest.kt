@@ -11,6 +11,7 @@ import androidx.media3.datasource.cache.Cache
 import androidx.media3.exoplayer.DefaultLoadControl
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.LoadControl
+import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.exoplayer.source.preload.DefaultPreloadManager
 import androidx.media3.exoplayer.source.preload.MediaSourceFactorySupplier
 import androidx.media3.exoplayer.upstream.DefaultLoadErrorHandlingPolicy
@@ -21,12 +22,14 @@ import java.util.concurrent.CompletableFuture
 import java.util.concurrent.ConcurrentLinkedQueue
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicInteger
+import java.util.concurrent.atomic.AtomicReference
 import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import mockwebserver3.Dispatcher
 import mockwebserver3.MockResponse
@@ -66,12 +69,7 @@ class AppPlayerDeviceTest {
 
     private fun url(path: String) = server.url(path).toString()
 
-    // Runs [block] on the looper thread and gives its result.
-    private fun <T> onLooper(block: () -> T): T {
-        val result = CompletableFuture<T>()
-        handler.post { runCatching(block).fold(result::complete, result::completeExceptionally) }
-        return result.get(TIMEOUT_SECONDS, TimeUnit.SECONDS)
-    }
+    private fun <T> onLooper(block: () -> T): T = handler.await(block)
 
     private fun awaitLoadable(url: String) = awaitUntil("$url is loadable") { core.canLoad(url) }
 
@@ -117,7 +115,7 @@ class AppPlayerDeviceTest {
             // The events that the loads left.
             onLooper {}
             assertTrue(asked.get() > 0, "the app's load control")
-            assertTrue(meter.ends.isNotEmpty(), "the app's meter")
+            assertTrue(meter.starts.isNotEmpty(), "the app's meter")
             assertFalse(core.canLoad(url("/seg0.ts")), "no core before bindPlayer")
             onLooper { engine.bindPlayer(player) }
             awaitLoadable(url("/seg0.ts"))
@@ -171,6 +169,35 @@ class AppPlayerDeviceTest {
                 manager.release()
             }
         }
+    }
+
+    // A preload manager can prepare a source after the release: the engine then checks again.
+    @Test
+    fun aReleasedPlayerHasNoItemAlsoAfterAnError() {
+        val impatient = DefaultLoadErrorHandlingPolicy(/* minimumLoadableRetryCount= */ 0)
+        val current = AtomicReference<MediaItem?>()
+        val player = onLooper {
+            val sources = DefaultMediaSourceFactory(context).setLoadErrorHandlingPolicy(impatient)
+            ExoPlayer.Builder(context, sources).setLooper(looper.looper).build()
+        }
+        val watch = PlayerWatch(player, {}, current::set) { null }
+        try {
+            onLooper {
+                watch.start()
+                player.setMediaItem(MediaItem.fromUri(url("/missing.m3u8")))
+                player.prepare()
+            }
+            awaitUntil("the player's error") { onLooper { player.playerError } != null }
+            onLooper { watch.check() }
+            onLooper {}
+            assertNotNull(current.get(), "an error keeps the item")
+        } finally {
+            onLooper { player.release() }
+        }
+        awaitUntil("the release") { current.get() == null }
+        watch.check()
+        onLooper {}
+        assertNull(current.get())
     }
 
     @Test

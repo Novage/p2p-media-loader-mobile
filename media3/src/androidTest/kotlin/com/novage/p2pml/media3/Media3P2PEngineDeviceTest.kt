@@ -122,12 +122,7 @@ class Media3P2PEngineDeviceTest {
 
     private fun url(path: String) = server.url(path).toString()
 
-    // Runs [block] on the looper thread and gives its result.
-    private fun <T> onLooper(block: () -> T): T {
-        val result = CompletableFuture<T>()
-        handler.post { runCatching(block).fold(result::complete, result::completeExceptionally) }
-        return result.get(TIMEOUT_SECONDS, TimeUnit.SECONDS)
-    }
+    private fun <T> onLooper(block: () -> T): T = handler.await(block)
 
     private fun awaitLoadable(url: String) = awaitUntil("$url is loadable") { core.canLoad(url) }
 

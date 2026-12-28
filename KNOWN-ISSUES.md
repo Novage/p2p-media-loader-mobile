@@ -226,7 +226,10 @@ that describes the behaviour, not here.
   of one URL in one playlist, it can give the core to the other one's
   source, whose loads then go over HTTP. A source of the app's own
   (`setMediaSource`) for the URL of the engine's item that it replaces
-  keeps the core in that item's swarm until the item changes again. A fix needs a way to tell such
+  keeps the core in that item's swarm until the item changes again. A preload
+  manager that prepares a source of its own for the URL that plays takes the core
+  from the source that plays, whose segments then load over HTTP: the player must
+  get such an item from the manager's `getMediaSource`. A fix needs a way to tell such
   a source from a recovery, where Media3 prepares the engine's source again.
 - **A playlist can reach the core of the next item.** The engine gives a
   playlist to the core when its source has the core. A playlist whose load

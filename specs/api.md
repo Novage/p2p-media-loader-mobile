@@ -281,8 +281,12 @@ engine.bindPlayer(player)
   are also fields, for code with setters of its own.
 - **The app sets what it wants on `mediaSourceFactory`:** a DRM session manager provider, an
   error policy (`LoadErrorHandlingPolicy`), CMCD. The engine's sources take it.
-- **`bindPlayer` comes on the player's thread, once.** The player can have its items already. P2P
-  starts at this call.
+- **`bindPlayer` comes on the player's thread, once, before the app prepares the player.** The
+  engine does its part from this call on. A player that has its items already gets P2P too, but
+  a live one stays where Media3 started it, near the live edge, where peers have little to give,
+  until it seeks to its default position. Where Media3 can change a live player's speed (a
+  playlist with a program date time and `HOLD-BACK`, or an item with live speeds), it goes back to
+  the core's place at 0.97 of the speed. An error before the call is the app's to handle.
 - **A player needs all of it,** and the engine cannot see what is missing, because ExoPlayer does
   not say which parts it has. Without `bindPlayer` or the media source factory, there is no P2P.
   Without the load control, a live player loads the segments itself that are left to peers.
@@ -360,10 +364,11 @@ In both ways, the engine does this:
   ```
 
 - **Preload:** for the best P2P ratio, an app does not preload through the
-  engine: no `DefaultPreloadManager` and no `setPreloadConfiguration`. Both work:
-  the manager takes the three parts
-  (the factory through `setMediaSourceFactorySupplier`), and `bindPlayer` its player. A
-  preload plays, but a preloaded item loads over HTTP until it plays. The
+  engine: no `DefaultPreloadManager` and no `setPreloadConfiguration`. Both
+  work: the manager takes the three parts (the factory through
+  `setMediaSourceFactorySupplier`), and `bindPlayer` its player. The player
+  gets each item that the manager has from `getMediaSource`, not as a `MediaItem`
+  (KNOWN-ISSUES.md). A preload plays, but a preloaded item loads over HTTP until it plays. The
   next item of a playlist, which Media3 prepares before the current one
   ends, loads its first playlists and segments over HTTP in the same way.
 - **The playback state:** the engine reports it to the core
@@ -400,7 +405,7 @@ In both ways, the engine does this:
   offset of the app's own, a playlist with `EXT-X-START`, and an MPD with a
   `ServiceDescription` latency target keep Media3's placement. A live
   `SegmentBase` stream has its placement from its index (KNOWN-ISSUES.md).
-- **Forward buffer:** the load control (a `DefaultLoadControl`) stops the
+- **Forward buffer:** the load control (on top of the app's, or of a `DefaultLoadControl`) stops the
   loads of a live player that the engine placed at the core's
   `playerBufferFor`, a segment short of the delay, as the web adapters hold
   their players' buffers. The limit is measured from the engine's delay, so
@@ -446,8 +451,8 @@ In both ways, the engine does this:
   type in its own way, so the meter does not count a segment of a secondary
   stream (`SegmentResponse.streamType`), such as an audio rendition, as
   HLS.js counts only its main fragments. Until the core gives a bandwidth
-  (no core, P2P off, or before its first main segment), the estimate is a
-  `DefaultBandwidthMeter`'s, which times the transfers of `upstream`.
+  (no core, P2P off, or before its first main segment), the estimate is the
+  app's meter's, or a `DefaultBandwidthMeter`'s, which times the transfers of `upstream`.
 
 ## In Swift
 

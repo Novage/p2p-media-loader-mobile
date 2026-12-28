@@ -172,7 +172,11 @@ internal constructor(
     /**
      * Watches [player], which the app built with the parts of [getPartsForExoPlayer], for the core,
      * as `HlsJsP2PEngine.bindHls()`: see [buildPlayer] for what the watch does. Without it, the
-     * player plays with no P2P. The player can have items already, but P2P starts here.
+     * player plays with no P2P. Call it before the app prepares the player: the engine does its
+     * part from here on. A live player that plays already stays where Media3 started it, near the
+     * live edge, where peers have little to give, until it seeks to its default position; where
+     * Media3 can change the speed of the stream, it goes back to its place slowly. An error before
+     * this call is the app's.
      *
      * Call it on the thread that uses the player, once: the engine serves one player.
      *

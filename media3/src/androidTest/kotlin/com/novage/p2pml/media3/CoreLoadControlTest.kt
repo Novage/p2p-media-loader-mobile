@@ -41,9 +41,13 @@ class CoreLoadControlTest {
     private val control = CoreLoadControl(inner) { placement }
 
     // In a live window that the engine places, unless [timeline] says otherwise.
-    private fun buffered(seconds: Double, timeline: Timeline = liveTimeline()) =
+    private fun buffered(
+        seconds: Double,
+        timeline: Timeline = liveTimeline(),
+        player: PlayerId = PlayerId.UNSET,
+    ) =
         LoadControl.Parameters(
-            PlayerId.UNSET,
+            player,
             timeline,
             MediaPeriodId(timeline.getUidOfPeriod(0)),
             0,
@@ -101,6 +105,16 @@ class CoreLoadControlTest {
             control.shouldContinueLoading(unknown),
             "a period that the timeline does not know",
         )
+    }
+
+    // Of another item, while the placed one plays.
+    @Test
+    fun aPreloadKeepsTheInnerBuffer() {
+        placement = PLACEMENT
+        val preload = buffered(LONG_BUFFER, player = PlayerId.PRELOAD)
+        assertTrue(control.shouldContinueLoading(preload))
+        wanted = false
+        assertFalse(control.shouldContinueLoading(preload))
     }
 
     @Test
