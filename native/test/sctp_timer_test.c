@@ -91,6 +91,15 @@ static long switches(void) {
 #endif
 }
 
+// The ticks stop while the device sleeps, as the thread's wait does. On a Mac that
+// slept since its start, this fails with CLOCK_MONOTONIC.
+static void test_clock(void) {
+#ifdef __APPLE__
+  uint32_t uptime = (uint32_t)(clock_gettime_nsec_np(CLOCK_UPTIME_RAW) / 1000000);
+  CHECK(sctp_get_tick_count() - uptime < LATE_MS);
+#endif
+}
+
 static void test_timers(void) {
   static test_timer never, stopped, late, early, again;
   test_timer *all[] = {&never, &stopped, &late, &early, &again};
@@ -135,6 +144,7 @@ int main(void) {
   // The second time: the thread starts again after its end.
   for (int i = 0; i < 2; i++) {
     usrsctp_init(0, NULL, NULL);
+    test_clock();
     test_timers();
     int64_t start_of_end = now_ms();
     while (usrsctp_finish() != 0) {

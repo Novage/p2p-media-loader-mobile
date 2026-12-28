@@ -5,30 +5,37 @@ patch of usrsctp". The test: native/test/sctp_timer_test.c.
 
 --- a/usrsctplib/netinet/sctp_callout.c
 +++ b/usrsctplib/netinet/sctp_callout.c
-@@ -59,19 +59,36 @@
+@@ -59,19 +59,48 @@
  /*
   * Callout/Timer routines for OS that doesn't have them
   */
 -#if defined(__APPLE__) || defined(__Userspace__)
 -static uint32_t ticks = 0;
--#else
--extern int ticks;
 +#if defined(_WIN32)
 +#error "p2p-media-loader-mobile: this timer thread is for POSIX systems only"
- #endif
++#endif
 +#include <time.h>
- 
--uint32_t sctp_get_tick_count(void) {
--	uint32_t ret;
++
 +/* The longest delay of a timer, in ms. */
 +#define TIMEOUT_INTERVAL 10
 +/* The longest sleep of the timer thread, in ms. */
 +#define TIMEOUT_MAX (60 * 1000)
++
++/*
++ * The clock of the ticks and of the thread's sleep. It must be one clock: if the
++ * ticks went on while the device sleeps and the thread's sleep did not, a new
++ * timer would not wake the thread. On Apple systems, CLOCK_MONOTONIC goes on, and
++ * pthread_cond_timedwait_relative_np does not.
++ */
++#if defined(__APPLE__)
++#define SCTP_TIMER_CLOCK CLOCK_UPTIME_RAW
+ #else
+-extern int ticks;
++#define SCTP_TIMER_CLOCK CLOCK_MONOTONIC
+ #endif
  
--	SCTP_TIMERQ_LOCK();
--	ret = ticks;
--	SCTP_TIMERQ_UNLOCK();
--	return ret;
+-uint32_t sctp_get_tick_count(void) {
+-	uint32_t ret;
 +/*
 + * Under SCTP_TIMERQ_LOCK: the timer thread sleeps until sctp_timer_wake, and
 + * a timer that is due earlier wakes it.
@@ -42,8 +49,12 @@ patch of usrsctp". The test: native/test/sctp_timer_test.c.
 +sctp_clock_ticks(void)
 +{
 +	struct timespec now;
-+
-+	(void)clock_gettime(CLOCK_MONOTONIC, &now);
+ 
+-	SCTP_TIMERQ_LOCK();
+-	ret = ticks;
+-	SCTP_TIMERQ_UNLOCK();
+-	return ret;
++	(void)clock_gettime(SCTP_TIMER_CLOCK, &now);
 +	return (sctp_msecs_to_ticks((uint32_t)((uint64_t)now.tv_sec * 1000 + (uint64_t)now.tv_nsec / 1000000)));
 +}
 +
@@ -52,7 +63,7 @@ patch of usrsctp". The test: native/test/sctp_timer_test.c.
  }
  
  /*
-@@ -92,6 +109,7 @@
+@@ -92,6 +121,7 @@
                      void *arg)
  {
  	int ret = 0;
@@ -60,7 +71,7 @@ patch of usrsctp". The test: native/test/sctp_timer_test.c.
  
  	/* paranoia */
  	if ((c == NULL) || (ftn == NULL))
-@@ -123,8 +141,16 @@
+@@ -123,8 +153,16 @@
  	c->c_arg = arg;
  	c->c_flags = (SCTP_CALLOUT_ACTIVE | SCTP_CALLOUT_PENDING);
  	c->c_func = ftn;
@@ -78,7 +89,7 @@ patch of usrsctp". The test: native/test/sctp_timer_test.c.
  	SCTP_TIMERQ_UNLOCK();
  	return (ret);
  }
-@@ -151,18 +177,18 @@
+@@ -151,18 +189,18 @@
  }
  
  void
@@ -101,7 +112,7 @@ patch of usrsctp". The test: native/test/sctp_timer_test.c.
  			sctp_os_timer_next = TAILQ_NEXT(c, tqe);
  			TAILQ_REMOVE(&SCTP_BASE_INFO(callqueue), c, tqe);
  			c_func = c->c_func;
-@@ -190,28 +216,64 @@
+@@ -190,28 +228,64 @@
  #endif
  
  #if defined(__Userspace__)
@@ -141,7 +152,7 @@ patch of usrsctp". The test: native/test/sctp_timer_test.c.
 +	until.tv_nsec = (long)(sleep % 1000) * 1000 * 1000;
 +	(void)pthread_cond_timedwait_relative_np(&sctp_timer_cond, &SCTP_BASE_VAR(timer_mtx), &until);
 +#else
-+	(void)clock_gettime(CLOCK_MONOTONIC, &until);
++	(void)clock_gettime(SCTP_TIMER_CLOCK, &until);
 +	until.tv_sec += sleep / 1000;
 +	until.tv_nsec += (long)(sleep % 1000) * 1000 * 1000;
 +	if (until.tv_nsec >= 1000 * 1000 * 1000) {
@@ -179,7 +190,7 @@ patch of usrsctp". The test: native/test/sctp_timer_test.c.
  	}
  	return (NULL);
  }
-@@ -224,7 +286,14 @@
+@@ -224,7 +298,14 @@
  	 * here, it is being done in sctp_pcb_init()
  	 */
  	int rc;
@@ -187,14 +198,14 @@ patch of usrsctp". The test: native/test/sctp_timer_test.c.
  
 +	(void)pthread_condattr_init(&attr);
 +#if !defined(__APPLE__)
-+	(void)pthread_condattr_setclock(&attr, CLOCK_MONOTONIC);
++	(void)pthread_condattr_setclock(&attr, SCTP_TIMER_CLOCK);
 +#endif
 +	(void)pthread_cond_init(&sctp_timer_cond, &attr);
 +	(void)pthread_condattr_destroy(&attr);
  	rc = sctp_userspace_thread_create(&SCTP_BASE_VAR(timer_thread), user_sctp_timer_iterate);
  	if (rc) {
  		SCTP_PRINTF("ERROR; return code from sctp_thread_create() is %d\n", rc);
-@@ -236,14 +305,16 @@
+@@ -236,14 +317,16 @@
  void
  sctp_stop_timer_thread(void)
  {

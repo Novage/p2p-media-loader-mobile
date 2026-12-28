@@ -326,7 +326,8 @@ in `fetchNativeDeps`. For each new commit of usrsctp:
    patch fits. The patch depends on these things: only `sctp_os_timer_start` puts a
    timer in the queue `callqueue`; all of it is under `SCTP_TIMERQ_LOCK`, a pthread
    mutex (`timer_mtx`); nothing else counts the ticks; and `sctp_get_tick_count` is
-   used only to compare times.
+   used only to compare times. The ticks and the thread's sleep must use one clock
+   (`SCTP_TIMER_CLOCK`), which stops while the device sleeps.
 3. If the patch does not fit, make it again. Extract the new archive two times, into
    the folders `a` and `b`, outside the repository. Make the change in `b`, with the old
    patch as the guide, and write the new patch from their parent folder:

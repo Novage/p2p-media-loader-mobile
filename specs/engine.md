@@ -411,7 +411,8 @@ Mbed TLS (DTLS). Its own log is off.
   timer thread wakes every 10 ms for as long as the process runs, also with no
   peer, which costs battery. With the patch, it sleeps until the next timer is
   due, and a new timer that is due earlier wakes it. A timer still fires at most
-  10 ms late, and the time comes from the clock. The test is
+  10 ms late. The time comes from a clock that stops while the device sleeps, as the
+  thread's sleep does. The test is
   `native/test/sctp_timer_test.c` (ctest `sctp_timer`).
 - **Data channels only:** `NO_MEDIA` and `NO_WEBSOCKET` (`WebSocket` is
   the platform's, see "The platform's network clients"), and libjuice has
