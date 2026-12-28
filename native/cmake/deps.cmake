@@ -24,6 +24,8 @@ function(fetch folder url sha256)
   set(stamp "${destination}/.sha256")
   set(pin "${sha256}")
   if(ARGN)
+    # Before the download: without this program, each build would download again.
+    find_program(PATCH_PROGRAM patch REQUIRED)
     set(patch "${CMAKE_CURRENT_LIST_DIR}/${ARGN}")
     file(SHA256 "${patch}" patch_sha256)
     string(APPEND pin " ${patch_sha256}")
@@ -60,7 +62,7 @@ function(fetch folder url sha256)
   if(ARGN)
     # -F 0: the lines around each change must be the same, so that a new release
     # with other code there fails here.
-    execute_process(COMMAND patch -p1 -F 0 -i "${patch}"
+    execute_process(COMMAND "${PATCH_PROGRAM}" -p1 -F 0 -i "${patch}"
       WORKING_DIRECTORY "${destination}" COMMAND_ERROR_IS_FATAL ANY)
   endif()
   file(WRITE "${stamp}" "${pin}")

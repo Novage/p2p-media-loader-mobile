@@ -21,6 +21,7 @@ You need the Android SDK, with the NDK and CMake versions that
 them, under "SDK Tools", with "Show Package Details"), JDK 17 or later, and a
 C and C++20 compiler for the computer, for the C tests (on a Mac, Xcode's
 Command Line Tools; on Linux, gcc and g++ 13 or later). The build also needs
+the program `patch`, which macOS and most Linux systems have, and
 Node 24 or later, with npm: it installs the web core that `libp2pml.so`
 embeds (`native/package.json`). Gradle runs `npm` from the `PATH` of its
 daemon, so an IDE that starts Gradle must see the same `PATH` as the
