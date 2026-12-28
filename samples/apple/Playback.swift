@@ -59,6 +59,8 @@ final class Playback: ObservableObject {
         }
         observe(item)
         player.isMuted = options.isMuted
+        // Else iOS pauses a video when the screen locks.
+        player.audiovisualBackgroundPlaybackPolicy = .continuesIfPossible
         player.replaceCurrentItem(with: item)
         player.play()
         timer = Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { [weak self] _ in
@@ -87,8 +89,9 @@ final class Playback: ObservableObject {
             self.engine = engine
             listen(to: engine)
             let stream = try engine.openStream(manifestUrl: url.absoluteString, adapter: adapter)
-            note("local port \(URL(string: stream.localUrl)?.port ?? 0)")
-            return URL(string: stream.localUrl) ?? url
+            let local = URL(string: stream.localUrl)
+            note("local port \(local?.port ?? 0)")
+            return local ?? url
         } catch {
             note("no P2P: \(error)")
             return url
@@ -122,7 +125,9 @@ extension Playback {
             this.log.write("segment \(load.downloadSource) \(load.bytesLength) \(load.segment.url)")
         }
         on(CoreEventOnSegmentError.shared, of: engine) { this, failure in
-            this.note("segment failed, \(failure.downloadSource): \(failure.error.message)")
+            let error = failure.error
+            this.note(
+                "segment failed, \(failure.downloadSource): \(error.type ?? "") \(error.message)")
         }
         on(CoreEventOnPeerError.shared, of: engine) { this, failure in
             this.note("peer error: \(failure.error.message)")
@@ -161,7 +166,12 @@ extension Playback {
         statusObserver = item.observe(\.status) { [weak self] item, _ in
             guard item.status == .failed else { return }
             DispatchQueue.main.async {
-                self?.note("the player failed: \(item.error.map { "\($0)" } ?? "")")
+                // It can name the local URL, whose secret stays out of the log.
+                let error = item.error.map { "\($0)" } ?? ""
+                self?.note(
+                    "the player failed: "
+                        + error.replacingOccurrences(
+                            of: "p2p:\\w+@", with: "", options: .regularExpression))
             }
         }
     }

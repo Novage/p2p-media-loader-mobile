@@ -64,7 +64,7 @@ item, which `DefaultMediaSourceFactory` also adds (KNOWN-ISSUES.md,
 
 The design of the local server ([specs/local-server.md](specs/local-server.md))
 expects these things of AVPlayer. On macOS 27 they are tested, with the local
-server and a live stream that has separate audio. On an iPhone none of them is:
+server and a live stream that has separate audio. On an iPhone only AirPlay video is:
 
 - **Bandwidth.** It counts from the headers of a response. With an origin of
   10 Mbit/s it measured 7.6 Mbit/s, and with one of 2.4 Mbit/s it measured 2.4 and
@@ -79,12 +79,10 @@ server and a live stream that has separate audio. On an iPhone none of them is:
   stays as it is.
 - **Live delay.** An offset that is set during the playback moves the player with
   no seek and no stall.
-- **AirPlay video.** With the local URL, the Mac loads the segments and passes them
-  to the TV, and P2P works in both directions. With the public URL of the origin,
-  the TV loads the stream itself, and the Mac loads almost nothing. The position
-  starts near 0 again when AirPlay starts. If an iPhone does not pass on a local
-  URL, the app needs the real one while `isExternalPlaybackActive` is true, with no
-  P2P.
+- **AirPlay video.** With the local URL, the Mac or the iPhone loads the segments and
+  passes them to the TV, and P2P works in both directions. With the public URL of the
+  origin, the TV loads the stream itself, and the Mac loads almost nothing. The
+  position starts near 0 again when AirPlay starts.
 
 **Not tested on any platform: content steering.** What AVPlayer does when a
 steering server names a new host.
