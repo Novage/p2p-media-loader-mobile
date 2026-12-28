@@ -198,6 +198,18 @@ class CoreTest {
     }
 
     @Test
+    fun theAppsMemoryLimitWinsOverTheDefault() {
+        fun limitOf(core: Core) = runBlocking { core.getConfig() }.segmentMemoryStorageLimit
+        withCore(testConfig(), DEFAULT_MEMORY_MIB) {
+            assertEquals(DEFAULT_MEMORY_MIB, limitOf(it), "no limit of the app")
+        }
+        val config = testConfig().apply { segmentMemoryStorageLimit = MEMORY_MIB }
+        withCore(config, DEFAULT_MEMORY_MIB) {
+            assertEquals(MEMORY_MIB, limitOf(it), "a limit of the app")
+        }
+    }
+
+    @Test
     fun theStreamsAndTheirSegmentsComeFromTheCore() {
         giveManifests()
         val stream = runBlocking { core.getStreams() }.single()
@@ -250,8 +262,12 @@ class CoreTest {
     private var ownEngine: JsEngine? = null
 
     // Runs [test] with a core of its own, made with [config], and closes it.
-    private fun withCore(config: CoreConfig, test: (Core) -> Unit) {
-        Core(config) {
+    private fun withCore(
+        config: CoreConfig,
+        defaultMemoryLimit: Double? = null,
+        test: (Core) -> Unit,
+    ) {
+        Core(config, defaultMemoryLimit) {
                 JsEngine("test-agent") { _, message -> lines.put(message) }.also { ownEngine = it }
             }
             .use(test)
@@ -908,6 +924,7 @@ class CoreTest {
         const val DEFAULT_HTTP_TRIES = 3
         const val MAIN_HTTP_TRIES = 5
         const val MEMORY_MIB = 64.0
+        const val DEFAULT_MEMORY_MIB = 32.0
         const val BUFFER_AHEAD = 30.0
         // The range of range.ts in MEDIA, and another one.
         val RANGE = ByteRange(0, 999)

@@ -98,6 +98,7 @@ It also takes optional intent extras, for a test that a script starts:
 - `proxy`: when it is `true`, a plain ExoPlayer plays through the local server
   ([specs/local-server.md](specs/local-server.md)).
 - `memoryLimit`, an integer: the limit of the core's memory for segments, in MiB.
+  Without it, the library's default (`specs/engine.md`, "The memory for segments").
 - `totals`: when it is `false`, the sample does not listen to the core (below).
 - `panel`: when it is `false`, the sample shows only the video, so that a
   measurement does not count the numbers on the screen.

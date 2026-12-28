@@ -368,8 +368,9 @@ joins.
    protocol (`PEER_PROTOCOL_VERSION`), the globals the core reads, and the
    bundle's file name and exports. Read the user-agent rule of the default
    segment memory limit in the new bundle (`isAndroidWebview` and the
-   limits in its segment memory storage): specs/engine.md, "Globals", says
-   which limit the library's user agent gets.
+   limits in its segment memory storage). It applies when a device does not
+   tell its memory, and its limit for a phone is the largest default of the
+   library (`MemoryLimit.kt`): specs/engine.md, "The memory for segments".
 2. In `native/`: `npm install --ignore-scripts
 p2p-media-loader-core@<version>`. Check that the lockfile's `integrity`
    is the one that `npm view p2p-media-loader-core@<version> dist.integrity`

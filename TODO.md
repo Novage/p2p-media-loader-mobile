@@ -92,22 +92,6 @@ steering server names a new host.
 **Not tested on iOS and macOS: a player other than AVPlayer.** It must send the secret in
 the user part of the local URL ("Who can use the ports" in the design).
 
-### A memory limit for a phone
-
-The core keeps the segments in memory, up to `segmentMemoryStorageLimit`. With
-no setting, the limit on Android and iOS is 1024 MiB, because the core reads
-our user agent as it reads one of a WebView or an iPhone
-([specs/engine.md](specs/engine.md)). On VOD the
-core loads up to 100 minutes ahead of the player, and less as the storage
-fills. So a long VOD can use much of that memory, and the system can stop the
-app.
-
-**To do:** measure the memory of a long VOD on real phones, also one with
-little memory, and set a lower default in the library. The default can depend
-on the memory of the phone. A limit that the app sets wins.
-
-**To decide:** the value. A lower limit keeps fewer segments for the peers.
-
 ### Documentation for the people who use the library
 
 The repository has specs, which explain the design to the people who change the

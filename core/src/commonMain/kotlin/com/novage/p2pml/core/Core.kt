@@ -69,16 +69,22 @@ public class CoreRequestError(public val type: String, message: String) : Except
 @Suppress("TooManyFunctions")
 public class Core
 @Throws(IllegalArgumentException::class)
-internal constructor(config: CoreConfig, newEngine: () -> CoreEngine?) : AutoCloseable {
+internal constructor(
+    config: CoreConfig,
+    defaultMemoryLimit: Double? = null,
+    newEngine: () -> CoreEngine?,
+) : AutoCloseable {
     @JvmOverloads
     @Throws(IllegalArgumentException::class)
-    public constructor(config: CoreConfig = CoreConfig()) : this(config, ::newCoreEngine)
+    public constructor(
+        config: CoreConfig = CoreConfig()
+    ) : this(config, defaultMemoryLimit(), ::newCoreEngine)
 
     // The functions of the settings, which the JSON names by number, with the threads of the async
     // ones.
     private val functions =
         FunctionTable(failed = { e -> engine?.warn("An async function's answer was lost: $e") })
-    private val config = config.toJson(functions)
+    private val config = config.toJson(functions).withDefaultMemoryLimit(defaultMemoryLimit)
     private val engine: CoreEngine? = newEngine()
     // With no engine, a session that takes no call: each call fails at once, as after a close.
     private val session: CoreSession =
@@ -123,9 +129,9 @@ internal constructor(config: CoreConfig, newEngine: () -> CoreEngine?) : AutoClo
 
     /**
      * The settings that the core uses: the given ones and the core's defaults, as the JS core's
-     * `getConfig()`, with the given functions. With no core, and after [close], the given settings,
-     * in the same shape; after [close] with no functions, because a closed core keeps nothing of
-     * the app.
+     * `getConfig()`, with the given functions. With no core, and after [close], the given settings
+     * and the library's memory limit, in the same shape; after [close] with no functions, because a
+     * closed core keeps nothing of the app.
      */
     @Throws(IllegalStateException::class, CancellationException::class)
     public suspend fun getConfig(): CoreConfig {
@@ -138,8 +144,8 @@ internal constructor(config: CoreConfig, newEngine: () -> CoreEngine?) : AutoClo
      * `applyDynamicConfig`: the set fields of [config] replace the core's values, for both stream
      * types or for the one that [DynamicCoreConfig.mainStream] or
      * [DynamicCoreConfig.secondaryStream] names. To go back to a default, set the default's value;
-     * the derived values of `urgentBufferThreshold` and `segmentMemoryStorageLimit` cannot come
-     * back (specs/api.md). With no core, and after [close], nothing changes.
+     * the derived value of `urgentBufferThreshold` cannot come back (specs/api.md). With no core,
+     * and after [close], nothing changes.
      *
      * @throws IllegalArgumentException when a number of [config] is not finite.
      */

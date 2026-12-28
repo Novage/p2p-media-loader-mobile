@@ -53,6 +53,14 @@ class JsonTest {
     }
 
     @Test
+    fun aMemoryLimitOfZeroIsNotSet() {
+        val config = CoreConfig().apply { segmentMemoryStorageLimit = 0.0 }
+        assertEquals(emptySet(), config.toJson(FunctionTable()).keys)
+        val change = DynamicCoreConfig().apply { segmentMemoryStorageLimit = 0.0 }
+        assertEquals(emptySet(), change.toJson(FunctionTable()).keys)
+    }
+
+    @Test
     fun theSettingsComeBackFromTheirJson() {
         val filter = SegmentFilter { true }
         val config =

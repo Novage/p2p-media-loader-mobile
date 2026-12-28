@@ -115,6 +115,9 @@ Two points needed a decision in the Android step:
   limit is used, so its segments can take 0.9 to 1 GiB of native memory. The
   memory check below includes a VOD with a peer.
 
+  Since the tests on a TV, the library sets the limit, from the memory of the
+  device ([engine.md](../engine.md), "The memory for segments").
+
 - **`bufferedAmount` counts differently.** libdatachannel counts only the
   bytes that SCTP has not accepted yet; a browser counts every byte from
   `send()` on. So the core's pacing of uploads starts later than in a browser.

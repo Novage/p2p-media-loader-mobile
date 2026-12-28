@@ -196,11 +196,15 @@ The function setting `customSegmentStorageFactory` is not in the API
   parsers.
 - **`applyDynamicConfig`** sends only the set fields: a `null` field is not
   sent, and the core keeps its value. To go back to a default, set the
-  default's value. Two settings have no default value: in JS, when
-  `urgentBufferThreshold` and `segmentMemoryStorageLimit` are `undefined`,
-  the core derives them (from the live window, and from the platform).
-  JSON has no `undefined`, so after `applyDynamicConfig` sets one of them,
-  the core keeps a value until it closes.
+  default's value. `urgentBufferThreshold` has no default value: in JS, when
+  it is `undefined`, the core derives it from the live window. JSON has no
+  `undefined`, so after `applyDynamicConfig` sets it, the core keeps a value
+  until it closes.
+- **`segmentMemoryStorageLimit`** has the library's own default, from the
+  memory of the device ([engine.md](engine.md), "The memory for segments").
+  `getConfig()` gives it: to go back to it after a change, read it before the
+  change. The library does not send a limit of `0`, which JS takes as no limit
+  of the app.
 - **Swift:** "In Swift" below.
 - **Java:** a `suspend` function takes a `Continuation` in Java, so an app
   uses the core's calls that give a value from Kotlin. `Media3P2PEngine` has
@@ -477,10 +481,10 @@ part of `check`, in Swift 6 with the main actor as the default.
 
 On a device that cannot load the library's native code (32-bit x86, see
 KNOWN-ISSUES.md), `Core` has no core: no segment is loadable, `loadSegment`
-fails, and `getConfig()` gives the given settings, in the JS `getConfig()`
-shape (the common settings, and each stream type's own over the ones for
-both). `getStreams()` is empty, `getStream` gives null, `hasSegment` gives
-false, and `applyDynamicConfig` and `setManifestResponseUrl` do nothing.
+fails, and `getConfig()` gives the given settings and the library's memory
+limit, in the JS `getConfig()` shape (the common settings, and each stream
+type's own over the ones for both). `getStreams()` is empty, `getStream` gives
+null, `hasSegment` gives false, and `applyDynamicConfig` and `setManifestResponseUrl` do nothing.
 The functions of the settings are never called. Nothing says that P2P is
 off. The player loads every request itself,
 and plays without P2P. `ProxyP2PEngine` has no local server then, and gives the

@@ -119,11 +119,9 @@ does not have. They are in C or in the built-in JS polyfills (see
   (in strict code, an assignment throws a `TypeError`). On Android it is
   `P2PMediaLoaderMobile/<library version> (Android <release>)`, and on iOS and
   macOS it has their name and version, such as `(iPhone; iOS 18.1)` and
-  `(macOS 15.1)` (`UserAgent.kt`). The core reads it for the default of its
-  segment memory limit, `segmentMemoryStorageLimit`: "Android" without
-  "Chrome" or "Firefox" is an Android WebView to the core, 1024 MiB, and
-  "iPhone" has the same limit. So an iPad has "iPhone" in it too. macOS has
-  the default of a desktop browser, 4096 MiB. The core's logger, the `debug`
+  `(macOS 15.1)` (`UserAgent.kt`). An iPad has "iPhone" in it too. The core reads it for its
+  own default of the segment memory limit, which the library replaces ("The
+  memory for segments"). The core's logger, the `debug`
   package, adds `%c` colour codes to its lines for "AppleWebKit/" or
   "Firefox/", which `console` does not substitute; this value has neither.
 - **`TextEncoder` and `TextDecoder`** of the WHATWG Encoding Standard, for
@@ -574,6 +572,23 @@ playback state.
   times a second also when it is idle, and an app can use up those of
   `Dispatchers.Default`. So a task runs on a serial queue of the library there, which
   always gets a thread.
+
+## The memory for segments
+
+The core keeps the segments that it loaded in the engine's memory, up to
+`segmentMemoryStorageLimit`. On VOD, it keeps what the player played until the
+limit, and with a peer it also loads far ahead, up to 90% to 95% of the limit. So a
+long VOD uses all of it. On live, it keeps the segments near the playhead only.
+
+The library sets the limit when the app sets none (`MemoryLimit.kt`): a tenth
+of the device's memory, 1024 MiB at most. On a Google TV with 2.4 GB of
+memory, a limit of 1024 MiB takes all the swap space, and the system ends the
+other apps; 256 MiB leaves 0.7 GB free. A lower limit keeps fewer segments of
+a VOD for the peers.
+
+The core has a limit of its own, from the user agent: 1024 MiB for ours on
+Android and iOS, 4096 MiB on macOS. It applies only when the device does not
+tell its memory.
 
 ## Modules
 

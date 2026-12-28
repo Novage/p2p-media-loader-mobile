@@ -76,7 +76,10 @@ public open class StreamConfig : DynamicStreamConfig() {
  * for both.
  */
 public class CoreConfig : StreamConfig() {
-    /** The memory for segments, in MiB. */
+    /**
+     * The memory for segments, in MiB. With null or 0, the library takes a tenth of the device's
+     * memory, 1024 at most: [Core.getConfig] gives the value.
+     */
     public var segmentMemoryStorageLimit: Double? = null
     public var trackerClientVersionPrefix: String? = null
     public var mainStream: StreamConfig? = null
@@ -94,7 +97,7 @@ public class CoreConfig : StreamConfig() {
  * apply.
  */
 public class DynamicCoreConfig : DynamicStreamConfig() {
-    /** The memory for segments, in MiB. */
+    /** The memory for segments, in MiB. With null or 0, it does not change. */
     public var segmentMemoryStorageLimit: Double? = null
     public var trackerClientVersionPrefix: String? = null
     public var mainStream: DynamicStreamConfig? = null
@@ -178,13 +181,13 @@ internal fun DynamicStreamConfig.toJson(
     // The common settings, and the settings of each stream type.
     when (this) {
         is CoreConfig -> {
-            json.putOpt("segmentMemoryStorageLimit", segmentMemoryStorageLimit)
+            json.putOpt("segmentMemoryStorageLimit", segmentMemoryStorageLimit.orNotSet())
             json.putOpt("trackerClientVersionPrefix", trackerClientVersionPrefix)
             json.putOpt("mainStream", mainStream?.toJson(functions))
             json.putOpt("secondaryStream", secondaryStream?.toJson(functions))
         }
         is DynamicCoreConfig -> {
-            json.putOpt("segmentMemoryStorageLimit", segmentMemoryStorageLimit)
+            json.putOpt("segmentMemoryStorageLimit", segmentMemoryStorageLimit.orNotSet())
             json.putOpt("trackerClientVersionPrefix", trackerClientVersionPrefix)
             json.putOpt("mainStream", mainStream?.toJson(functions, static = false))
             json.putOpt("secondaryStream", secondaryStream?.toJson(functions, static = false))
@@ -192,6 +195,14 @@ internal fun DynamicStreamConfig.toJson(
     }
     return JsonObject(json)
 }
+
+// The JS core takes a limit of 0 as no limit of the app, and then its own, which is a large one.
+private fun Double?.orNotSet() = takeIf { it != 0.0 }
+
+/** The settings with [limit] as the memory for segments, when they have no other. */
+internal fun JsonObject.withDefaultMemoryLimit(limit: Double?): JsonObject =
+    if (limit == null) this
+    else JsonObject(mapOf("segmentMemoryStorageLimit" to JsonPrimitive(limit)) + this)
 
 /** Puts [value]: a JSON element, a text, a number or a Boolean. Nothing for null. */
 private fun MutableMap<String, JsonElement>.putOpt(name: String, value: Any?) {

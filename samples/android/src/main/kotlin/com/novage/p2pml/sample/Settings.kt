@@ -27,7 +27,7 @@ data class Settings(
     val highest: Boolean,
     /** No rendition above this height. */
     val maxHeight: Int?,
-    /** The limit of the core's segment storage in MiB; null for the core's own. */
+    /** The limit of the core's segment storage in MiB; null for the library's default. */
     val memoryLimit: Int?,
     /**
      * False: the sample does not listen to the core, whose events cost CPU, and the counts of the
