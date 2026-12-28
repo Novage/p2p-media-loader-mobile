@@ -54,7 +54,8 @@ final class Playback: ObservableObject {
         note("play \(options.stream) p2p \(options.isP2POn) swarm \(options.swarm)")
         let item = AVPlayerItem(url: options.isP2POn ? open(url) : url)
         if options.maxHeight > 0 {
-            item.preferredMaximumResolution = CGSize(width: 10_000, height: options.maxHeight)
+            item.preferredMaximumResolution = CGSize(
+                width: (options.maxHeight * 16 + 8) / 9, height: options.maxHeight)
         }
         observe(item)
         player.isMuted = options.isMuted

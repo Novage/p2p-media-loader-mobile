@@ -492,10 +492,15 @@ sets both itself. Here the adapter does it, from the `LiveDelay`: `delay`,
 
 - **When it is called:** when the core has the values, and at each change. A
   stream that is not live never calls it.
-- **It comes after the start:** the core has the values only when the player
-  has loaded the stream's playlist. So the player starts at its own position,
-  and the adapter then moves it. To have the values before the start, the
-  engine would have to load the playlists before it gives the URL, which makes
+- **It comes just before the first live main playlist:** the core has the values only
+  when the player asks for the stream's playlist. The server sends this
+  playlist when `setLiveDelay` has returned, or after 2 s when the app's thread is
+  busy for so long. Later changes of the values hold no playlist. So a player that
+  reads its settings when it gets the playlist starts at the right place, and
+  another one moves there. Without this order, a main thread that is busy for a
+  millisecond is enough: AVPlayer then knows the playlist, gets the place too late,
+  and stands still for about half a minute. To have the values before the start,
+  the engine would have to load the playlists before it gives the URL, which makes
   each start slower and doubles these requests.
 - **It is optional.** A player with no such settings still plays, with less
   P2P on a live stream.

@@ -33,6 +33,7 @@ import platform.CoreMedia.CMTimeGetSeconds
 import platform.CoreMedia.CMTimeMakeWithSeconds
 import platform.Foundation.NSDate
 import platform.Foundation.NSRunLoop
+import platform.Foundation.NSThread
 import platform.Foundation.NSURL
 import platform.Foundation.dateWithTimeIntervalSinceNow
 import platform.Foundation.runUntilDate
@@ -118,6 +119,24 @@ class AVPlayerAdapterTest {
             adapter.playbackState().rate == 1.0 && abs(item.offset - 36.0) < NEAR
         }
         assertEquals(32.0, item.preferredForwardBufferDuration)
+        stream.close()
+        engine.close()
+    }
+
+    @Test
+    fun aBusyMainThreadDoesNotStopALiveStream() {
+        val busy =
+            object : PlayerAdapter by adapter {
+                override fun setLiveDelay(delay: LiveDelay) {
+                    NSThread.sleepForTimeInterval(0.03)
+                    adapter.setLiveDelay(delay)
+                }
+            }
+        val engine = ProxyP2PEngine(ProxyP2PEngineConfig(testConfig()))
+        val stream = engine.openStream("$base/far/live.m3u8", busy)
+        play(stream.localUrl)
+        // Else it waits until the edge is 36 s away: 24 s.
+        waitUntil("plays") { adapter.playbackState().rate == 1.0 }
         stream.close()
         engine.close()
     }

@@ -26,6 +26,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.IO
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
 import kotlinx.coroutines.cancel
@@ -33,6 +34,7 @@ import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeoutOrNull
 
 /**
  * One open stream of the engine: it gives the stream's playlists to [core], loads its segments
@@ -58,6 +60,8 @@ internal class StreamSession(
     // Under the lock.
     private var isClosed = false
     private var placement: LiveDelay? = null
+    // The adapter's call for the first one; null when it took too long.
+    private var firstPlacing: Job? = null
     // The segments that neither the core nor the origin gave.
     private val failures = HashSet<String>()
 
@@ -121,12 +125,22 @@ internal class StreamSession(
             call.await()
         }
         if (manifest == null) return
-        synchronized(lock) {
-            val placed = placementAfter(placement, manifest)
-            if (placed == placement) return
-            placement = placed
-            // Under the lock, so that the player gets the last one last.
-            if (placed != null) scope.launch { ofAdapter { setLiveDelay(placed) } }
+        val first =
+            synchronized(lock) {
+                val placed = placementAfter(placement, manifest)
+                // Under the lock, so that the player gets the last one last.
+                if (placed != null && placed != placement) {
+                    val call = scope.launch { ofAdapter { setLiveDelay(placed) } }
+                    if (placement == null) firstPlacing = call
+                }
+                placement = placed
+                firstPlacing
+            }
+        // The player gets its first live main playlist after its place. When the place comes just
+        // after it, such as from a busy main thread, AVPlayer stands still for half a minute. Not
+        // for ever: that thread can wait for the player. And only once.
+        if (first != null && withTimeoutOrNull(PLACE_LIMIT) { first.join() } == null) {
+            synchronized(lock) { firstPlacing = null }
         }
     }
 
@@ -189,6 +203,7 @@ internal class StreamSession(
 
     private companion object {
         val REPORT_INTERVAL = 1.seconds
+        val PLACE_LIMIT = 2.seconds
         const val BITS_PER_BYTE = 8.0
 
         // For all streams. It has threads of its own, because the app's httpRequestSetup can block.

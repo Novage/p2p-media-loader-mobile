@@ -31,10 +31,15 @@ import kotlin.test.assertTrue
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
+import kotlin.time.TimeSource
 import kotlin.time.measureTime
 import kotlin.time.measureTimedValue
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.DelicateCoroutinesApi
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.newSingleThreadContext
 import kotlinx.coroutines.runBlocking
@@ -58,6 +63,7 @@ class ProxyP2PEngineTest {
     private val delays = TestQueue<LiveDelay>()
     @Volatile private var buffer = 0.0
     @Volatile private var isAdapterBroken = false
+    @Volatile private var placeTime = Duration.ZERO
     private val adapter =
         object : PlayerAdapter {
             override fun playbackState(): PlaybackState {
@@ -67,6 +73,7 @@ class ProxyP2PEngineTest {
             }
 
             override fun setLiveDelay(delay: LiveDelay) {
+                runBlocking { delay(placeTime) }
                 delays.put(delay)
             }
         }
@@ -80,6 +87,7 @@ class ProxyP2PEngineTest {
             "/media.m3u8" -> respond(MEDIA)
             "/live.m3u8" -> respond(LIVE_MASTER)
             "/live/media.m3u8" -> respond(LIVE)
+            "/live/short.m3u8" -> respond(LIVE.substringBefore("#EXTINF:4.0,\n8.ts"))
             "/0.ts",
             "/other.ts" -> answerSegment()
             "/cut.ts",
@@ -361,6 +369,31 @@ class ProxyP2PEngineTest {
     }
 
     @Test
+    fun thePlayerGetsThePlaylistAfterItsPlace() {
+        placeTime = 500.milliseconds
+        val media = engine.openStream("$base/live/media.m3u8", adapter).localUrl
+        val start = TimeSource.Monotonic.markNow()
+        fun CoroutineScope.playlistTime() =
+            async(@Suppress("InjectDispatcher") Dispatchers.Default) {
+                get(media)
+                start.elapsedNow()
+            }
+        // Also the second one, which brings no news.
+        val times = runBlocking { awaitAll(playlistTime(), playlistTime()) }
+        assertEquals(1, delays.all().size)
+        assertTrue(times.all { it >= placeTime }, "$times")
+    }
+
+    @Test
+    fun anAdapterThatHangsDelaysOnePlaylistOnly() {
+        placeTime = 4.seconds
+        // The second one has another place.
+        val time = measureTime { get(play("/live.m3u8").sibling("short.m3u8")) }
+        assertTrue(time < placeTime, "$time")
+        assertTrue(delays.all().isEmpty())
+    }
+
+    @Test
     fun aClosedStreamHasNoServer() {
         val first = engine.openStream("$base/master.m3u8", adapter)
         val port = Url(first.localUrl).port
@@ -474,7 +507,9 @@ class ProxyP2PEngineTest {
                 "#EXTINF:4.0,\nbusy.ts\n#EXTINF:4.0,\n#EXT-X-BYTERANGE:100000@150000\nshort.ts\n" +
                 "#EXTINF:4.0,\n#EXT-X-BYTERANGE:100000@250000\npacked.ts\n" +
                 "#EXT-X-ENDLIST\n"
-        const val LIVE_MASTER = "#EXTM3U\n#EXT-X-STREAM-INF:BANDWIDTH=1280000\nlive/media.m3u8\n"
+        const val LIVE_MASTER =
+            "#EXTM3U\n#EXT-X-STREAM-INF:BANDWIDTH=1280000\nlive/media.m3u8\n" +
+                "#EXT-X-STREAM-INF:BANDWIDTH=640000\nlive/short.m3u8\n"
         val LIVE =
             "#EXTM3U\n#EXT-X-VERSION:3\n#EXT-X-TARGETDURATION:4\n#EXT-X-MEDIA-SEQUENCE:100\n" +
                 (0..9).joinToString("") { "#EXTINF:4.0,\n$it.ts\n" }
