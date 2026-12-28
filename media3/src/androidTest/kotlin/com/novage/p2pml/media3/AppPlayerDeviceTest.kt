@@ -94,6 +94,14 @@ class AppPlayerDeviceTest {
             }
         }
 
+    // A player that the app builds with the parts, and whose loads wait after an error.
+    private fun ExoPlayerParts.buildPatientPlayer(): ExoPlayer {
+        mediaSourceFactory.setLoadErrorHandlingPolicy(patient)
+        return onLooper {
+            applyTo(ExoPlayer.Builder(context).setLooper(looper.looper)).build()
+        }
+    }
+
     // As a player library does it: the engine gets the player when it has its item already.
     @Test
     fun aPlayerThatTheAppBuiltPlaysThroughTheCore() {
@@ -114,14 +122,12 @@ class AppPlayerDeviceTest {
                 meter,
             )
         // The player waits, and has no more events, until the test ends.
-        parts.mediaSourceFactory.setLoadErrorHandlingPolicy(patient)
-        val player = onLooper {
-            parts.applyTo(ExoPlayer.Builder(context).setLooper(looper.looper)).build().apply {
-                setMediaItem(MediaItem.fromUri(url("/master.m3u8")))
-                prepare()
-            }
-        }
+        val player = parts.buildPatientPlayer()
         try {
+            onLooper {
+                player.setMediaItem(MediaItem.fromUri(url("/master.m3u8")))
+                player.prepare()
+            }
             patient.failed.get(TIMEOUT_SECONDS, TimeUnit.SECONDS)
             // The events that the loads left.
             onLooper {}
@@ -139,10 +145,7 @@ class AppPlayerDeviceTest {
     @Test
     fun anItemOfAnotherTypePlaysWithoutTheCore() {
         val parts = engine.getPartsForExoPlayer(context, DefaultHttpDataSource.Factory())
-        parts.mediaSourceFactory.setLoadErrorHandlingPolicy(patient)
-        val player = onLooper {
-            parts.applyTo(ExoPlayer.Builder(context).setLooper(looper.looper)).build()
-        }
+        val player = parts.buildPatientPlayer()
         fun awaitTheTrailer() =
             awaitUntil("the trailer is ready, without the core") {
                 onLooper { player.playbackState == Player.STATE_READY } &&
@@ -170,14 +173,12 @@ class AppPlayerDeviceTest {
     @Test
     fun anItemOfAnotherTypeTakesTheAppsSettings() {
         val parts = engine.getPartsForExoPlayer(context, DefaultHttpDataSource.Factory())
-        parts.mediaSourceFactory.setLoadErrorHandlingPolicy(patient)
-        val player = onLooper {
-            parts.applyTo(ExoPlayer.Builder(context).setLooper(looper.looper)).build().apply {
-                setMediaItem(MediaItem.fromUri(url("/missing.wav")))
-                prepare()
-            }
-        }
+        val player = parts.buildPatientPlayer()
         try {
+            onLooper {
+                player.setMediaItem(MediaItem.fromUri(url("/missing.wav")))
+                player.prepare()
+            }
             patient.failed.get(TIMEOUT_SECONDS, TimeUnit.SECONDS)
         } finally {
             onLooper { player.release() }

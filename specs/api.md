@@ -316,7 +316,7 @@ In both ways, the engine does this:
   item of another type, such as an MP4 file, gets the source of Media3's
   `DefaultMediaSourceFactory`, with the settings that the app made on the
   engine's factory: it loads through `upstream` with no P2P, and the core is
-  in no swarm while it plays. SmoothStreaming and RTSP need Media3's module
+  in no swarm while it plays. No item gets ads (KNOWN-ISSUES.md). SmoothStreaming and RTSP need Media3's module
   for them, as without the engine. An HLS or a DASH item whose URL does not
   show its type, such as `https://example.com/live?id=5`, needs the MIME
   type: `MediaItem.Builder().setUri(url).setMimeType(MimeTypes.APPLICATION_M3U8)`.

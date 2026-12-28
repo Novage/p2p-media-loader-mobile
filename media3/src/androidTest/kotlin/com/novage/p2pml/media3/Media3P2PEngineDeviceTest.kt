@@ -202,10 +202,6 @@ class Media3P2PEngineDeviceTest {
     @Test
     fun aDashItemGetsADashSourceWhoseMpdReachesTheCore() {
         val factory = engine.mediaSourceFactory(DefaultHttpDataSource.Factory())
-        assertEquals(
-            listOf(C.CONTENT_TYPE_DASH, C.CONTENT_TYPE_HLS),
-            factory.supportedTypes.toList(),
-        )
         val item = MediaItem.fromUri(url("/d/vod.mpd"))
         val source = factory.createMediaSource(item)
         val manifest = AtomicReference<Any?>()

@@ -258,10 +258,13 @@ that describes the behaviour, not here.
   fails in the core, after one HTTP try, and then loads through `upstream`,
   unless the app gives the core the same with `httpRequestSetup`
   (specs/api.md, "Functions in the settings").
-- **An HLS or a DASH item gets no side-loaded subtitles, clipping or ads.**
-  `Media3P2PEngine`'s factory takes the place of `DefaultMediaSourceFactory`
-  for these items, and does not add what that one adds to an item. Items of
-  other types have Media3's own sources, with all of it.
+- **An HLS or a DASH item in Media3 gets no side-loaded subtitles or clipping,
+  and no item gets ads.** `Media3P2PEngine`'s factory takes the place of
+  `DefaultMediaSourceFactory` for HLS and DASH items, and does not add what
+  that one adds to an item. Items of other types get subtitles and clipping,
+  but no ads: the app cannot set Media3's ads loader, server-side ads factory
+  or external image loader through the engine. An `ssai://` item, or one of
+  the type `application/x-image-uri`, throws when the app sets it.
 - **A live DASH `SegmentBase` stream starts where Media3 places it.** Its
   segments, and thus the core's placement, come from its index, which Media3
   loads after the MPD's first timeline. The first window keeps Media3's
@@ -269,8 +272,8 @@ that describes the behaviour, not here.
   streams with `SegmentBase` are rare.
 - **The bandwidth estimate can stay at an old value.** After the core gives
   one bandwidth, the meter keeps its last value: when every later load fails
-  in the core and goes to `upstream`, the estimate does not follow the
-  network.
+  in the core and goes to `upstream`, or an item that is not HLS or DASH
+  plays, the estimate does not follow the network.
 - **A playback report can come after the next request.** The Media3 engine
   reports the buffer after each chunk on the player's application thread,
   and the player can ask for the next segment first, on its loading thread.

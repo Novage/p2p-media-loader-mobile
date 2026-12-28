@@ -296,10 +296,8 @@ internal constructor(
         override fun createMediaSource(mediaItem: MediaItem): MediaSource {
             val link = Link()
             val coreFactory = coreFactoryOf(mediaItem, link)
-            val factory =
-                (coreFactory ?: DefaultMediaSourceFactory(upstream)).setDrmSessionManagerProvider(
-                    drm
-                )
+            val factory = coreFactory ?: DefaultMediaSourceFactory(upstream)
+            factory.setDrmSessionManagerProvider(drm)
             for (setting in settings.values) setting(factory)
             val source = factory.createMediaSource(mediaItem)
             // An item that the core cannot serve has Media3's own source: the core serves none
