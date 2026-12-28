@@ -8,11 +8,10 @@ import kotlin.uuid.Uuid
  */
 internal fun interface PlayerCheck {
     /**
-     * `name:password`, for the user part of each local URL: the server answers only a request that
-     * has them. Null when the check of the connection is enough.
+     * New credentials for a port, `name:password`, for the user part of its URLs: the port answers
+     * only a request that has them. Null when the check of the connection is enough.
      */
-    val credentials: String?
-        get() = null
+    fun newCredentials(): String? = null
 
     /** Whether the player can have the client's end of this connection to [serverPort]. */
     fun isOwnConnection(serverPort: Int, clientAddress: ByteArray, clientPort: Int): Boolean
@@ -24,7 +23,7 @@ internal expect fun newPlayerCheck(): PlayerCheck?
 /** A secret in the user part of the local URL: the player sends it after a 401. */
 internal class SecretCheck : PlayerCheck {
     // Its random numbers are fit for a secret, on each platform.
-    override val credentials = "p2p:${Uuid.random().toHexString()}"
+    override fun newCredentials() = "p2p:${Uuid.random().toHexString()}"
 
     // The player's connections can come from any process: only its requests show the secret.
     override fun isOwnConnection(serverPort: Int, clientAddress: ByteArray, clientPort: Int) = true

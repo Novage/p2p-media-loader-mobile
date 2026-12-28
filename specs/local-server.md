@@ -113,9 +113,15 @@ player.
 
 - The server answers 401 to a request without the secret. AVPlayer then sends it in
   the `Authorization` header, with this request and all later ones: playlists,
-  segments and keys, on each connection, and on another port of the server.
-- Each stream has its own secret, a random UUID. Each local URL has it: also those
-  that the server writes in a playlist or gives in a redirect.
+  segments and keys, on each connection.
+- Each port has its own secret, a random UUID, in each of its URLs: also those that
+  the server writes in a playlist or gives in a redirect. iOS can close the ports of a
+  suspended app, and another app can then take the number of one. The player sends it
+  the secret, which opens no other port, and no port of the next stream.
+- A port keeps at most 16 connections that did not show the secret: a new one closes the
+  oldest one. So another app that holds connections open does not stop the player, and
+  does not use up the app's file descriptors. An app that opens new ones without a
+  pause can still close a connection of the player before it shows the secret.
 - The server removes `Authorization` from the player's requests, so that the origin
   does not get the secret. An app that needs this header for its origin gives it in
   `httpRequestSetup`, and not in the options of its `AVURLAsset`.

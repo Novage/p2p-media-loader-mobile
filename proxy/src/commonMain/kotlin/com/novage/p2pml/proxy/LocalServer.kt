@@ -18,6 +18,8 @@ import io.ktor.network.sockets.port
 import io.ktor.utils.io.ByteWriteChannel
 import io.ktor.utils.io.writeStringUtf8
 import kotlin.io.encoding.Base64
+import kotlinx.atomicfu.locks.SynchronizedObject
+import kotlinx.atomicfu.locks.synchronized
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
@@ -49,10 +51,6 @@ internal class LocalServer(
     private val warn: (String) -> Unit,
     private val answer: suspend (LocalRequest, LocalResponse) -> Unit,
 ) : AutoCloseable {
-    private val userPart = check.credentials?.let { "$it@" }.orEmpty()
-    // The `Authorization` that the player sends for the user part; null when there is none.
-    private val authorization =
-        check.credentials?.let { "Basic ${Base64.encode(it.encodeToByteArray())}" }
     private val scope = CoroutineScope(SupervisorJob() + dispatcher)
     // On Apple platforms, it throws when the app has more than 1024 files open.
     private val selector =
@@ -69,13 +67,42 @@ internal class LocalServer(
     private val ports = HashMap<String, Port>()
     private val appReturn = onAppReturn { scope.launch { reopen() } }
 
-    /** An open port, and the coroutine that accepts its connections. */
-    private class Port(val number: Int, val listener: Job)
+    /** An open port that stands for [origin], with the [credentials] of its URLs. */
+    private class Port(val origin: String, val number: Int, val credentials: String?) {
+        val url = "http://${credentials?.let { "$it@" }.orEmpty()}$HOST:$number"
+        // What the player sends for the user part; null when there is none.
+        val authorization = credentials?.let { "Basic ${Base64.encode(it.encodeToByteArray())}" }
+        val strangers = Strangers()
+        // Accepts its connections.
+        lateinit var listener: Job
+    }
+
+    /**
+     * The connections of a port that did not show its secret yet. A new one closes the oldest one
+     * of too many: an app that holds connections open does not stop the player.
+     */
+    private class Strangers {
+        private val lock = SynchronizedObject()
+        private val sockets = ArrayDeque<Socket>()
+
+        fun add(socket: Socket) {
+            val oldest =
+                synchronized(lock) {
+                    sockets.addLast(socket)
+                    if (sockets.size > MAX_STRANGERS) sockets.removeFirst() else null
+                }
+            oldest?.close()
+        }
+
+        fun remove(socket: Socket) {
+            synchronized(lock) { sockets.remove(socket) }
+        }
+    }
 
     /** The local origin that stands for [origin]: it opens its port at the first call. */
     suspend fun localOf(origin: String): String = mutex.withLock {
-        val port = ports[origin] ?: open(origin).also { ports[origin] = it }
-        "http://$userPart$HOST:${port.number}"
+        val port = ports[origin] ?: open(origin, check.newCredentials()).also { ports[origin] = it }
+        port.url
     }
 
     /** Closes the ports and the connections, and cancels the open requests. */
@@ -85,38 +112,38 @@ internal class LocalServer(
         selector.close()
     }
 
-    private suspend fun open(origin: String, number: Int = 0): Port {
+    private suspend fun open(origin: String, credentials: String?, number: Int = 0): Port {
         val server =
             aSocket(selector).tcp().bind(HOST, number) {
                 // Connections of the closed socket can still have its number.
                 reuseAddress = number != 0
             }
-        val port = server.localAddress.port()
-        val listener = scope.launch { accept(server, port, origin) }
+        val port = Port(origin, server.localAddress.port(), credentials)
+        port.listener = scope.launch { accept(server, port) }
         // Also closes it when the server is closed already, and the coroutine never starts.
-        listener.invokeOnCompletion { server.close() }
-        return Port(port, listener)
+        port.listener.invokeOnCompletion { server.close() }
+        return port
     }
 
     /**
-     * Opens each port that the system closed again, with its number: the player has it in its URLs.
-     * An open port stays, because the player can use it at this moment.
+     * Opens each port that the system closed again, with the same URL: the player has it. An open
+     * port stays, because the player can use it at this moment.
      */
     private suspend fun reopen(): Unit = mutex.withLock {
         for ((origin, port) in ports) {
             if (isOpen(port.number)) continue
             port.listener.cancelAndJoin()
-            openAgain(origin, port.number)?.let { ports[origin] = it }
+            openAgain(port)?.let { ports[origin] = it }
         }
     }
 
     // Null when it does not open: the next return of the app tries it again.
-    private suspend fun openAgain(origin: String, number: Int): Port? {
+    private suspend fun openAgain(port: Port): Port? {
         var failure: Exception? = null
         // The system frees the number a moment after the close.
         repeat(OPEN_TRIES) {
             try {
-                return open(origin, number)
+                return open(port.origin, port.credentials, port.number)
             } catch (@Suppress("TooGenericExceptionCaught") e: Exception) {
                 currentCoroutineContext().ensureActive()
                 failure = e
@@ -143,7 +170,7 @@ internal class LocalServer(
             false
         }
 
-    private suspend fun accept(server: ServerSocket, port: Int, origin: String) {
+    private suspend fun accept(server: ServerSocket, port: Port) {
         var hasRefused = false
         while (true) {
             val socket =
@@ -155,8 +182,14 @@ internal class LocalServer(
                     delay(RETRY_MS)
                     continue
                 }
-            if (isOwn(port, socket)) {
-                scope.launch { serve(port, origin, socket) }.invokeOnCompletion { socket.close() }
+            if (isOwn(port.number, socket)) {
+                if (port.authorization != null) port.strangers.add(socket)
+                scope
+                    .launch { serve(port, socket) }
+                    .invokeOnCompletion {
+                        port.strangers.remove(socket)
+                        socket.close()
+                    }
             } else {
                 socket.close()
                 // Once: another app could fill the log.
@@ -174,7 +207,7 @@ internal class LocalServer(
     }
 
     // The requests of one connection, one after another.
-    private suspend fun serve(port: Int, origin: String, socket: Socket) {
+    private suspend fun serve(port: Port, socket: Socket) {
         try {
             coroutineScope {
                 val input = socket.openReadChannel()
@@ -187,7 +220,7 @@ internal class LocalServer(
                     }
                     val isLast =
                         try {
-                            !exchange(port, origin, request, output)
+                            !exchange(port, socket, request, output)
                         } finally {
                             request.release()
                         }
@@ -204,8 +237,8 @@ internal class LocalServer(
 
     // Answers one request, and says if the connection can have another one.
     private suspend fun exchange(
-        port: Int,
-        origin: String,
+        port: Port,
+        socket: Socket,
         request: Request,
         output: ByteWriteChannel,
     ): Boolean {
@@ -214,7 +247,7 @@ internal class LocalServer(
         val refusal =
             when {
                 // A web page's own host name can lead here (specs/local-server.md).
-                request.headers[HttpHeaders.Host]?.toString() != "$HOST:$port" ->
+                request.headers[HttpHeaders.Host]?.toString() != "$HOST:${port.number}" ->
                     HttpStatusCode.Forbidden
                 request.method != HttpMethod.Get && request.method != HttpMethod.Head ->
                     HttpStatusCode.MethodNotAllowed
@@ -227,8 +260,9 @@ internal class LocalServer(
             return false
         }
         val given = request.headers[HttpHeaders.Authorization]?.toString()
-        if (authorization == null || given == authorization) {
-            pass(request, HttpUrl(origin, target), response)
+        if (port.authorization == null || given == port.authorization) {
+            port.strangers.remove(socket)
+            pass(port, request, response)
         } else {
             // A player sends the user part of its URL only when the server asks for it.
             response.send(HttpStatusCode.Unauthorized.value, listOf(QUESTION))
@@ -238,14 +272,15 @@ internal class LocalServer(
     }
 
     // Gives a request of the player to [answer], and sends a 502 when that fails.
-    private suspend fun pass(request: Request, url: HttpUrl, response: LocalResponse) {
+    private suspend fun pass(port: Port, request: Request, response: LocalResponse) {
+        val url = HttpUrl(port.origin, request.uri.toString())
         val all = CIOHeaders(request.headers)
         val headers =
-            if (authorization == null) all
+            if (port.authorization == null) all
             else
                 Headers.build {
                     appendAll(all)
-                    // The server's own secret: the origin must not get it.
+                    // The port's own secret: the origin must not get it.
                     remove(HttpHeaders.Authorization)
                 }
         try {
@@ -266,6 +301,8 @@ internal class LocalServer(
         const val RETRY_MS = 100L
         const val OPEN_TRIES = 20
         const val ANSWER_MS = 2_000L
+        // For each port. The player has one or two at a time.
+        const val MAX_STRANGERS = 16
         val QUERY = Regex("\\?\\S+")
         val QUESTION = HttpHeaders.WWWAuthenticate to "Basic realm=\"p2p\""
     }

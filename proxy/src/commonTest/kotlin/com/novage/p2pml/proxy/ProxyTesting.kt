@@ -23,7 +23,7 @@ internal fun testEngine(
     ProxyP2PEngine(
         ProxyP2PEngineConfig(core),
         Core(core),
-        { isOwn?.let { PlayerCheck { _, _, _ -> it } } },
+        isOwn?.let { PlayerCheck { _, _, _ -> it } },
         { callerDispatcher },
     )
 

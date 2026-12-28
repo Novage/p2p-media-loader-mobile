@@ -532,12 +532,13 @@ class StreamServerTest {
         answer("/master.m3u8", "#EXTM3U\n#EXT-X-STREAM-INF:BANDWIDTH=1\n$bUrl/v.m3u8\n")
         answer("/moved", status = 302, headers = listOf("Location" to "$bUrl/new"))
         val local = Url(open("$aUrl/master.m3u8"))
-        val user = "${local.user}:${local.password}"
-        fun request(path: String, credentials: String?): TestAnswer {
+        fun Url.credentials() = "$user:$password"
+        val user = local.credentials()
+        fun request(path: String, credentials: String?, port: Int = local.port): TestAnswer {
             val coded = credentials?.let { Base64.encode(it.encodeToByteArray()) }
             val headers =
                 if (coded == null) emptyMap() else mapOf("Authorization" to "Basic $coded")
-            return get("http://127.0.0.1:${local.port}$path", headers)
+            return get("http://127.0.0.1:$port$path", headers)
         }
         for (wrong in listOf(null, "p2p:", "${user}0", "x:${local.password}")) {
             val refusal = request("/master.m3u8", wrong)
@@ -546,13 +547,40 @@ class StreamServerTest {
         }
         assertEquals(emptyList(), a.requests)
 
-        // The other origins' URLs have it too. The origin never gets it.
-        val other = Regex("http://$user@127\\.0\\.0\\.1:\\d+")
-        assertContains(request("/master.m3u8", user).text, Regex("$other/v\\.m3u8"))
-        assertTrue(Regex("$other/new").matches("${request("/moved", user)["Location"]}"))
-        assertEquals(2, a.requests.size)
-        for (request in a.requests) assertNull(request.headers["Authorization"])
-        assertNotEquals(SecretCheck().credentials, SecretCheck().credentials)
+        // The other origin's port has its own, also in a redirect. No origin gets one.
+        val other = Url(request("/master.m3u8", user).text.lines()[2])
+        assertEquals("$other".replace("/v.m3u8", "/new"), request("/moved", user)["Location"])
+        assertNotEquals(local.port, other.port)
+        assertEquals(401, request("/v.m3u8", user, other.port).status)
+        assertEquals(emptyList(), b.requests)
+        assertEquals(404, request("/v.m3u8", other.credentials(), other.port).status)
+        assertEquals(listOf(2, 1), listOf(a, b).map { it.requests.size })
+        for (request in a.requests + b.requests) assertNull(request.headers["Authorization"])
+    }
+
+    @Test
+    fun connectionsWithNoSecretDoNotStopThePlayer() {
+        check = SecretCheck()
+        answer("/a", "one")
+        val local = Url(open("$aUrl/master.m3u8"))
+        val coded = Base64.encode("${local.user}:${local.password}".encodeToByteArray())
+        val headers = mapOf("Authorization" to "Basic $coded")
+        val request = requestOf(local.port, "GET /a", headers)
+        TestConnection(local.port).use { player ->
+            player.write(request)
+            assertEquals(200, player.readHead().status)
+            val others = List(17) { TestConnection(local.port) }
+            try {
+                // A new one closed the oldest one, but not the player's.
+                assertEquals(0, others.first().readRest().size)
+                others.last().write(request)
+                assertEquals(200, others.last().readHead().status)
+                player.write(requestOf(local.port, "GET /a", headers + ("Connection" to "close")))
+                assertContains(player.readRest().decodeToString(), "HTTP/1.1 200 OK")
+            } finally {
+                others.forEach { it.close() }
+            }
+        }
     }
 
     @Test

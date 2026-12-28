@@ -86,8 +86,7 @@ public class ProxyP2PEngine
 internal constructor(
     config: ProxyP2PEngineConfig,
     internal val core: Core,
-    // For each stream: a secret of one does not open the next one.
-    private val newCheck: () -> PlayerCheck? = ::newPlayerCheck,
+    private val check: PlayerCheck? = newPlayerCheck(),
     // The dispatcher of the thread that calls it.
     private val callerDispatcher: () -> CoroutineDispatcher = ::callerDispatcher,
 ) : AutoCloseable {
@@ -175,7 +174,6 @@ internal constructor(
         caller: CoroutineDispatcher,
     ): ProxyStream? {
         val url = httpUrlOf(manifestUrl)
-        val check = newCheck()
         if (check == null || url == null) return null
         val opened = StreamSession(core, adapter, caller)
         return try {
