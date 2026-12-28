@@ -39,7 +39,8 @@ GB on the disk, in `~/.konan`. Without Xcode, the Command Line Tools are enough
 for macOS alone, with a stand-in for `xcodebuild` that gives Kotlin a version
 number: `export PATH="$PWD/tools/no-xcode:$PATH"`. JetBrains does not support
 this, so an update of Kotlin can break it. On other computers, and without the
-stand-in, the build is for Android only, and CI makes the rest on a Mac.
+stand-in, the build is for Android only, and CI makes the rest on a Mac for a
+pull request.
 `./gradlew` uses the JDK that `JAVA_HOME` or `PATH` names; to use Android Studio's own, on a Mac:
 `export JAVA_HOME="/Applications/Android Studio.app/Contents/jbr/Contents/Home"`.
 Set the SDK's path in `ANDROID_HOME` or in `local.properties` (`sdk.dir=…`), or
@@ -192,7 +193,8 @@ This makes one XCFramework for iPhones, the simulator and the Mac, in
 ./gradlew :proxy:assembleP2PMediaLoaderReleaseXCFramework
 ```
 
-CI makes it too, and keeps it with the run on GitHub for 7 days.
+CI makes it too for a pull request, and keeps it with the run on GitHub for 7
+days.
 
 ## License
 

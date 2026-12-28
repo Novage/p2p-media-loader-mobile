@@ -81,13 +81,15 @@ its own, tested with web peers in the same swarm.
     yet (see KNOWN-ISSUES.md). Fix a finding; suppress one only where the
     code is deliberate, with the reason next to it.
   - CI (`.github/workflows/build.yml`) runs the same `./gradlew build` on
-    Linux for each push and pull request to `next`, and on a Mac the tests on
-    macOS and in the iOS simulator, and compiles the demos for both and the
-    XCFramework; it does not run the device test or the `tools/node-peer` checks.
+    Linux for each push and pull request to `next`. For a pull request only, it
+    also runs the tests on macOS and in the iOS simulator on a Mac, and compiles
+    the demos for both and the XCFramework: before a push, run these on a Mac
+    here. It does not run the device test or the `tools/node-peer` checks.
   - On a Mac without Xcode, put `tools/no-xcode` in `PATH` (README.md,
     "Build"), so that the build also tests the library on macOS. Without it,
     the build is for Android only, and does not see common code that uses
-    Android or Java. iOS is then compiled only by CI: say so in the report.
+    Android or Java. iOS is then compiled only by the CI of a pull request: say
+    so in the report.
   - For a change to the public API of `:core` or `:proxy`: look at it as Swift
     sees it (specs/api.md, "In Swift"), add it to `proxy/src/swiftTest`, and run
     `samples/macos/run.sh --build-only` and `samples/ios/run.sh --build-only`.

@@ -447,7 +447,8 @@ For every update, before you report it done:
    `./gradlew :media3:connectedAndroidTest` on the phone (it needs the
    internet).
 5. After the push that the user asks for: the CI run of the commit passes
-   (`gh run list --branch <branch>`, then `gh run watch <id>`).
+   (`gh run list --branch <branch>`, then `gh run watch <id>`). It covers iOS and
+   macOS for a pull request only.
 6. The report names each version change (old and new), the release notes
    that matter, each fix the update needed, and the measured sizes and times
    where the native code changed.
