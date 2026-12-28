@@ -8,8 +8,6 @@ import com.novage.p2pml.core.DynamicCoreConfig
 import com.novage.p2pml.core.HttpRequestSetup
 import com.novage.p2pml.core.LiveDelay
 import com.novage.p2pml.core.PlaybackState
-import com.novage.p2pml.internal.ConnectionCheck
-import com.novage.p2pml.internal.newConnectionCheck
 import com.novage.p2pml.internal.sharedHttpClient
 import kotlin.concurrent.Volatile
 import kotlin.coroutines.cancellation.CancellationException
@@ -61,7 +59,10 @@ public fun interface PlayerAdapter {
 /** A stream that the engine opened for the app's player. */
 public class ProxyStream
 internal constructor(
-    /** The URL for the player. It is another one for each stream: do not build it or keep it. */
+    /**
+     * The URL for the player. It is another one for each stream: do not build it or keep it. On
+     * Apple platforms, it has a secret, which lets other apps use the server: do not log it.
+     */
     public val localUrl: String,
     private val end: () -> Unit,
 ) : AutoCloseable {
@@ -85,7 +86,7 @@ public class ProxyP2PEngine
 internal constructor(
     config: ProxyP2PEngineConfig,
     internal val core: Core,
-    private val check: ConnectionCheck? = newConnectionCheck(),
+    private val check: PlayerCheck? = newPlayerCheck(),
     // The dispatcher of the thread that calls it.
     private val callerDispatcher: () -> CoroutineDispatcher = ::callerDispatcher,
 ) : AutoCloseable {

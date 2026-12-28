@@ -18,7 +18,7 @@ public fun interface ConnectionCheck {
 
 /**
  * The process of the connection; null without the library's native code (on 32-bit x86): the local
- * server then cannot run. That it works on an iPhone is not checked (TODO.md).
+ * server then cannot run.
  */
 @InternalP2pmlApi
 public fun newConnectionCheck(): ConnectionCheck? = nativeOrNull {

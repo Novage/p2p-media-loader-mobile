@@ -45,12 +45,15 @@ that describes the behaviour, not here.
   as x86: its first `JsEngine` throws `UnsatisfiedLinkError`, and each later
   one `NoClassDefFoundError`. `Core` then has no core: the player loads every
   request itself and plays without P2P (specs/api.md).
-- **Not tested on an iPhone.** `Core` runs on macOS, with its network and P2P,
-  and iOS has the same code. No iPhone ran it yet, only the
-  simulator, where the server's check of the player's process sees processes of the
-  Mac. On an iPhone, the check can refuse AVPlayer (TODO.md, "Check AVPlayer with
-  the local server"), and it is not tested that a stream goes on when iOS closed
-  the server's ports in the background.
+- **Tested on one iPhone only,** an iPhone 15 Pro with iOS 27: playback, P2P in both
+  directions, and a minute in the background. iOS closed no port of the server in that
+  minute, so the way back from a closed port is tested on macOS only. An older iOS ran
+  in the simulator only.
+- **An iOS app without background audio cannot go on after the background.** iOS stops
+  the app, while the player plays its buffer to the end and then stays paused. It does
+  the same with the stream's real URL. An app with the background mode `audio`, as the
+  demo, plays on. Any other app pauses its player before it leaves the screen, or
+  opens the stream again when it comes back.
 - **A cut body can look whole on iOS and macOS.** When a chunked body ends
   between two chunks, without the last one, `NSURLSession` reports no error. So
   the core or the player takes the part for the whole. Safari has the same

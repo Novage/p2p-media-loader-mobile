@@ -95,8 +95,8 @@ that asks for it.
 
 Two other ways do not work there:
 
-- **A secret in the user part of the URL** (`http://p2p:<secret>@127.0.0.1:41234/`).
-  Media3 does not read it, and Android's HTTP client does not send it after a 401.
+- **A secret in the user part of the URL,** as on Apple platforms (below). Media3
+  does not read it, and Android's HTTP client does not send it after a 401.
 - **A secret host name** (`http://<secret>.localhost:41234/`). Android knows only
   the name `localhost` itself, and asks a DNS server for a name under it: some
   servers answer `127.0.0.1`, and others that there is no such name.
@@ -104,11 +104,27 @@ Two other ways do not work there:
 A secret in the path does not work on any platform, because a root-relative URL
 loses it, and neither does one in the query, which every relative URL loses.
 
-**On macOS, the process too.** AVPlayer opens its connections in the process of the
-app there. **On iOS, the way is open** ([TODO.md](../TODO.md), "Check AVPlayer with
-the local server"): AVPlayer can load in a process of the system, and the check of
-the process would then refuse it. The log has a warning for the first connection
-that each port refuses.
+The log has a warning for the first connection that each port refuses.
+
+**On iOS and macOS, a secret in the user part of the URL**
+(`http://p2p:<secret>@127.0.0.1:41234/`). On an iPhone, a process of the system opens
+AVPlayer's connections, so the check of the process would refuse the app's own
+player.
+
+- The server answers 401 to a request without the secret. AVPlayer then sends it in
+  the `Authorization` header, with this request and all later ones: playlists,
+  segments and keys, on each connection, and on another port of the server.
+- Each engine has its own secret, a random UUID. Each local URL has it: also those
+  that the server writes in a playlist or gives in a redirect.
+- The server removes `Authorization` from the player's requests, so that the origin
+  does not get the secret. An app that needs this header for its origin gives it in
+  `httpRequestSetup`, and not in the options of its `AVURLAsset`.
+- Who has the local URL can use the server. The app does not log it or give it away.
+- A player other than AVPlayer must send the user part of a URL too.
+- macOS has it too, although AVPlayer connects from the process of the app there. So
+  both platforms have the same code, and a Mac tests what an iPhone does.
+
+The rules for web pages are the same there.
 
 **Without a check, the server does not run.** A platform can have none, such as
 32-bit x86, where the library's native code is missing. `ProxyStream.localUrl` is

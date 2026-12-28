@@ -12,7 +12,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 
-// The rules are tested in C (native/test/peer_test.c): here, the binding and the address.
+// The rules are tested in C (native/test/peer_test.c): here, the JNI binding and the address.
 @OptIn(InternalP2pmlApi::class)
 class ConnectionCheckTest {
     @Test
@@ -30,11 +30,11 @@ class ConnectionCheckTest {
         assertTrue(check.isOwn(port, loopback, address.port))
         assertFalse(check.isOwn(port, loopback, address.port + 1))
         // A client of another process at this address can have the same port.
-        assertFalse(check.isOwn(port, byteArrayOf(127, 0, 0, 2), address.port))
+        assertFalse(check.isOwn(port, OTHER_LOOPBACK, address.port))
         client.close()
         // Java closes the descriptor when its selector lets go of it.
         clientSelector.close()
-        withTimeout(TIMEOUT_MS) { while (check.isOwn(port, loopback, address.port)) delay(10) }
+        withTimeout(TIMEOUT_MS) { while (check.isOwn(port, loopback, address.port)) delay(WAIT_MS) }
         connection.close()
         server.close()
         selector.close()
@@ -42,5 +42,7 @@ class ConnectionCheckTest {
 
     private companion object {
         const val TIMEOUT_MS = 10_000L
+        const val WAIT_MS = 10L
+        val OTHER_LOOPBACK = byteArrayOf(127, 0, 0, 2)
     }
 }

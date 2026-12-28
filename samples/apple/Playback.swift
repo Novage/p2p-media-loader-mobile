@@ -87,7 +87,7 @@ final class Playback: ObservableObject {
             self.engine = engine
             listen(to: engine)
             let stream = try engine.openStream(manifestUrl: url.absoluteString, adapter: adapter)
-            note("local URL \(stream.localUrl)")
+            note("local port \(URL(string: stream.localUrl)?.port ?? 0)")
             return URL(string: stream.localUrl) ?? url
         } catch {
             note("no P2P: \(error)")

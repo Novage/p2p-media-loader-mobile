@@ -11,6 +11,12 @@
 	<!-- The system asks the user, with this text, before the first connection to a peer. -->
 	<key>NSLocalNetworkUsageDescription</key>
 	<string>The player gets parts of the video from viewers on the same network.</string>
+	<!-- The player goes on in the background and with the screen locked. Without it, iOS stops the
+	     app there, and the library's server with it. -->
+	<key>UIBackgroundModes</key>
+	<array>
+		<string>audio</string>
+	</array>
 	<key>UILaunchScreen</key>
 	<dict/>
 </dict>

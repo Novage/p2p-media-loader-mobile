@@ -141,7 +141,7 @@ struct ApiTest {
                 print($0.peerId)
             })
         let stream = try engine.openStream(manifestUrl: manifestUrl, adapter: NoPlayer())
-        check(stream.localUrl.hasPrefix("http://127.0.0.1:"), stream.localUrl)
+        check(URL(string: stream.localUrl)?.host == "127.0.0.1", stream.localUrl)
         stream.close()
         let done = DispatchSemaphore(value: 0)
         // Not `sync`, which runs on this thread.

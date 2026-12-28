@@ -7,7 +7,6 @@
 
 package com.novage.p2pml.proxy
 
-import com.novage.p2pml.internal.ConnectionCheck
 import com.novage.p2pml.testing.TestConnection
 import com.novage.p2pml.testing.TestQueue
 import com.novage.p2pml.testing.awaitClosed
@@ -72,8 +71,7 @@ class LocalServerAppleTest {
         setrlimit(RLIMIT_NOFILE, limit.ptr)
         val files = List(1024) { dup(0) }
         val warnings = TestQueue<String>()
-        val server =
-            LocalServer({ _, _, _ -> true }, Dispatchers.Default, { warnings.put(it) }) { _, _ -> }
+        val server = LocalServer(TestCheck(), Dispatchers.Default, { warnings.put(it) }) { _, _ -> }
         try {
             val local =
                 try {
@@ -101,8 +99,7 @@ class LocalServerAppleTest {
     fun aPortThatTheSystemClosedOpensAgainWhenTheAppReturns() {
         val warnings = TestQueue<String>()
         val server =
-            LocalServer({ _, _, _ -> true }, Dispatchers.Default, { warnings.put(it) }) { _, answer
-                ->
+            LocalServer(TestCheck(), Dispatchers.Default, { warnings.put(it) }) { _, answer ->
                 answer.send(204)
             }
         try {
@@ -130,7 +127,7 @@ class LocalServerAppleTest {
     @Test
     fun anOpenPortStaysWhenTheAppReturns() {
         val connections = TestQueue<Unit>()
-        val check = ConnectionCheck { _, _, _ -> connections.put(Unit) }
+        val check = TestCheck { connections.put(Unit) }
         val server = LocalServer(check, Dispatchers.Default, {}) { _, answer -> answer.send(204) }
         try {
             val port = Url(runBlocking { server.localOf("http://a.example") }).port
@@ -175,7 +172,7 @@ class LocalServerAppleTest {
 
     // A function of its own, so that no variable of the test holds the server.
     private fun openAndClose(): WeakReference<LocalServer> {
-        val server = LocalServer({ _, _, _ -> true }, Dispatchers.Default, {}) { _, _ -> }
+        val server = LocalServer(TestCheck(), Dispatchers.Default, {}) { _, _ -> }
         server.close()
         return WeakReference(server)
     }

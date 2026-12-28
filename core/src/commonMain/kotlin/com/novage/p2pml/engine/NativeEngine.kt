@@ -99,10 +99,4 @@ internal expect object NativeEngine {
         texts: Array<ByteArray?>,
         data: ByteArray?,
     ): Boolean
-
-    /**
-     * Whether this process has the client's end of the loopback connection from [clientPort] to
-     * [serverPort] (`native/src/peer.h`). It needs no engine. Any thread.
-     */
-    fun isOwnConnection(serverPort: Int, clientPort: Int): Boolean
 }

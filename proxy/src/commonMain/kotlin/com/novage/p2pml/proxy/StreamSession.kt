@@ -8,7 +8,6 @@ import com.novage.p2pml.core.PlaybackState
 import com.novage.p2pml.core.RequestByteRange
 import com.novage.p2pml.core.SegmentResponse
 import com.novage.p2pml.core.StreamType
-import com.novage.p2pml.internal.ConnectionCheck
 import com.novage.p2pml.internal.placementAfter
 import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpMethod
@@ -66,7 +65,7 @@ internal class StreamSession(
     private val failures = HashSet<String>()
 
     /** Opens the server for [url], and gives the URL for the player. */
-    fun open(url: HttpUrl, check: ConnectionCheck, origin: Origin): String {
+    fun open(url: HttpUrl, check: PlayerCheck, origin: Origin): String {
         val opened = StreamServer(url, origin, this, check, serverDispatcher, core::warn)
         server = opened
         val local = runBlocking(serverDispatcher) { opened.open() }

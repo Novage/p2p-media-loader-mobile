@@ -1,6 +1,5 @@
 package com.novage.p2pml.proxy
 
-import com.novage.p2pml.internal.ConnectionCheck
 import io.ktor.http.Headers
 import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpMethod
@@ -44,7 +43,7 @@ internal class LocalRequest(val method: HttpMethod, val url: HttpUrl, val header
  * failures of [answer], and the first refused connection of each port.
  */
 internal class LocalServer(
-    private val check: ConnectionCheck,
+    private val check: PlayerCheck,
     dispatcher: CoroutineDispatcher,
     private val warn: (String) -> Unit,
     private val answer: suspend (LocalRequest, LocalResponse) -> Unit,
@@ -70,7 +69,8 @@ internal class LocalServer(
 
     /** The local origin that stands for [origin]: it opens its port at the first call. */
     suspend fun localOf(origin: String): String = mutex.withLock {
-        "http://$HOST:${(ports[origin] ?: open(origin).also { ports[origin] = it }).number}"
+        val port = ports[origin] ?: open(origin).also { ports[origin] = it }
+        "http://${check.userPart}$HOST:${port.number}"
     }
 
     /** Closes the ports and the connections, and cancels the open requests. */
@@ -165,7 +165,7 @@ internal class LocalServer(
     private fun isOwn(port: Int, socket: Socket): Boolean {
         val client = socket.remoteAddress as? InetSocketAddress
         val address = client?.resolveAddress() ?: return false
-        return check.isOwn(port, address, client.port)
+        return check.isOwnConnection(port, address, client.port)
     }
 
     // The requests of one connection, one after another.
@@ -214,15 +214,20 @@ internal class LocalServer(
                 request.method != HttpMethod.Get && request.method != HttpMethod.Head ->
                     HttpStatusCode.MethodNotAllowed
                 !target.startsWith("/") -> HttpStatusCode.BadRequest
+                !check.isOwnRequest(request.headers[HttpHeaders.Authorization]?.toString()) ->
+                    HttpStatusCode.Unauthorized
                 else -> null
             }
+        val connection = request.headers[HttpHeaders.Connection]?.toString()
+        val hasNext = !connection.equals("close", ignoreCase = true)
         if (refusal != null) {
-            // The request can have a body, which nobody reads.
-            response.send(refusal.value)
-            return false
+            // A player sends the user part of its URL only when the server asks for it.
+            val isQuestion = refusal == HttpStatusCode.Unauthorized
+            response.send(refusal.value, if (isQuestion) listOf(QUESTION) else emptyList())
+            // Another request can have a body, which nobody reads.
+            return isQuestion && hasNext
         }
-        val local =
-            LocalRequest(request.method, HttpUrl(origin, target), CIOHeaders(request.headers))
+        val local = LocalRequest(request.method, HttpUrl(origin, target), headersOf(request))
         try {
             answer(local, response)
         } catch (@Suppress("TooGenericExceptionCaught") e: Throwable) {
@@ -234,8 +239,17 @@ internal class LocalServer(
             if (response.isStarted) throw e
             response.send(HttpStatusCode.BadGateway.value)
         }
-        val connection = request.headers[HttpHeaders.Connection]?.toString()
-        return !connection.equals("close", ignoreCase = true)
+        return hasNext
+    }
+
+    // Without the server's own secret: the origin must not get it.
+    private fun headersOf(request: Request): Headers {
+        val all = CIOHeaders(request.headers)
+        if (check.userPart.isEmpty()) return all
+        return Headers.build {
+            appendAll(all)
+            remove(HttpHeaders.Authorization)
+        }
     }
 
     private companion object {
@@ -244,5 +258,6 @@ internal class LocalServer(
         const val OPEN_TRIES = 20
         const val ANSWER_MS = 2_000L
         val QUERY = Regex("\\?\\S+")
+        val QUESTION = HttpHeaders.WWWAuthenticate to "Basic realm=\"p2p\""
     }
 }

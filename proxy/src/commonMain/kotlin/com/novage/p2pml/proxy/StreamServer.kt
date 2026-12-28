@@ -1,6 +1,5 @@
 package com.novage.p2pml.proxy
 
-import com.novage.p2pml.internal.ConnectionCheck
 import io.ktor.client.statement.HttpResponse
 import io.ktor.client.statement.bodyAsChannel
 import io.ktor.http.HttpHeaders
@@ -40,7 +39,7 @@ internal class StreamServer(
     private val manifestUrl: HttpUrl,
     private val origin: Origin,
     private val core: StreamCore,
-    check: ConnectionCheck,
+    check: PlayerCheck,
     dispatcher: CoroutineDispatcher,
     warn: (String) -> Unit,
 ) : AutoCloseable {

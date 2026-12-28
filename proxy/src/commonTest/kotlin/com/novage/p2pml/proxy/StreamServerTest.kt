@@ -16,11 +16,14 @@ import com.novage.p2pml.testing.isApple
 import com.novage.p2pml.testing.requestOf
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.Url
+import kotlin.io.encoding.Base64
 import kotlin.test.AfterTest
 import kotlin.test.Test
+import kotlin.test.assertContains
 import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertNotEquals
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
@@ -61,6 +64,7 @@ class StreamServerTest {
     private val warnings = TestQueue<String>()
     private var setup: HttpRequestSetup? = null
     private var isOwn = true
+    private var check: PlayerCheck = TestCheck { isOwn }
     private var server: StreamServer? = null
 
     private fun newOrigin() = TestServer {
@@ -90,7 +94,7 @@ class StreamServerTest {
                 assertNotNull(httpUrlOf(url)),
                 Origin(sharedHttpClient()) { setup },
                 core,
-                { _, _, _ -> isOwn },
+                check,
                 @Suppress("InjectDispatcher") Dispatchers.IO,
                 { warnings.put(it) },
             )
@@ -519,6 +523,37 @@ class StreamServerTest {
         }
         assertEquals(1, warnings.all().size)
         assertEquals(emptyList(), a.requests)
+    }
+
+    @Test
+    fun aSecretInTheUrlLetsOnlyThePlayerIn() {
+        check = SecretCheck()
+        answer("/master.m3u8", "#EXTM3U\n#EXT-X-STREAM-INF:BANDWIDTH=1\n$bUrl/v.m3u8\n")
+        answer("/moved", status = 302, headers = listOf("Location" to "$bUrl/new"))
+        val local = Url(open("$aUrl/master.m3u8"))
+        val user = "${local.user}:${local.password}"
+        fun request(path: String, credentials: String?): String {
+            val headers = hashMapOf("Connection" to "close")
+            if (credentials != null) {
+                val coded = Base64.encode(credentials.encodeToByteArray())
+                headers["Authorization"] = "Basic $coded"
+            }
+            return raw(local.port, requestOf(local.port, "GET $path", headers))
+        }
+        for (wrong in listOf(null, "p2p:", "${user}0", "x:${local.password}")) {
+            val refusal = request("/master.m3u8", wrong)
+            assertTrue(refusal.startsWith("HTTP/1.1 401 Unauthorized\r\n"), refusal)
+            assertContains(refusal, "WWW-Authenticate: Basic realm=\"p2p\"\r\n")
+        }
+        assertEquals(emptyList(), a.requests)
+
+        // The other origins' URLs have it too. The origin never gets it.
+        val other = Regex("http://$user@127\\.0\\.0\\.1:\\d+")
+        assertContains(request("/master.m3u8", user), Regex("$other/v\\.m3u8"))
+        assertContains(request("/moved", user), Regex("Location: $other/new\r\n"))
+        assertEquals(2, a.requests.size)
+        for (request in a.requests) assertNull(request.headers["Authorization"])
+        assertNotEquals(SecretCheck().userPart, SecretCheck().userPart)
     }
 
     @Test

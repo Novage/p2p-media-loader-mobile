@@ -69,5 +69,9 @@ internal actual object NativeEngine {
         data: ByteArray?,
     ): Boolean
 
-    @JvmStatic actual external fun isOwnConnection(serverPort: Int, clientPort: Int): Boolean
+    /**
+     * Whether this process has the client's end of the loopback connection from [clientPort] to
+     * [serverPort] (`native/src/peer.h`). It needs no engine. Any thread.
+     */
+    @JvmStatic external fun isOwnConnection(serverPort: Int, clientPort: Int): Boolean
 }

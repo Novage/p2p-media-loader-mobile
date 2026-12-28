@@ -89,20 +89,8 @@ server and a live stream that has separate audio. On an iPhone none of them is:
 **Not tested on any platform: content steering.** What AVPlayer does when a
 steering server names a new host.
 
-**How the server knows the app's own player on iOS** is chosen with these checks
-("Who can use the ports" in the design). They need an iPhone, also one with the
-oldest iOS that the library supports: apps in the simulator run on the Mac.
-
-1. **The process of the connection,** as on Android. It works if AVPlayer opens
-   its connections in the process of the app. On macOS 27 it does.
-2. **If not, a secret in the user part of the URL,** most likely:
-   `http://p2p:<secret>@127.0.0.1:41234/`. The server answers 401 to a request
-   without it. On macOS 27, AVPlayer then sends it, also for root-relative URLs,
-   keys, and a second port after a redirect. To check: real playback, and players
-   other than AVPlayer.
-3. **A secret host name** (`http://<secret>.localhost:41234/`) works with each
-   player, but only since iOS 26 on each network, as Apple's code for macOS 26
-   shows. Before it, a DNS server gets the name, and some do not know it.
+**Not tested on iOS and macOS: a player other than AVPlayer.** It must send the secret in
+the user part of the local URL ("Who can use the ports" in the design).
 
 ### A memory limit for a phone
 
