@@ -2,6 +2,7 @@
 
 package com.novage.p2pml.http
 
+import com.novage.p2pml.core.ioDispatcher
 import io.ktor.client.HttpClient
 import io.ktor.client.HttpClientConfig
 import io.ktor.client.engine.darwin.Darwin
@@ -41,6 +42,7 @@ internal actual fun platformHttpClient(
         install(UrlEscapes)
         install(WholeRanges)
         engine {
+            dispatcher = ioDispatcher
             // Nothing on the disk, and nothing that the app's own requests share.
             val configuration =
                 NSURLSessionConfiguration.ephemeralSessionConfiguration.apply {

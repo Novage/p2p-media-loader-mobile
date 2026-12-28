@@ -559,6 +559,10 @@ playback state.
   that coroutine ends the wait; for a load that has no answer yet, it also
   posts `abort`, after the `load`. The caller never goes on on the engine
   thread, also when its context has no dispatcher.
+- **The background threads,** for the app's functions, its listeners, the HTTP client
+  and the local server, are those of `Dispatchers.IO` on Android, and of the system's
+  own queues on Apple platforms (`ioDispatcher`): there, each thread of
+  `Dispatchers.IO` wakes 10 to 20 times a second also when it is idle.
 
 ## Modules
 

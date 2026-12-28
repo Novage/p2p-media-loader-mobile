@@ -9,6 +9,7 @@ import com.novage.p2pml.core.RequestByteRange
 import com.novage.p2pml.core.SegmentResponse
 import com.novage.p2pml.core.StreamType
 import com.novage.p2pml.internal.placementAfter
+import com.novage.p2pml.internal.sharedIoDispatcher
 import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpMethod
 import io.ktor.http.HttpStatusCode
@@ -23,8 +24,6 @@ import kotlinx.atomicfu.locks.synchronized
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.IO
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
@@ -205,9 +204,8 @@ internal class StreamSession(
         val PLACE_LIMIT = 2.seconds
         const val BITS_PER_BYTE = 8.0
 
-        // For all streams. It has threads of its own, because the app's httpRequestSetup can block.
-        @Suppress("InjectDispatcher") // The one place that names it.
-        val serverDispatcher = Dispatchers.IO.limitedParallelism(64)
+        // For all streams. Many threads, because the app's httpRequestSetup can block.
+        val serverDispatcher = sharedIoDispatcher().limitedParallelism(64)
     }
 }
 

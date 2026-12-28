@@ -54,11 +54,13 @@ that describes the behaviour, not here.
   and opens connections to the local server without a pause: the server then closes the
   oldest ones that did not show the secret, and the player's can be among them. That app
   gets no content. On Android, the server closes such a connection at once.
-- **The library wakes the CPU about 150 times a second** on an iPhone while it has a
-  stream, with or without a peer; the player alone does it 7 times. About 100 of them
-  are the timer of usrsctp, which runs every 10 ms from the start (`TIMEOUT_INTERVAL`).
-  The source of the rest is not known. The CPU time is small: 5 % of one core,
-  and 2 % without the library. Android has the same usrsctp, not measured there.
+- **The library wakes the CPU more than 100 times a second** on Apple platforms while it
+  has a stream, with or without a peer. About 100 of them are the timer of usrsctp,
+  which runs every 10 ms from the start (`TIMEOUT_INTERVAL`); Android has the same one,
+  not measured there. At least 20 more are two or more threads of `Dispatchers.IO`,
+  which Ktor's sockets use by name: on Apple platforms, such a thread wakes 10 to 20
+  times a second also when it is idle. Measured on a Mac. The CPU time is small: 5 % of
+  one core on an iPhone, and 2 % without the library.
 - **An iOS app without background audio cannot go on after the background.** iOS stops
   the app, while the player plays its buffer to the end and then stays paused. It does
   the same with the stream's real URL. An app with the background mode `audio`, as the
