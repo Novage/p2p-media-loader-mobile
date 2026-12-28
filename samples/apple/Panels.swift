@@ -12,13 +12,21 @@ struct SettingsView: View {
                     Text("Other").tag(playback.options.stream)
                 }
             }
-            TextField("URL", text: $playback.options.stream)
-            TextField("Swarm ID", text: $playback.options.swarm)
+            .pickerStyle(.menu)
+            Group {
+                TextField("URL", text: $playback.options.stream)
+                TextField("Swarm ID", text: $playback.options.swarm)
+            }
+            .disableAutocorrection(true)
+            #if os(iOS)
+            .textInputAutocapitalization(.never)
+            #endif
             Picker("Quality", selection: $playback.options.maxHeight) {
                 Text("Auto").tag(0)
                 Text("At most 720p").tag(720)
                 Text("At most 360p").tag(360)
             }
+            .pickerStyle(.menu)
             Toggle("P2P", isOn: $playback.options.isP2POn)
             Button("Play with these settings") {
                 playback.play()

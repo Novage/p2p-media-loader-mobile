@@ -19,10 +19,9 @@ SWIFT_VERSION = 5.0
 SWIFT_TREAT_WARNINGS_AS_ERRORS = YES
 ALWAYS_SEARCH_USER_PATHS = NO
 
-// The library: library.sh makes it. Gradle has only its release framework, and writes outside the
-// folders that Xcode's sandbox allows.
-KOTLIN_FRAMEWORK_BUILD_TYPE = release
+// The library: library.sh makes it, always the release framework. Gradle writes outside the folders
+// that Xcode's sandbox allows.
 ENABLE_USER_SCRIPT_SANDBOXING = NO
-FRAMEWORK_SEARCH_PATHS = $(SRCROOT)/../../proxy/build/xcode-frameworks/$(CONFIGURATION)/$(SDK_NAME)
+FRAMEWORK_SEARCH_PATHS = $(SRCROOT)/../../proxy/build/xcode-frameworks/Release/$(SDK_NAME)
 LD_RUNPATH_SEARCH_PATHS = @executable_path/Frameworks
 OTHER_LDFLAGS = -framework P2PMediaLoader

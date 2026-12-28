@@ -12,4 +12,5 @@ studio="/Applications/Android Studio.app/Contents/jbr/Contents/Home"
 if [ -z "${JAVA_HOME:-}" ] && [ -d "$studio" ]; then export JAVA_HOME="$studio"; fi
 
 cd "$SRCROOT/../.."
-./gradlew --quiet :proxy:embedAndSignAppleFrameworkForXcode
+# The library has only a release framework, also for a debug build of the app.
+CONFIGURATION=Release ./gradlew --quiet :proxy:embedAndSignAppleFrameworkForXcode

@@ -125,13 +125,14 @@ internal class LocalServer(
     // Waits for an answer, 403: the check of a client that has left already would refuse it.
     private suspend fun isOpen(number: Int): Boolean =
         try {
-            aSocket(selector).tcp().connect(HOST, number).use { socket ->
-                val output = socket.openWriteChannel()
-                output.writeStringUtf8("GET / HTTP/1.1\r\n\r\n")
-                output.flush()
-                val input = socket.openReadChannel()
-                withTimeoutOrNull(ANSWER_MS) { input.awaitContent() } == true
-            }
+            withTimeoutOrNull(ANSWER_MS) {
+                aSocket(selector).tcp().connect(HOST, number).use { socket ->
+                    val output = socket.openWriteChannel()
+                    output.writeStringUtf8("GET / HTTP/1.1\r\n\r\n")
+                    output.flush()
+                    socket.openReadChannel().awaitContent()
+                }
+            } == true
         } catch (@Suppress("TooGenericExceptionCaught") _: Exception) {
             currentCoroutineContext().ensureActive()
             false

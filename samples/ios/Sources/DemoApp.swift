@@ -13,7 +13,10 @@ struct DemoApp: App {
     var body: some Scene {
         WindowGroup {
             DemoView(playback: playback)
-                .onAppear { playback.play() }
+                .onAppear {
+                    // The view also appears again after the full screen of the player.
+                    if playback.player.currentItem == nil { playback.play() }
+                }
         }
     }
 }
