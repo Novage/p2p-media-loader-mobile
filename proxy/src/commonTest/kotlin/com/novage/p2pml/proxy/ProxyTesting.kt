@@ -14,12 +14,6 @@ internal fun testConfig() =
         swarmId = "proxy-test"
     }
 
-/** A check that knows each connection while [isOwn] says so. */
-internal class TestCheck(private val isOwn: () -> Boolean = { true }) : PlayerCheck {
-    override fun isOwnConnection(serverPort: Int, clientAddress: ByteArray, clientPort: Int) =
-        isOwn()
-}
-
 /** An engine whose check of a connection says [isOwn]; with null, it has no check. */
 internal fun testEngine(
     callerDispatcher: CoroutineDispatcher = @Suppress("InjectDispatcher") Dispatchers.Default,
@@ -29,7 +23,7 @@ internal fun testEngine(
     ProxyP2PEngine(
         ProxyP2PEngineConfig(core),
         Core(core),
-        isOwn?.let { TestCheck { it } },
+        { isOwn?.let { PlayerCheck { _, _, _ -> it } } },
         { callerDispatcher },
     )
 

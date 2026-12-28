@@ -17,6 +17,7 @@ import io.ktor.network.sockets.openWriteChannel
 import io.ktor.network.sockets.port
 import io.ktor.utils.io.ByteWriteChannel
 import io.ktor.utils.io.writeStringUtf8
+import kotlin.io.encoding.Base64
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
@@ -48,6 +49,10 @@ internal class LocalServer(
     private val warn: (String) -> Unit,
     private val answer: suspend (LocalRequest, LocalResponse) -> Unit,
 ) : AutoCloseable {
+    private val userPart = check.credentials?.let { "$it@" }.orEmpty()
+    // The `Authorization` that the player sends for the user part; null when there is none.
+    private val authorization =
+        check.credentials?.let { "Basic ${Base64.encode(it.encodeToByteArray())}" }
     private val scope = CoroutineScope(SupervisorJob() + dispatcher)
     // On Apple platforms, it throws when the app has more than 1024 files open.
     private val selector =
@@ -70,7 +75,7 @@ internal class LocalServer(
     /** The local origin that stands for [origin]: it opens its port at the first call. */
     suspend fun localOf(origin: String): String = mutex.withLock {
         val port = ports[origin] ?: open(origin).also { ports[origin] = it }
-        "http://${check.userPart}$HOST:${port.number}"
+        "http://$userPart$HOST:${port.number}"
     }
 
     /** Closes the ports and the connections, and cancels the open requests. */
@@ -122,7 +127,7 @@ internal class LocalServer(
         return null
     }
 
-    // Waits for an answer, 403: the check of a client that has left already would refuse it.
+    // Waits for an answer, 403: the system can take a connection that the server does not accept.
     private suspend fun isOpen(number: Int): Boolean =
         try {
             withTimeoutOrNull(ANSWER_MS) {
@@ -214,22 +219,37 @@ internal class LocalServer(
                 request.method != HttpMethod.Get && request.method != HttpMethod.Head ->
                     HttpStatusCode.MethodNotAllowed
                 !target.startsWith("/") -> HttpStatusCode.BadRequest
-                !check.isOwnRequest(request.headers[HttpHeaders.Authorization]?.toString()) ->
-                    HttpStatusCode.Unauthorized
                 else -> null
             }
-        val connection = request.headers[HttpHeaders.Connection]?.toString()
-        val hasNext = !connection.equals("close", ignoreCase = true)
         if (refusal != null) {
-            // A player sends the user part of its URL only when the server asks for it.
-            val isQuestion = refusal == HttpStatusCode.Unauthorized
-            response.send(refusal.value, if (isQuestion) listOf(QUESTION) else emptyList())
-            // Another request can have a body, which nobody reads.
-            return isQuestion && hasNext
+            // The request can have a body, which nobody reads.
+            response.send(refusal.value)
+            return false
         }
-        val local = LocalRequest(request.method, HttpUrl(origin, target), headersOf(request))
+        val given = request.headers[HttpHeaders.Authorization]?.toString()
+        if (authorization == null || given == authorization) {
+            pass(request, HttpUrl(origin, target), response)
+        } else {
+            // A player sends the user part of its URL only when the server asks for it.
+            response.send(HttpStatusCode.Unauthorized.value, listOf(QUESTION))
+        }
+        val connection = request.headers[HttpHeaders.Connection]?.toString()
+        return !connection.equals("close", ignoreCase = true)
+    }
+
+    // Gives a request of the player to [answer], and sends a 502 when that fails.
+    private suspend fun pass(request: Request, url: HttpUrl, response: LocalResponse) {
+        val all = CIOHeaders(request.headers)
+        val headers =
+            if (authorization == null) all
+            else
+                Headers.build {
+                    appendAll(all)
+                    // The server's own secret: the origin must not get it.
+                    remove(HttpHeaders.Authorization)
+                }
         try {
-            answer(local, response)
+            answer(LocalRequest(request.method, url, headers), response)
         } catch (@Suppress("TooGenericExceptionCaught") e: Throwable) {
             // Also an error of the app's function.
             currentCoroutineContext().ensureActive()
@@ -238,17 +258,6 @@ internal class LocalServer(
             // The player must not take a part of a body for the whole.
             if (response.isStarted) throw e
             response.send(HttpStatusCode.BadGateway.value)
-        }
-        return hasNext
-    }
-
-    // Without the server's own secret: the origin must not get it.
-    private fun headersOf(request: Request): Headers {
-        val all = CIOHeaders(request.headers)
-        if (check.userPart.isEmpty()) return all
-        return Headers.build {
-            appendAll(all)
-            remove(HttpHeaders.Authorization)
         }
     }
 

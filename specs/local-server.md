@@ -114,7 +114,7 @@ player.
 - The server answers 401 to a request without the secret. AVPlayer then sends it in
   the `Authorization` header, with this request and all later ones: playlists,
   segments and keys, on each connection, and on another port of the server.
-- Each engine has its own secret, a random UUID. Each local URL has it: also those
+- Each stream has its own secret, a random UUID. Each local URL has it: also those
   that the server writes in a playlist or gives in a redirect.
 - The server removes `Authorization` from the player's requests, so that the origin
   does not get the secret. An app that needs this header for its origin gives it in
@@ -673,9 +673,10 @@ next stream when it starts to play it.
   server refuses a player in another process of the app.
 - **Casting.** A receiver that loads the stream itself, such as a Chromecast,
   cannot reach the phone's local port. The app gives it the real URL
-  ([scope.md](scope.md)). With AirPlay, a Mac plays the local URL: it loads the
-  segments itself and passes the video to the TV, with P2P. An iPhone is not
-  tested (TODO.md, "Check AVPlayer with the local server").
+  ([scope.md](scope.md)). With AirPlay, an iPhone and a Mac play the local URL: they
+  load the segments themselves and pass the video to the TV, with P2P. The app does
+  nothing for it. AVPlayer can choose a higher quality for the TV. Then only peers
+  that play this quality have its segments.
 
 ### On iOS
 
@@ -721,6 +722,12 @@ player.replaceCurrentItem(with: AVPlayerItem(url: URL(string: stream.localUrl)!)
   (`UIApplicationWillEnterForegroundNotification`), the server asks each of its
   ports for an answer, and opens one that gives none again, with the same number.
   A port that answers stays as it is: the player can use it at that moment.
+- **The screen locked, or another app in front.** The library changes no setting of
+  the app or of its player. For playback that goes on, the app has the background mode
+  `audio` in its `Info.plist` and the category `playback` in its `AVAudioSession`, and
+  sets `audiovisualBackgroundPlaybackPolicy` of the player to `continuesIfPossible`.
+  Without the policy, iOS pauses a video when the screen locks, and then suspends the
+  app, and the server with it.
 - **Cleartext.** App Transport Security is the iOS rule for `http`. An
   app whose settings block the player's requests to `127.0.0.1` allows them in
   its `Info.plist`. The library does not change it. When the origin is `http`, the

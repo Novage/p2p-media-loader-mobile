@@ -8,12 +8,17 @@ import com.novage.p2pml.core.PlaybackState
 import com.novage.p2pml.testing.Exchange
 import com.novage.p2pml.testing.TestQueue
 import com.novage.p2pml.testing.TestServer
+import io.ktor.http.Url
 import kotlin.math.abs
 import kotlin.test.AfterTest
+import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertNotEquals
 import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
 import kotlin.time.TimeSource
 import kotlinx.cinterop.ExperimentalForeignApi
@@ -60,6 +65,17 @@ class AVPlayerAdapterTest {
         }
     }
 
+    // So that a test can have a short limit.
+    @BeforeTest
+    fun warmUp() {
+        if (isWarm) return
+        isWarm = true
+        val first = AVPlayer(item("$base/vod.m3u8")).apply { muted = true }
+        first.play()
+        waitUntil("the first playback", FIRST_LIMIT) { CMTimeGetSeconds(first.currentTime()) > 0 }
+        first.pause()
+    }
+
     @AfterTest
     fun close() {
         player.pause()
@@ -77,10 +93,10 @@ class AVPlayerAdapterTest {
     }
 
     // The player works on the main thread's loop.
-    private fun waitUntil(what: String, condition: () -> Boolean) {
+    private fun waitUntil(what: String, limit: Duration = LIMIT, condition: () -> Boolean) {
         val start = TimeSource.Monotonic.markNow()
         while (!condition()) {
-            assertTrue(start.elapsedNow() < LIMIT, "$what: ${adapter.playbackState()}")
+            assertTrue(start.elapsedNow() < limit, "$what: ${adapter.playbackState()}")
             NSRunLoop.mainRunLoop.runUntilDate(NSDate.dateWithTimeIntervalSinceNow(STEP))
         }
     }
@@ -107,6 +123,8 @@ class AVPlayerAdapterTest {
         // No live stream: the player's own settings stay.
         assertEquals(0.0, item.preferredForwardBufferDuration)
         stream.close()
+        val next = engine.openStream("$base/vod.m3u8", adapter)
+        assertNotEquals(Url(stream.localUrl).password, Url(next.localUrl).password)
         engine.close()
     }
 
@@ -209,7 +227,11 @@ class AVPlayerAdapterTest {
 
     private companion object {
         const val SEGMENT = 4 // Seconds.
+        // The first playback in a simulator that has just started can block for more than a minute.
+        val FIRST_LIMIT = 3.minutes
+        // Less than the 24 s that a player waits which gets its delay while it joins.
         val LIMIT = 20.seconds
+        var isWarm = false
         const val COUNT = 10
         const val STEP = 0.02
         const val NEAR = 0.01

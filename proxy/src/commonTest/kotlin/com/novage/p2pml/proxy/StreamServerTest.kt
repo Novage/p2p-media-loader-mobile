@@ -6,6 +6,7 @@ import com.novage.p2pml.core.HttpRequestSetupContext
 import com.novage.p2pml.core.RequestByteRange
 import com.novage.p2pml.internal.sharedHttpClient
 import com.novage.p2pml.testing.Exchange
+import com.novage.p2pml.testing.TestAnswer
 import com.novage.p2pml.testing.TestConnection
 import com.novage.p2pml.testing.TestQueue
 import com.novage.p2pml.testing.TestServer
@@ -64,7 +65,7 @@ class StreamServerTest {
     private val warnings = TestQueue<String>()
     private var setup: HttpRequestSetup? = null
     private var isOwn = true
-    private var check: PlayerCheck = TestCheck { isOwn }
+    private var check: PlayerCheck = PlayerCheck { _, _, _ -> isOwn }
     private var server: StreamServer? = null
 
     private fun newOrigin() = TestServer {
@@ -532,28 +533,26 @@ class StreamServerTest {
         answer("/moved", status = 302, headers = listOf("Location" to "$bUrl/new"))
         val local = Url(open("$aUrl/master.m3u8"))
         val user = "${local.user}:${local.password}"
-        fun request(path: String, credentials: String?): String {
-            val headers = hashMapOf("Connection" to "close")
-            if (credentials != null) {
-                val coded = Base64.encode(credentials.encodeToByteArray())
-                headers["Authorization"] = "Basic $coded"
-            }
-            return raw(local.port, requestOf(local.port, "GET $path", headers))
+        fun request(path: String, credentials: String?): TestAnswer {
+            val coded = credentials?.let { Base64.encode(it.encodeToByteArray()) }
+            val headers =
+                if (coded == null) emptyMap() else mapOf("Authorization" to "Basic $coded")
+            return get("http://127.0.0.1:${local.port}$path", headers)
         }
         for (wrong in listOf(null, "p2p:", "${user}0", "x:${local.password}")) {
             val refusal = request("/master.m3u8", wrong)
-            assertTrue(refusal.startsWith("HTTP/1.1 401 Unauthorized\r\n"), refusal)
-            assertContains(refusal, "WWW-Authenticate: Basic realm=\"p2p\"\r\n")
+            assertEquals(401, refusal.status)
+            assertEquals("Basic realm=\"p2p\"", refusal["WWW-Authenticate"])
         }
         assertEquals(emptyList(), a.requests)
 
         // The other origins' URLs have it too. The origin never gets it.
         val other = Regex("http://$user@127\\.0\\.0\\.1:\\d+")
-        assertContains(request("/master.m3u8", user), Regex("$other/v\\.m3u8"))
-        assertContains(request("/moved", user), Regex("Location: $other/new\r\n"))
+        assertContains(request("/master.m3u8", user).text, Regex("$other/v\\.m3u8"))
+        assertTrue(Regex("$other/new").matches("${request("/moved", user)["Location"]}"))
         assertEquals(2, a.requests.size)
         for (request in a.requests) assertNull(request.headers["Authorization"])
-        assertNotEquals(SecretCheck().userPart, SecretCheck().userPart)
+        assertNotEquals(SecretCheck().credentials, SecretCheck().credentials)
     }
 
     @Test

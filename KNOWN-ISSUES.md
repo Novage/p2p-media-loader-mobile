@@ -46,9 +46,26 @@ that describes the behaviour, not here.
   one `NoClassDefFoundError`. `Core` then has no core: the player loads every
   request itself and plays without P2P (specs/api.md).
 - **Tested on one iPhone only,** an iPhone 15 Pro with iOS 27: playback, P2P in both
-  directions, and a minute in the background. iOS closed no port of the server in that
-  minute, so the way back from a closed port is tested on macOS only. An older iOS ran
+  directions, AirPlay video to a TV, and a minute in the background or with the screen
+  locked. iOS closed no port of the server in that minute, so the way back from a closed
+  port is tested on macOS only. An older iOS ran
   in the simulator only.
+- **On iOS and macOS, another app can stop the playback.** It can open connections to
+  the local server and send nothing: the server closes a connection for its missing
+  secret only after a request, and sets no time limit. With enough of them, the app has
+  no file descriptors left, or the ports close until the app opens the stream again. It
+  needs a hostile app that runs at the same time, and that app gets no content. On
+  Android, the server closes such a connection at once.
+- **On iOS, an app that takes a closed port gets the secret of the stream.** iOS can
+  close the ports of a suspended app. When another app then opens one of these numbers,
+  the player sends it the secret, which also opens the other ports of the stream: that
+  app can load what the server loads with the user's token. A stream with one port has
+  no other port to open. A secret for each port would prevent it.
+- **The library wakes the CPU about 150 times a second** on an iPhone while it has a
+  stream, with or without a peer; the player alone does it 7 times. About 100 of them
+  are the timer of usrsctp, which runs every 10 ms from the start (`TIMEOUT_INTERVAL`).
+  The source of the rest is not known. The CPU time is small: 5 % of one core,
+  and 2 % without the library. Android has the same usrsctp, not measured there.
 - **An iOS app without background audio cannot go on after the background.** iOS stops
   the app, while the player plays its buffer to the end and then stays paused. It does
   the same with the stream's real URL. An app with the background mode `audio`, as the

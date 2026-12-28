@@ -71,7 +71,8 @@ class LocalServerAppleTest {
         setrlimit(RLIMIT_NOFILE, limit.ptr)
         val files = List(1024) { dup(0) }
         val warnings = TestQueue<String>()
-        val server = LocalServer(TestCheck(), Dispatchers.Default, { warnings.put(it) }) { _, _ -> }
+        val server =
+            LocalServer({ _, _, _ -> true }, Dispatchers.Default, { warnings.put(it) }) { _, _ -> }
         try {
             val local =
                 try {
@@ -99,7 +100,8 @@ class LocalServerAppleTest {
     fun aPortThatTheSystemClosedOpensAgainWhenTheAppReturns() {
         val warnings = TestQueue<String>()
         val server =
-            LocalServer(TestCheck(), Dispatchers.Default, { warnings.put(it) }) { _, answer ->
+            LocalServer({ _, _, _ -> true }, Dispatchers.Default, { warnings.put(it) }) { _, answer
+                ->
                 answer.send(204)
             }
         try {
@@ -127,7 +129,7 @@ class LocalServerAppleTest {
     @Test
     fun anOpenPortStaysWhenTheAppReturns() {
         val connections = TestQueue<Unit>()
-        val check = TestCheck { connections.put(Unit) }
+        val check = PlayerCheck { _, _, _ -> connections.put(Unit) }
         val server = LocalServer(check, Dispatchers.Default, {}) { _, answer -> answer.send(204) }
         try {
             val port = Url(runBlocking { server.localOf("http://a.example") }).port
@@ -172,7 +174,7 @@ class LocalServerAppleTest {
 
     // A function of its own, so that no variable of the test holds the server.
     private fun openAndClose(): WeakReference<LocalServer> {
-        val server = LocalServer(TestCheck(), Dispatchers.Default, {}) { _, _ -> }
+        val server = LocalServer({ _, _, _ -> true }, Dispatchers.Default, {}) { _, _ -> }
         server.close()
         return WeakReference(server)
     }
