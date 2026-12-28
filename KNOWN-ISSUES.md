@@ -46,10 +46,15 @@ that describes the behaviour, not here.
   one `NoClassDefFoundError`. `Core` then has no core: the player loads every
   request itself and plays without P2P (specs/api.md).
 - **Tested on one iPhone only,** an iPhone 15 Pro with iOS 27: playback, P2P in both
-  directions, AirPlay video to a TV, and a minute in the background or with the screen
-  locked. iOS closed no port of the server in that minute, so the way back from a closed
-  port is tested on macOS only. An older iOS ran
-  in the simulator only.
+  directions, redirects, separate audio, a slow network, AirPlay video to a TV, and a
+  minute in the background or with the screen locked. iOS closed no port of the server
+  in that minute, so the way back from a closed port is tested on macOS only. An older
+  iOS ran in the simulator only.
+- **P2P with an iPhone on Wi-Fi sometimes stops for some seconds.** In 3 of 44 runs with a
+  Mac on the same Wi-Fi, no data came through for 6 s, and the core closed the peer. The
+  video played on from HTTP with no stall. The cause is not known. All 3 runs had our
+  patch of usrsctp, and 20 runs without it had single timeouts only. In a simulated
+  network with lost packets and a phone that saves power, both stop in the same way.
 - **On iOS and macOS, a hostile app can disturb the playback.** It runs at the same time
   and opens connections to the local server without a pause: the server then closes the
   oldest ones that did not show the secret, and the player's can be among them. That app

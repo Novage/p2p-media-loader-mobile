@@ -64,7 +64,9 @@ item, which `DefaultMediaSourceFactory` also adds (KNOWN-ISSUES.md,
 
 The design of the local server ([specs/local-server.md](specs/local-server.md))
 expects these things of AVPlayer. On macOS 27 they are tested, with the local
-server and a live stream that has separate audio. On an iPhone only AirPlay video is:
+server and a live stream that has separate audio. On an iPhone with iOS 27 these are
+tested: the redirects, a segment that the core loses in the middle, a VOD stream with
+separate audio, the lower quality with an origin of 1.5 Mbit/s, and AirPlay video.
 
 - **Bandwidth.** It counts from the headers of a response. With an origin of
   10 Mbit/s it measured 7.6 Mbit/s, and with one of 2.4 Mbit/s it measured 2.4 and
