@@ -267,6 +267,15 @@ if(P2PML_HOST)
   use_our_checks(peer_test)
   add_test(NAME peer COMMAND peer_test)
   set_tests_properties(peer PROPERTIES TIMEOUT 30)
+
+  # The patch of usrsctp's timer thread (cmake/usrsctp-timer.patch).
+  add_executable(sctp_timer_test test/sctp_timer_test.c)
+  target_link_libraries(sctp_timer_test PRIVATE usrsctp)
+  target_compile_options(sctp_timer_test PRIVATE ${SANITIZERS})
+  target_link_options(sctp_timer_test PRIVATE ${SANITIZERS})
+  use_our_checks(sctp_timer_test)
+  add_test(NAME sctp_timer COMMAND sctp_timer_test)
+  set_tests_properties(sctp_timer PROPERTIES TIMEOUT 30)
 endif()
 
 # The C test of libdatachannel: two peer connections in one process. On the

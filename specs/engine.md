@@ -46,8 +46,9 @@ repository: QuickJS, Ada, and the WebRTC library (see "The WebRTC
 library"). `native/cmake/deps.cmake` gives the URL and the sha256 of each
 archive, and the Gradle task `:native:fetchNativeDeps` downloads them once
 into `native/.deps` (outside `build/`, as AGP's `.cxx`: `clean` keeps them),
-before any CMake configure. A wrong hash fails the build. No source is
-patched, and their code is compiled without warnings and outside clang-tidy;
+before any CMake configure. A wrong hash fails the build. Only usrsctp is
+patched (see "The WebRTC library"), and a patch that does not fit fails the
+build too. Their code is compiled without warnings and outside clang-tidy;
 their headers are system headers.
 
 ## One engine, one thread
@@ -406,6 +407,12 @@ Mbed TLS (DTLS). Its own log is off.
   the code is"): libdatachannel at a release tag, its dependencies at the
   commits that the tag pins as submodules, and Mbed TLS as its 3.6 LTS
   release, which libdatachannel needs (Mbed TLS 3).
+- **Our patch of usrsctp** (`native/cmake/usrsctp-timer.patch`): as released, its
+  timer thread wakes every 10 ms for as long as the process runs, also with no
+  peer, which costs battery. With the patch, it sleeps until the next timer is
+  due, and a new timer that is due earlier wakes it. A timer still fires at most
+  10 ms late, and the time comes from the clock. The test is
+  `native/test/sctp_timer_test.c` (ctest `sctp_timer`).
 - **Data channels only:** `NO_MEDIA` and `NO_WEBSOCKET` (`WebSocket` is
   the platform's, see "The platform's network clients"), and libjuice has
   no TURN server code. Mbed TLS gets one option beyond its defaults,

@@ -4,8 +4,9 @@
 #
 #   cmake -DDEPS_DIR=<dir> -P deps.cmake
 #
-# Each archive is checked by its sha256 and never patched. A source whose
-# extracted copy has the same sha256 is not downloaded or extracted again.
+# Each archive is checked by its sha256. Only usrsctp gets a patch, from this
+# folder. A source whose extracted copy has the same sha256, and the same patch,
+# is not downloaded or extracted again.
 # How to update a pin: .agents/skills/update-dependencies/SKILL.md.
 
 # 3.24: ARCHIVE_EXTRACT ... TOUCH.
@@ -15,14 +16,21 @@ if(NOT DEPS_DIR)
   message(FATAL_ERROR "Set DEPS_DIR")
 endif()
 
-# fetch(<folder> <url> <sha256>): the archive's top folder becomes
+# fetch(<folder> <url> <sha256> [<patch>]): the archive's top folder becomes
 # DEPS_DIR/<folder>; an archive with no single top folder becomes it whole.
+# <patch> is a file of this folder.
 function(fetch folder url sha256)
   set(destination "${DEPS_DIR}/${folder}")
   set(stamp "${destination}/.sha256")
+  set(pin "${sha256}")
+  if(ARGN)
+    set(patch "${CMAKE_CURRENT_LIST_DIR}/${ARGN}")
+    file(SHA256 "${patch}" patch_sha256)
+    string(APPEND pin " ${patch_sha256}")
+  endif()
   if(EXISTS "${stamp}")
     file(READ "${stamp}" extracted)
-    if(extracted STREQUAL sha256)
+    if(extracted STREQUAL pin)
       return()
     endif()
   endif()
@@ -49,7 +57,13 @@ function(fetch folder url sha256)
     file(RENAME "${temporary}" "${destination}")
   endif()
   file(REMOVE "${archive}")
-  file(WRITE "${stamp}" "${sha256}")
+  if(ARGN)
+    # -F 0: the lines around each change must be the same, so that a new release
+    # with other code there fails here.
+    execute_process(COMMAND patch -p1 -F 0 -i "${patch}"
+      WORKING_DIRECTORY "${destination}" COMMAND_ERROR_IS_FATAL ANY)
+  endif()
+  file(WRITE "${stamp}" "${pin}")
 endfunction()
 
 # QuickJS, Bellard's release: the engine compiles a part of it
@@ -73,7 +87,8 @@ fetch(libdatachannel/deps/libjuice
   713b22174e8cb2e06538fa9bac2650bda21b83c86f5128813ab4dcf8f5bea9ed)
 fetch(libdatachannel/deps/usrsctp
   https://github.com/paullouisageneau/usrsctp/archive/fec583d54493f879d2ae44a743423bf8a04371ab.tar.gz
-  e5c114afe73c9a0ec419fab5f5b3f63f3ce57b09b90d06ea85e63dca8aed3e7c)
+  e5c114afe73c9a0ec419fab5f5b3f63f3ce57b09b90d06ea85e63dca8aed3e7c
+  usrsctp-timer.patch)
 fetch(libdatachannel/deps/plog
   https://github.com/SergiusTheBest/plog/archive/94899e0b926ac1b0f4750bfbd495167b4a6ae9ef.tar.gz
   92a08bce559b5f28aa88d3fd9071567414b9f43a83fe2a05a6dd14f1da536072)

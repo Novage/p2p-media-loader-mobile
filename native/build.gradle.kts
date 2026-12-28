@@ -91,6 +91,8 @@ abstract class HostNativeBuild : CmakeBuild() {
 
     @get:OutputFile abstract val peerTestProgram: RegularFileProperty
 
+    @get:OutputFile abstract val sctpTimerTestProgram: RegularFileProperty
+
     @TaskAction
     fun build() =
         cmakeBuild(
@@ -119,6 +121,10 @@ abstract class HostNativeTest : DefaultTask() {
     @get:InputFile
     @get:PathSensitive(PathSensitivity.NONE)
     abstract val peerTestProgram: RegularFileProperty
+
+    @get:InputFile
+    @get:PathSensitive(PathSensitivity.NONE)
+    abstract val sctpTimerTestProgram: RegularFileProperty
 
     @get:Internal abstract val cmakeBin: DirectoryProperty
 
@@ -190,7 +196,8 @@ val depsDir = layout.projectDirectory.dir(".deps")
 val fetchNativeDeps =
     tasks.register<Exec>("fetchNativeDeps") {
         val script = layout.projectDirectory.file("cmake/deps.cmake")
-        inputs.file(script).withPathSensitivity(PathSensitivity.NONE)
+        // With the patch of usrsctp.
+        inputs.dir(script.asFile.parentFile).withPathSensitivity(PathSensitivity.RELATIVE)
         outputs.dir(depsDir)
         executable = sdkCmakeBin.get().file("cmake").asFile.path
         args("-DDEPS_DIR=${depsDir.asFile.path}", "-P", script.asFile.path)
@@ -218,6 +225,7 @@ val hostNativeBuild =
         testProgram = hostBuildDir.map { it.file("engine_test") }
         rtcTestProgram = hostBuildDir.map { it.file("rtc_test") }
         peerTestProgram = hostBuildDir.map { it.file("peer_test") }
+        sctpTimerTestProgram = hostBuildDir.map { it.file("sctp_timer_test") }
     }
 
 val hostNativeTest =
@@ -225,6 +233,7 @@ val hostNativeTest =
         testProgram = hostNativeBuild.flatMap { it.testProgram }
         rtcTestProgram = hostNativeBuild.flatMap { it.rtcTestProgram }
         peerTestProgram = hostNativeBuild.flatMap { it.peerTestProgram }
+        sctpTimerTestProgram = hostNativeBuild.flatMap { it.sctpTimerTestProgram }
         cmakeBin = sdkCmakeBin
         passed = layout.buildDirectory.file("host-test/passed")
     }

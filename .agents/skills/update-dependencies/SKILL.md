@@ -287,7 +287,7 @@ Update them as one group:
 2. libjuice, usrsctp and plog: the commits that the new tag pins as
    submodules (`gh api 'repos/paullouisageneau/libdatachannel/contents/deps?ref=<tag>'`),
    as GitHub archives of those commits. usrsctp comes from the maintainer's
-   fork, as the tag pins it.
+   fork, as the tag pins it. It has our patch: see "The patch of usrsctp".
 3. Mbed TLS: the newest release of the 3.6 LTS line, which libdatachannel
    needs (`find_package(MbedTLS 3)`); its release asset, which has the
    generated files. Check again whether `MBEDTLS_SSL_DTLS_SRTP` is still the
@@ -308,6 +308,36 @@ Update them as one group:
    "A phone in the swarm").
    `rtc_test` with `-DP2PML_RTC_TEST=ON` can still run alone on a device
    with `adb`, to tell a defect of the library from one of the binding.
+
+### The patch of usrsctp
+
+`native/cmake/usrsctp-timer.patch` changes one file, `sctp_callout.c`: the timer
+thread sleeps until the next timer is due, in place of a wake every 10 ms
+(specs/engine.md, "The WebRTC library"). `deps.cmake` applies it after the
+download, with no tolerance (`-F 0`), so a release that changes these lines fails
+in `fetchNativeDeps`. For each new commit of usrsctp:
+
+1. Look if the release still needs it: `user_sctp_timer_iterate` in
+   `usrsctplib/netinet/sctp_callout.c` waits with a fixed `TIMEOUT_INTERVAL`. If it
+   sleeps until the next timer by itself, delete the patch, its name in
+   `deps.cmake`, and what the documents say about it (search for `usrsctp-timer`).
+   Keep the test.
+2. Compare `sctp_callout.c` and `sctp_callout.h` with the old release, also when the
+   patch fits. The patch depends on these things: only `sctp_os_timer_start` puts a
+   timer in the queue `callqueue`; all of it is under `SCTP_TIMERQ_LOCK`, a pthread
+   mutex (`timer_mtx`); nothing else counts the ticks; and `sctp_get_tick_count` is
+   used only to compare times.
+3. If the patch does not fit, make it again. Extract the new archive two times, into
+   the folders `a` and `b`, outside the repository. Make the change in `b`, with the old
+   patch as the guide, and write the new patch from their parent folder:
+   `diff -u a/usrsctplib/netinet/sctp_callout.c b/usrsctplib/netinet/sctp_callout.c`.
+   Keep the text at the top of the patch file. Each edit of the patch file makes the
+   build extract and patch usrsctp again.
+4. Run `./gradlew :native:hostNativeTest`: `sctp_timer` checks the times, the wake by an
+   earlier timer, and that the idle thread sleeps (1 or 2 context switches in a second,
+   96 without the patch). `rtc` checks a real connection.
+5. Compare the speed of a data channel with the release before
+   (`JsWebRtcDeviceTest` logs it): the patch must not change it.
 
 ## WPT URL test data
 

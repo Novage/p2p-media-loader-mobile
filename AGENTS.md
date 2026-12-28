@@ -125,7 +125,8 @@ its own, tested with web peers in the same swarm.
   C tests catches a value not freed. Only the engine thread touches a runtime (see
   [`specs/engine.md`](specs/engine.md)). The repository holds no external code: the
   build downloads QuickJS, Ada and the WebRTC library, pinned by URL and sha256
-  in `native/cmake/deps.cmake`, and never patches them.
+  in `native/cmake/deps.cmake`. It patches only usrsctp's timer thread
+  (`native/cmake/usrsctp-timer.patch`), and no other one without a decision.
 - **JS in `native/`:** the polyfills (`native/src/polyfills/`) reach C only
   through the natives object they get, and the JS tests are in
   `native/test/js/`, run by the C tests. Prettier formats both.
