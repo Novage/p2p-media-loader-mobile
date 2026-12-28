@@ -17,3 +17,5 @@ node_modules/
 # Xcode's own files of a project
 xcuserdata/
 *.xcodeproj/project.xcworkspace/
+# The team of the developer who signs the iOS demo.
+samples/ios/Local.xcconfig

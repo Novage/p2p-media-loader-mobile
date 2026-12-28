@@ -5,6 +5,8 @@ PRODUCT_BUNDLE_IDENTIFIER = com.novage.p2pml.sample.ios
 MARKETING_VERSION = 1.0
 CURRENT_PROJECT_VERSION = 1
 CODE_SIGN_STYLE = Automatic
+// Your team, for an iPhone: DEVELOPMENT_TEAM. Git ignores this file, and a simulator needs none.
+#include? "Local.xcconfig"
 
 ARCHS = arm64
 IPHONEOS_DEPLOYMENT_TARGET = 15.0

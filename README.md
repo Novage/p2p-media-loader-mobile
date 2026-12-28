@@ -170,10 +170,17 @@ It takes the options of the macOS demo, and writes the same log in
 `samples/ios/build/logs`. `SIMULATOR=<name or ID>` in front of it names one of several
 simulators that run.
 
-For an iPhone, open `samples/ios/P2PDemo.xcodeproj` in Xcode, choose your team under
-"Signing & Capabilities", and run it. Xcode builds the library with Gradle: it takes the
-JDK of Android Studio when `JAVA_HOME` is not set, and `npm` from the `PATH` of your
-shell. It does not take `ANDROID_HOME`: set `sdk.dir` in `local.properties`.
+For an iPhone, write your team in `samples/ios/Local.xcconfig`, which git ignores:
+
+```
+DEVELOPMENT_TEAM = <team ID>
+```
+
+Then open `samples/ios/P2PDemo.xcodeproj` in Xcode and run it. Do not choose the team under
+"Signing & Capabilities": Xcode would write it in the project file, which git has. Xcode
+builds the library with Gradle: it takes the JDK of Android Studio when `JAVA_HOME` is not
+set, and `npm` from the `PATH` of your shell. It does not take `ANDROID_HOME`: set `sdk.dir`
+in `local.properties`.
 
 ### The library for Swift
 
