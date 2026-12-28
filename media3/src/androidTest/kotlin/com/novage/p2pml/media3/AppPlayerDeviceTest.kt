@@ -3,7 +3,10 @@ package com.novage.p2pml.media3
 import android.os.Handler
 import android.os.HandlerThread
 import androidx.annotation.OptIn
+import androidx.media3.common.C
 import androidx.media3.common.MediaItem
+import androidx.media3.common.MimeTypes
+import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.datasource.DataSource
 import androidx.media3.datasource.DefaultHttpDataSource
@@ -12,6 +15,8 @@ import androidx.media3.exoplayer.DefaultLoadControl
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.LoadControl
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
+import androidx.media3.exoplayer.source.ProgressiveMediaSource
+import androidx.media3.exoplayer.source.WrappingMediaSource
 import androidx.media3.exoplayer.source.preload.DefaultPreloadManager
 import androidx.media3.exoplayer.source.preload.MediaSourceFactorySupplier
 import androidx.media3.exoplayer.upstream.DefaultLoadErrorHandlingPolicy
@@ -35,6 +40,7 @@ import mockwebserver3.Dispatcher
 import mockwebserver3.MockResponse
 import mockwebserver3.MockWebServer
 import mockwebserver3.RecordedRequest
+import okio.Buffer
 
 // A player that the app builds with the engine's parts, and gives to bindPlayer.
 @OptIn(UnstableApi::class)
@@ -49,6 +55,8 @@ class AppPlayerDeviceTest {
                         when (request.url.encodedPath.also { requests += it }) {
                             "/master.m3u8" -> MockResponse.Builder().body(MASTER).build()
                             "/media.m3u8" -> MockResponse.Builder().body(MEDIA).build()
+                            "/trailer.wav" ->
+                                MockResponse.Builder().body(Buffer().write(silentWav())).build()
                             else -> MockResponse.Builder().code(NOT_FOUND).build()
                         }
                 }
@@ -73,6 +81,19 @@ class AppPlayerDeviceTest {
 
     private fun awaitLoadable(url: String) = awaitUntil("$url is loadable") { core.canLoad(url) }
 
+    // Waits after a load error, such as that of a missing segment, for longer than a test.
+    private val patient =
+        object : DefaultLoadErrorHandlingPolicy() {
+            val failed = CompletableFuture<Unit>()
+
+            override fun getRetryDelayMsFor(
+                loadErrorInfo: LoadErrorHandlingPolicy.LoadErrorInfo
+            ): Long {
+                failed.complete(Unit)
+                return TimeUnit.SECONDS.toMillis(SLOW_SECONDS)
+            }
+        }
+
     // As a player library does it: the engine gets the player when it has its item already.
     @Test
     fun aPlayerThatTheAppBuiltPlaysThroughTheCore() {
@@ -85,17 +106,6 @@ class AppPlayerDeviceTest {
                 }
             }
         val meter = FixedMeter()
-        // The segments are missing. The player waits, and has no more events, until the test ends.
-        val failed = CompletableFuture<Unit>()
-        val patient =
-            object : DefaultLoadErrorHandlingPolicy() {
-                override fun getRetryDelayMsFor(
-                    loadErrorInfo: LoadErrorHandlingPolicy.LoadErrorInfo
-                ): Long {
-                    failed.complete(Unit)
-                    return TimeUnit.SECONDS.toMillis(SLOW_SECONDS)
-                }
-            }
         val parts =
             engine.getPartsForExoPlayer(
                 context,
@@ -103,6 +113,7 @@ class AppPlayerDeviceTest {
                 loadControl,
                 meter,
             )
+        // The player waits, and has no more events, until the test ends.
         parts.mediaSourceFactory.setLoadErrorHandlingPolicy(patient)
         val player = onLooper {
             parts.applyTo(ExoPlayer.Builder(context).setLooper(looper.looper)).build().apply {
@@ -111,7 +122,7 @@ class AppPlayerDeviceTest {
             }
         }
         try {
-            failed.get(TIMEOUT_SECONDS, TimeUnit.SECONDS)
+            patient.failed.get(TIMEOUT_SECONDS, TimeUnit.SECONDS)
             // The events that the loads left.
             onLooper {}
             assertTrue(asked.get() > 0, "the app's load control")
@@ -122,6 +133,71 @@ class AppPlayerDeviceTest {
         } finally {
             onLooper { player.release() }
         }
+    }
+
+    // A trailer before a film: it plays as in Media3, and the core leaves the swarm while it does.
+    @Test
+    fun anItemOfAnotherTypePlaysWithoutTheCore() {
+        val parts = engine.getPartsForExoPlayer(context, DefaultHttpDataSource.Factory())
+        parts.mediaSourceFactory.setLoadErrorHandlingPolicy(patient)
+        val player = onLooper {
+            parts.applyTo(ExoPlayer.Builder(context).setLooper(looper.looper)).build()
+        }
+        fun awaitTheTrailer() =
+            awaitUntil("the trailer is ready, without the core") {
+                onLooper { player.playbackState == Player.STATE_READY } &&
+                    !core.canLoad(url("/seg0.ts"))
+            }
+        try {
+            onLooper {
+                engine.bindPlayer(player)
+                player.setMediaItems(
+                    listOf("/trailer.wav", "/master.m3u8").map { MediaItem.fromUri(url(it)) }
+                )
+                player.prepare()
+            }
+            awaitTheTrailer()
+            onLooper { player.seekTo(1, 0) }
+            awaitLoadable(url("/seg0.ts"))
+            onLooper { player.seekTo(0, 0) }
+            awaitTheTrailer()
+            assertNull(onLooper { player.playerError })
+        } finally {
+            onLooper { player.release() }
+        }
+    }
+
+    @Test
+    fun anItemOfAnotherTypeTakesTheAppsSettings() {
+        val parts = engine.getPartsForExoPlayer(context, DefaultHttpDataSource.Factory())
+        parts.mediaSourceFactory.setLoadErrorHandlingPolicy(patient)
+        val player = onLooper {
+            parts.applyTo(ExoPlayer.Builder(context).setLooper(looper.looper)).build().apply {
+                setMediaItem(MediaItem.fromUri(url("/missing.wav")))
+                prepare()
+            }
+        }
+        try {
+            patient.failed.get(TIMEOUT_SECONDS, TimeUnit.SECONDS)
+        } finally {
+            onLooper { player.release() }
+        }
+    }
+
+    // As in Media3: a URL that shows no type is a file's, unless the app names the type.
+    @Test
+    fun theMimeTypeNamesTheTypeThatTheUrlDoesNotShow() {
+        val factory = engine.mediaSourceFactory(DefaultHttpDataSource.Factory())
+        val item = MediaItem.Builder().setUri(url("/live?id=5"))
+        assertTrue(factory.createMediaSource(item.build()) is ProgressiveMediaSource)
+        for (type in listOf(MimeTypes.APPLICATION_M3U8, MimeTypes.APPLICATION_MPD)) {
+            val source = factory.createMediaSource(item.setMimeType(type).build())
+            assertTrue(source is WrappingMediaSource, "$type through the core")
+        }
+        val types = factory.supportedTypes.toSet()
+        assertTrue(
+            types.containsAll(listOf(C.CONTENT_TYPE_HLS, C.CONTENT_TYPE_DASH, C.CONTENT_TYPE_OTHER))
+        )
     }
 
     // Media3's preload manager builds the player, and prepares the item before the player has it.

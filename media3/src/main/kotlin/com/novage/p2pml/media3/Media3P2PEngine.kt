@@ -19,6 +19,7 @@ import androidx.media3.exoplayer.dash.manifest.DashManifest
 import androidx.media3.exoplayer.drm.DefaultDrmSessionManagerProvider
 import androidx.media3.exoplayer.drm.DrmSessionManagerProvider
 import androidx.media3.exoplayer.hls.HlsMediaSource
+import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.exoplayer.source.MediaSource
 import androidx.media3.exoplayer.source.WrappingMediaSource
 import androidx.media3.exoplayer.upstream.BandwidthMeter
@@ -67,7 +68,9 @@ constructor(
  * `HlsJsP2PEngine` plays HLS in HLS.js (specs/api.md, "Media3"). [buildPlayer] makes the player, or
  * the app does, with [getPartsForExoPlayer] and [bindPlayer]: the core gets every playlist or MPD
  * of the source that it serves, loads the segments it knows, and gets the player's playback state;
- * everything else goes to the given data sources.
+ * everything else goes to the given data sources. An item that is neither, such as an MP4 file,
+ * plays as in Media3, without P2P. An item's type comes from its MIME type or its URL, as in
+ * Media3: an HLS item whose URL does not show it needs `MediaItem.Builder.setMimeType`.
  *
  * The engine serves one player. The core serves the source of the player's current item: a source
  * that Media3 prepares ahead, as the next item of a playlist or a preload, loads over HTTP until
@@ -120,10 +123,10 @@ internal constructor(
 
     /**
      * Builds the player that plays through the core, as the web library's `HlsJsP2PEngine` with
-     * HLS.js. On [builder], it sets the media source factory, of HLS and DASH sources placed in a
-     * live window by the core, the bandwidth meter, which takes the core's bandwidth for the core's
-     * segments, and the load control, which holds a live player's forward buffer to the core's
-     * rule; settings of these three on [builder] do not stay: an app that has its own uses
+     * HLS.js. On [builder], it sets the media source factory, whose HLS and DASH sources are placed
+     * in a live window by the core, the bandwidth meter, which takes the core's bandwidth for the
+     * core's segments, and the load control, which holds a live player's forward buffer to the
+     * core's rule; settings of these three on [builder] do not stay: an app that has its own uses
      * [getPartsForExoPlayer]. Then it watches the player for the core: its playback state, a stop,
      * which takes the core out of its swarm, and a live player that falls too far behind, which it
      * moves back to its place. A live player that fails with `ERROR_CODE_BEHIND_LIVE_WINDOW` starts
@@ -278,9 +281,8 @@ internal constructor(
 
     /**
      * Makes the engine's sources, each with data sources of its own, which know whether their
-     * source has the core. It keeps the values of its setters for each source's HLS or DASH
-     * factory; its setters give this factory back, so that a chained setter keeps the sources of
-     * the engine.
+     * source has the core. It keeps the values of its setters for each source's Media3 factory; its
+     * setters give this factory back, so that a chained setter keeps the sources of the engine.
      */
     @OptIn(UnstableApi::class, ExperimentalApi::class)
     private inner class CoreSourceFactory(private val upstream: DataSource.Factory) :
@@ -293,21 +295,34 @@ internal constructor(
 
         override fun createMediaSource(mediaItem: MediaItem): MediaSource {
             val link = Link()
-            val factory = factoryOf(mediaItem, link).setDrmSessionManagerProvider(drm)
+            val coreFactory = coreFactoryOf(mediaItem, link)
+            val factory =
+                (coreFactory ?: DefaultMediaSourceFactory(upstream)).setDrmSessionManagerProvider(
+                    drm
+                )
             for (setting in settings.values) setting(factory)
-            return CoreSource(link, factory.createMediaSource(mediaItem))
+            val source = factory.createMediaSource(mediaItem)
+            // An item that the core cannot serve has Media3's own source: the core serves none
+            // while it plays.
+            return if (coreFactory == null) source else CoreSource(link, source)
         }
 
-        // By the item's content type, as Media3's DefaultMediaSourceFactory picks: DASH, or else
-        // HLS, whose factory fails for an item of another type, as the engine's sources did before.
-        private fun factoryOf(item: MediaItem, link: Link): MediaSource.Factory {
+        // Of an HLS or a DASH item, by its content type, as Media3's DefaultMediaSourceFactory
+        // picks; null for an item of another type.
+        private fun coreFactoryOf(item: MediaItem, link: Link): MediaSource.Factory? {
             val type =
                 item.localConfiguration?.let {
                     Util.inferContentTypeForUriAndMimeType(it.uri, it.mimeType)
                 }
-            if (type != C.CONTENT_TYPE_DASH) {
-                return HlsMediaSource.Factory(P2pHlsDataSourceFactory(core, upstream, link))
+            return when (type) {
+                C.CONTENT_TYPE_HLS ->
+                    HlsMediaSource.Factory(P2pHlsDataSourceFactory(core, upstream, link))
+                C.CONTENT_TYPE_DASH -> dashFactory(link)
+                else -> null
             }
+        }
+
+        private fun dashFactory(link: Link): MediaSource.Factory {
             val manifests = DataSource.Factory {
                 ManifestDataSource(core, upstream.createDataSource(), link, isDash = true)
             }
@@ -316,7 +331,7 @@ internal constructor(
         }
 
         override fun getSupportedTypes(): IntArray =
-            intArrayOf(C.CONTENT_TYPE_DASH, C.CONTENT_TYPE_HLS)
+            DefaultMediaSourceFactory(upstream).supportedTypes
 
         private fun keep(name: String, setting: (MediaSource.Factory) -> Unit) = apply {
             settings[name] = setting

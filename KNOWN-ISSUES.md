@@ -258,10 +258,10 @@ that describes the behaviour, not here.
   fails in the core, after one HTTP try, and then loads through `upstream`,
   unless the app gives the core the same with `httpRequestSetup`
   (specs/api.md, "Functions in the settings").
-- **`Media3P2PEngine` makes HLS and DASH sources only.** Its factory takes
-  the place of `DefaultMediaSourceFactory`: a SmoothStreaming or progressive
-  item fails, and the factory does not add what `DefaultMediaSourceFactory`
-  adds to an item, such as side-loaded subtitles, clipping and ads.
+- **An HLS or a DASH item gets no side-loaded subtitles, clipping or ads.**
+  `Media3P2PEngine`'s factory takes the place of `DefaultMediaSourceFactory`
+  for these items, and does not add what that one adds to an item. Items of
+  other types have Media3's own sources, with all of it.
 - **A live DASH `SegmentBase` stream starts where Media3 places it.** Its
   segments, and thus the core's placement, come from its index, which Media3
   loads after the MPD's first timeline. The first window keeps Media3's

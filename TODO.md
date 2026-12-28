@@ -6,21 +6,6 @@ its entry. A defect, or a gap between the code and a spec, goes in
 
 ## Before v1
 
-### Media3
-
-#### Play items that are not HLS or DASH
-
-The engine's media source factory makes HLS and DASH sources only. An item of
-another type, such as an MP4 trailer in a playlist of HLS items, fails.
-
-**To do:** make the source of such an item with Media3's
-`DefaultMediaSourceFactory`, over the app's `upstream`. The item then plays
-without P2P.
-
-**Not included:** side-loaded subtitles, clipping and ads of an HLS or a DASH
-item, which `DefaultMediaSourceFactory` also adds (KNOWN-ISSUES.md,
-"`Media3P2PEngine` makes HLS and DASH sources only").
-
 ### Check AVPlayer with the local server
 
 The design of the local server ([specs/local-server.md](specs/local-server.md))

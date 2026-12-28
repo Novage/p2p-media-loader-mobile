@@ -247,7 +247,7 @@ meanings (the events are its core's, as HlsJsP2PEngine's), and
 `close()`, which ends its core. `buildPlayer(context, builder, upstream)` is its counterpart
 of `getConfigForHlsJs()` and `bindHls()` together: one call, so that an app
 cannot set up a part of it only. On the app's `ExoPlayer.Builder` it sets the
-media source factory, of HLS and DASH sources that play through the core, the
+media source factory, whose HLS and DASH sources play through the core, the
 bandwidth meter and the load control; then it builds the player and watches
 it for the core.
 `upstream` (default: `DefaultDataSource`) loads what the core does not. An
@@ -311,8 +311,16 @@ In both ways, the engine does this:
   such as an init segment or an LL-HLS part, loads through `upstream`. A
   segment that the core loads does not go through `upstream`: a cache or a
   URL signer in `upstream` does not see it (KNOWN-ISSUES.md).
-- **DASH:** an item whose URL or MIME type is DASH gets a DASH source, any
-  other one an HLS source. The MPD loads as a playlist does, and the core
+- **The type of an item** comes from its MIME type or its URL, by Media3's own
+  rule. An HLS or a DASH item gets a source that plays through the core. An
+  item of another type, such as an MP4 file, gets the source of Media3's
+  `DefaultMediaSourceFactory`, with the settings that the app made on the
+  engine's factory: it loads through `upstream` with no P2P, and the core is
+  in no swarm while it plays. SmoothStreaming and RTSP need Media3's module
+  for them, as without the engine. An HLS or a DASH item whose URL does not
+  show its type, such as `https://example.com/live?id=5`, needs the MIME
+  type: `MediaItem.Builder().setUri(url).setMimeType(MimeTypes.APPLICATION_M3U8)`.
+- **DASH:** the MPD loads as a playlist does, and the core
   gets it. The source keeps one MPD, the latest, as an MPD describes the
   whole presentation and its URL can change at each refresh (a `Location`
   with a token). Media3 loads the time of the MPD's `UTCTiming` through the

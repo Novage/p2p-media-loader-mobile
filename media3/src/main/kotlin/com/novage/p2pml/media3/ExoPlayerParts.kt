@@ -17,8 +17,9 @@ import androidx.media3.exoplayer.upstream.BandwidthMeter
 public class ExoPlayerParts
 internal constructor(
     /**
-     * Makes the HLS and DASH sources that play through the core. The app can set its own DRM
-     * session manager provider, error policy and the like on it. Without it, there is no P2P.
+     * Makes the HLS and DASH sources that play through the core, and Media3's own sources for items
+     * of another type. The app can set its own DRM session manager provider, error policy and the
+     * like on it. Without it, there is no P2P.
      */
     public val mediaSourceFactory: MediaSource.Factory,
     /**
