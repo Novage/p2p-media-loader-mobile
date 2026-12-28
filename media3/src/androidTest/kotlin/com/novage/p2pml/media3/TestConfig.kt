@@ -18,8 +18,13 @@ import kotlin.test.assertTrue
 
 internal const val TIMEOUT_SECONDS = 10L
 internal const val POLL_MS = 20L
+// Longer than any test waits.
+internal const val SLOW_SECONDS = 60L
 internal const val NOT_FOUND = 404
 internal const val MASTER = "#EXTM3U\n#EXT-X-STREAM-INF:BANDWIDTH=1280000\nmedia.m3u8\n"
+internal const val MEDIA =
+    "#EXTM3U\n#EXT-X-VERSION:7\n#EXT-X-TARGETDURATION:4\n#EXT-X-MEDIA-SEQUENCE:0\n" +
+        "#EXT-X-PLAYLIST-TYPE:VOD\n#EXTINF:4.0,\nseg0.ts\n#EXT-X-ENDLIST\n"
 // The core's placement of 10 segments of 4 s.
 internal val PLACEMENT = LiveDelay(36.0, 4.0, 32.0, 44.0)
 

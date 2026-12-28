@@ -12,6 +12,7 @@ import androidx.media3.datasource.DataSource
 import androidx.media3.datasource.DefaultDataSource
 import androidx.media3.exoplayer.DefaultLoadControl
 import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.exoplayer.LoadControl
 import androidx.media3.exoplayer.dash.DashMediaSource
 import androidx.media3.exoplayer.dash.DefaultDashChunkSource
 import androidx.media3.exoplayer.dash.manifest.DashManifest
@@ -20,6 +21,7 @@ import androidx.media3.exoplayer.drm.DrmSessionManagerProvider
 import androidx.media3.exoplayer.hls.HlsMediaSource
 import androidx.media3.exoplayer.source.MediaSource
 import androidx.media3.exoplayer.source.WrappingMediaSource
+import androidx.media3.exoplayer.upstream.BandwidthMeter
 import androidx.media3.exoplayer.upstream.CmcdConfiguration
 import androidx.media3.exoplayer.upstream.DefaultBandwidthMeter
 import androidx.media3.exoplayer.upstream.LoadErrorHandlingPolicy
@@ -62,14 +64,17 @@ constructor(
 
 /**
  * Plays HLS and DASH in Media3 through the P2P Media Loader core, as the web library's
- * `HlsJsP2PEngine` plays HLS in HLS.js (specs/api.md, "Media3"). [buildPlayer] makes the player:
- * the core gets every playlist or MPD of the source that it serves, loads the segments it knows,
- * and gets the player's playback state; everything else goes to the given data sources.
+ * `HlsJsP2PEngine` plays HLS in HLS.js (specs/api.md, "Media3"). [buildPlayer] makes the player, or
+ * the app does, with [getPartsForExoPlayer] and [bindPlayer]: the core gets every playlist or MPD
+ * of the source that it serves, loads the segments it knows, and gets the player's playback state;
+ * everything else goes to the given data sources.
  *
  * The engine serves one player. The core serves the source of the player's current item: a source
  * that Media3 prepares ahead, as the next item of a playlist or a preload, loads over HTTP until
  * its item plays. [close] ends the core; close the engine after the player.
  */
+// The functions of the web library's engine, and those of the player.
+@Suppress("TooManyFunctions")
 public class Media3P2PEngine
 internal constructor(
     private val core: Core,
@@ -118,14 +123,14 @@ internal constructor(
      * HLS.js. On [builder], it sets the media source factory, of HLS and DASH sources placed in a
      * live window by the core, the bandwidth meter, which takes the core's bandwidth for the core's
      * segments, and the load control, which holds a live player's forward buffer to the core's
-     * rule; settings of these three on [builder] do not stay. Then it watches the player for the
-     * core: its playback state, a stop, which takes the core out of its swarm, and a live player
-     * that falls too far behind, which it moves back to its place. A live player that fails with
-     * `ERROR_CODE_BEHIND_LIVE_WINDOW` starts again at its default position, its place when the core
-     * placed it (`seekToDefaultPosition` and `prepare`), as Media3 recommends: the app's listeners
-     * still get the error, and the app needs no recovery of its own. [upstream] loads what the core
-     * does not: the playlists, the segments that the core does not know, keys and every other
-     * request.
+     * rule; settings of these three on [builder] do not stay: an app that has its own uses
+     * [getPartsForExoPlayer]. Then it watches the player for the core: its playback state, a stop,
+     * which takes the core out of its swarm, and a live player that falls too far behind, which it
+     * moves back to its place. A live player that fails with `ERROR_CODE_BEHIND_LIVE_WINDOW` starts
+     * again at its default position, its place when the core placed it (`seekToDefaultPosition` and
+     * `prepare`), as Media3 recommends: the app's listeners still get the error, and the app needs
+     * no recovery of its own. [upstream] loads what the core does not: the playlists, the segments
+     * that the core does not know, keys and every other request.
      *
      * Call it on the thread that uses the player, once: the engine serves one player.
      *
@@ -138,20 +143,52 @@ internal constructor(
         builder: ExoPlayer.Builder = ExoPlayer.Builder(context),
         upstream: DataSource.Factory = DefaultDataSource.Factory(context),
     ): ExoPlayer {
-        check(watch == null) { "The engine has a player already" }
-        val meter = CoreBandwidthMeter(DefaultBandwidthMeter.getSingletonInstance(context))
-        val player =
-            builder
-                .setMediaSourceFactory(mediaSourceFactory(upstream))
-                .setBandwidthMeter(meter)
-                .setLoadControl(CoreLoadControl(DefaultLoadControl()) { placement })
-                .build()
+        checkNoPlayer()
+        return getPartsForExoPlayer(context, upstream).applyTo(builder).build().also(::bindPlayer)
+    }
+
+    /**
+     * The parts of a player that the app builds itself, as `HlsJsP2PEngine.getConfigForHlsJs()`:
+     * for an app with a load control, a bandwidth meter or settings of its media sources of its
+     * own, and for a player that other code builds, such as Media3's `DefaultPreloadManager`. The
+     * player needs all three parts, and then [bindPlayer]; [buildPlayer] does the same in one call.
+     * The engine's parts work on top of [loadControl] and [bandwidthMeter]. [upstream] is as in
+     * [buildPlayer].
+     */
+    @OptIn(UnstableApi::class)
+    @JvmOverloads
+    public fun getPartsForExoPlayer(
+        context: Context,
+        upstream: DataSource.Factory = DefaultDataSource.Factory(context),
+        loadControl: LoadControl = DefaultLoadControl(),
+        bandwidthMeter: BandwidthMeter = DefaultBandwidthMeter.getSingletonInstance(context),
+    ): ExoPlayerParts =
+        ExoPlayerParts(
+            mediaSourceFactory(upstream),
+            CoreLoadControl(loadControl) { placement },
+            CoreBandwidthMeter(bandwidthMeter),
+        )
+
+    /**
+     * Watches [player], which the app built with the parts of [getPartsForExoPlayer], for the core,
+     * as `HlsJsP2PEngine.bindHls()`: see [buildPlayer] for what the watch does. Without it, the
+     * player plays with no P2P. The player can have items already, but P2P starts here.
+     *
+     * Call it on the thread that uses the player, once: the engine serves one player.
+     *
+     * @throws IllegalStateException when the engine has a player already, or on another thread.
+     */
+    public fun bindPlayer(player: ExoPlayer) {
+        checkNoPlayer()
         val watch = PlayerWatch(player, onPlayback, ::serveItem) { placement }
         // Set after the start, which throws on a thread that is not the player's.
         watch.start()
         this.watch = watch
-        return player
+        // The player's events of an item that it has already are over.
+        watch.check()
     }
+
+    private fun checkNoPlayer() = check(watch == null) { "The engine has a player already" }
 
     /** The media sources that play through the core. */
     @OptIn(UnstableApi::class)

@@ -632,6 +632,7 @@ class Media3P2PEngineDeviceTest {
             assertFailsWith<IllegalStateException> {
                 engine.buildPlayer(context, ExoPlayer.Builder(context).setLooper(looper.looper))
             }
+            assertFailsWith<IllegalStateException> { engine.bindPlayer(player) }
         } finally {
             onLooper { player.release() }
         }
@@ -772,7 +773,6 @@ class Media3P2PEngineDeviceTest {
             currentTimeline.getPeriod(currentPeriodIndex, Timeline.Period()).positionInWindowMs
 
     private companion object {
-        const val SLOW_SECONDS = 60L
         const val STAYS_CHECKS = 10
         const val STAYS_STEP_MS = 100L
         const val PLAY_SECONDS = 20L
@@ -803,8 +803,5 @@ class Media3P2PEngineDeviceTest {
         val LIVE_MEDIA =
             "#EXTM3U\n#EXT-X-VERSION:3\n#EXT-X-TARGETDURATION:4\n#EXT-X-MEDIA-SEQUENCE:0\n" +
                 (0 until 10).joinToString("") { "#EXTINF:4.0,\nseg$it.ts\n" }
-        const val MEDIA =
-            "#EXTM3U\n#EXT-X-VERSION:7\n#EXT-X-TARGETDURATION:4\n#EXT-X-MEDIA-SEQUENCE:0\n" +
-                "#EXT-X-PLAYLIST-TYPE:VOD\n#EXTINF:4.0,\nseg0.ts\n#EXT-X-ENDLIST\n"
     }
 }

@@ -251,7 +251,8 @@ media source factory, of HLS and DASH sources that play through the core, the
 bandwidth meter and the load control; then it builds the player and watches
 it for the core.
 `upstream` (default: `DefaultDataSource`) loads what the core does not. An
-engine has one player: a second call throws.
+engine has one player: a second call throws. An app that builds the player itself uses the
+parts (below).
 
 ```kotlin
 val engine = Media3P2PEngine(Media3P2PEngineConfig(CoreConfig()))
@@ -260,6 +261,35 @@ val player = engine.buildPlayer(context, ExoPlayer.Builder(context).setHandleAud
 player.release()
 engine.close()
 ```
+
+**A player that the app builds.** `buildPlayer` replaces the app's own load control, bandwidth
+meter and media source factory with no error, and some players are built by other code, such as
+Media3's `DefaultPreloadManager` or a player library. Such an app takes the engine's parts, and
+gives the engine the player: the two steps of `getConfigForHlsJs()` and `bindHls()`.
+`buildPlayer` is these steps in one call.
+
+```kotlin
+val parts = engine.getPartsForExoPlayer(context, upstream, myLoadControl, myMeter)
+parts.mediaSourceFactory.setDrmSessionManagerProvider(myDrm)
+val player = parts.applyTo(ExoPlayer.Builder(context)).build()
+engine.bindPlayer(player)
+```
+
+- **Only `context` is required.** The engine's load control and meter work on top of the ones
+  that the app gives, or of Media3's defaults.
+- **`applyTo` sets all three parts.** `mediaSourceFactory`, `loadControl` and `bandwidthMeter`
+  are also fields, for code with setters of its own.
+- **The app sets what it wants on `mediaSourceFactory`:** a DRM session manager provider, an
+  error policy (`LoadErrorHandlingPolicy`), CMCD. The engine's sources take it.
+- **`bindPlayer` comes on the player's thread, once.** The player can have its items already. P2P
+  starts at this call.
+- **A player needs all of it,** and the engine cannot see what is missing, because ExoPlayer does
+  not say which parts it has. Without `bindPlayer` or the media source factory, there is no P2P.
+  Without the load control, a live player loads the segments itself that are left to peers.
+  Without the meter, it can choose a wrong quality. ExoPlayer takes the parts only when it is
+  built, so a player that exists already cannot get them.
+
+In both ways, the engine does this:
 
 - **Playlists:** they load through `upstream`, and the core gets each one of
   the source that it serves (see below), with its URL after redirects, which its URIs resolve against, and the URL
@@ -330,7 +360,9 @@ engine.close()
   ```
 
 - **Preload:** for the best P2P ratio, an app does not preload through the
-  engine: no `DefaultPreloadManager` and no `setPreloadConfiguration`. A
+  engine: no `DefaultPreloadManager` and no `setPreloadConfiguration`. Both work:
+  the manager takes the three parts
+  (the factory through `setMediaSourceFactorySupplier`), and `bindPlayer` its player. A
   preload plays, but a preloaded item loads over HTTP until it plays. The
   next item of a playlist, which Media3 prepares before the current one
   ends, loads its first playlists and segments over HTTP in the same way.

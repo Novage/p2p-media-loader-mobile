@@ -8,45 +8,6 @@ its entry. A defect, or a gap between the code and a spec, goes in
 
 ### Media3
 
-#### Let an app build the player with the engine's parts
-
-`Media3P2PEngine.buildPlayer` takes the app's `ExoPlayer.Builder` and builds
-the player. That is the simple way, and it stays the main one. Some apps
-cannot use it, or lose settings of their own:
-
-- **The app does not build the player itself.** Media3's
-  `DefaultPreloadManager` or a player library builds it.
-- **The app has settings of its own for a part that the engine replaces.** The
-  engine sets the media source factory, the load control and the bandwidth
-  meter on the builder. The app's own three are lost with no error. The app
-  also cannot reach the engine's media source factory, so it cannot set a DRM
-  session manager provider, a retry policy (`LoadErrorHandlingPolicy`) or CMCD
-  on it.
-
-**To do:** give the three parts as one object, and bind the engine to a player
-that the app built, as `getConfigForHlsJs()` and `bindHls()` do in the web
-library:
-
-```kotlin
-val parts = engine.getPartsForExoPlayer(context, upstream, myLoadControl, myMeter)
-val player = parts.applyTo(ExoPlayer.Builder(context)).build()
-engine.bindPlayer(player)
-```
-
-- `applyTo` sets all three parts, so an app does not forget one.
-- The parts are also fields of the object, for code that sets them itself,
-  such as a player library with setters of its own.
-- The engine's load control and bandwidth meter work on top of the app's, as
-  they do on Media3's defaults now.
-- `buildPlayer` stays, and is these three steps, so there is one
-  implementation.
-- The documentation says that an app which leaves a part out gets less P2P or
-  a wrong choice of quality, with no error.
-
-**Not included:** a player that is already built. ExoPlayer fixes its load
-control and its bandwidth meter at `build()`, so such a player would play with
-P2P, but with no limit of its live buffer and with a wrong bandwidth.
-
 #### Play items that are not HLS or DASH
 
 The engine's media source factory makes HLS and DASH sources only. An item of

@@ -108,10 +108,11 @@ internal class PlayerWatch(
             }
         }
 
-    /** Starts the watch, on the player's thread, before the app's first call to the player. */
+    /** Starts the watch, on the player's thread. */
     fun start() {
-        player.addAnalyticsListener(listener)
+        // First: it throws on another thread, and then nothing of the watch stays on the player.
         tick.run()
+        player.addAnalyticsListener(listener)
     }
 
     /** Ends the watch, from any thread. */
