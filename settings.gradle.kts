@@ -26,6 +26,6 @@ dependencyResolutionManagement {
     }
 }
 
-rootProject.name = "p2p-media-loader-mobile"
+rootProject.name = "p2p-media-loader-native"
 
 include(":core", ":media3", ":native", ":proxy", ":samples:android", ":testing")

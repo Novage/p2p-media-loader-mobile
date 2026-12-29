@@ -116,7 +116,7 @@ does not have. They are in C or in the built-in JS polyfills (see
 - **`navigator`**, with only `userAgent`: a string that the platform gives
   when it creates the engine. JS cannot assign either of them, as in a browser
   (in strict code, an assignment throws a `TypeError`). On Android it is
-  `P2PMediaLoaderMobile/<library version> (Android <release>)`, and on Apple
+  `P2PMediaLoaderNative/<library version> (Android <release>)`, and on Apple
   platforms it has their name and version, such as `(iPhone; iOS 18.1)`,
   `(tvOS 18.1)` and `(macOS 15.1)` (`UserAgent.kt`). An iPad has "iPhone" in it too. The core reads it for its
   own default of the segment memory limit, which the library replaces ("The

@@ -12,7 +12,7 @@ patch of usrsctp". The test: native/test/sctp_timer_test.c.
 -#if defined(__APPLE__) || defined(__Userspace__)
 -static uint32_t ticks = 0;
 +#if defined(_WIN32)
-+#error "p2p-media-loader-mobile: this timer thread is for POSIX systems only"
++#error "p2p-media-loader-native: this timer thread is for POSIX systems only"
 +#endif
 +#include <time.h>
 +

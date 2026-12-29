@@ -1,6 +1,6 @@
 # Specifications
 
-Design documentation for P2P Media Loader Mobile. These specs describe **the
+Design documentation for P2P Media Loader Native. These specs describe **the
 system as designed**: the shape the code is meant to have, and the reasons
 for it. They are not a changelog, a roadmap or a migration guide.
 

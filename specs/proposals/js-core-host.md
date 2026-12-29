@@ -104,7 +104,7 @@ Two points needed a decision in the Android step:
   (`%c`) to its lines.
 
   Decided in step 2.2c: the user agent is the library's own,
-  `P2PMediaLoaderMobile/<version> (Android <release>)`, with no colour codes
+  `P2PMediaLoaderNative/<version> (Android <release>)`, with no colour codes
   (see [engine.md](../engine.md), "Globals"). The library does not set the
   limit: the core's rule gives 1024 MiB for this user agent, and the app can
   set another value through the library's config. The limit is a cap, not

@@ -4,7 +4,7 @@ Instructions for AI coding agents (Claude Code, Codex, Cursor, Copilot, and
 others) and a summary for humans. `CLAUDE.md` and any other tool-specific file
 point here; this file is the source of truth.
 
-P2P Media Loader Mobile brings the P2P delivery of
+P2P Media Loader Native brings the P2P delivery of
 [P2P Media Loader](https://github.com/Novage/p2p-media-loader) to native
 players on Android, iOS, tvOS and macOS. Mobile peers and web peers share one swarm, so the
 peer protocol and segment identity are those of the web project, not a copy of

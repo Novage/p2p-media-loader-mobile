@@ -1,6 +1,6 @@
 # Scope
 
-What P2P Media Loader Mobile does, for which platforms, players and streams,
+What P2P Media Loader Native does, for which platforms, players and streams,
 and what it leaves out.
 
 ## Purpose

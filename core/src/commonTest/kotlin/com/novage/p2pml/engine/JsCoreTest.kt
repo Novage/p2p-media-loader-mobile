@@ -24,7 +24,7 @@ class JsCoreTest {
 
     @Test
     fun theUserAgentNamesTheLibraryAndTheSystem() {
-        assertEquals("P2PMediaLoaderMobile/${P2pMediaLoader.version} (Android 12)", userAgent)
+        assertEquals("P2PMediaLoaderNative/${P2pMediaLoader.version} (Android 12)", userAgent)
     }
 
     @Test
