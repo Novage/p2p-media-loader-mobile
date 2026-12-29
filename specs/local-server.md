@@ -108,7 +108,7 @@ Two other ways do not work there:
 A secret in the path does not work on any platform, because a root-relative URL
 loses it, and neither does one in the query, which every relative URL loses.
 
-The log has a warning for the first connection that each port refuses.
+On Android, the log has a warning for the first connection that each port refuses.
 
 **On Apple platforms, also a secret in the user part of the URL**
 (`http://p2p:<secret>@127.0.0.1:41234/`). On an iPhone, a process of the system opens
@@ -118,14 +118,14 @@ the secret only for the first playlist. So a connection must pass one of the two
 checks, not both.
 
 - The server answers 401 to a request without the secret, on a connection of another
-  process. AVPlayer then sends it in
-  the `Authorization` header, with this request and all later ones: playlists,
-  segments and keys, on each connection.
+  process. AVPlayer then sends it in the `Authorization` header, with this request and
+  all later ones: playlists, segments and keys, on each connection.
 - Each port has its own secret, a random UUID, in each of its URLs: also those that
   the server writes in a playlist or gives in a redirect. iOS can close the ports of a
   suspended app, and another app can then take the number of one. The player sends it
-  the secret, which opens no other port, and no port of the next stream. It opens the
-  same port when the server gets it back, because the player's URL stays the same.
+  the secret, which gives that app no other port, and no port of the next stream. It
+  opens the same port when the server gets it back, because the player's URL stays the
+  same.
 - A port keeps at most 16 connections that did not show the secret: a new one closes the
   oldest one. So another app that holds connections open does not stop the player, and
   does not use up the app's file descriptors. An app that opens new ones without a
@@ -141,7 +141,10 @@ checks, not both.
   secret, as an iPhone does.
 
 The rules for web pages are the same there, although a `WKWebView` does its network work
-in another process, and must show the secret.
+in another process, and must show the secret. **An app that lets a page send requests
+through its own HTTP client,** as some hybrid frameworks do, gives the page the way to
+the ports, on each platform: these requests come from the process of the app, and CORS
+does not apply to them. Such an app must not let the page reach `127.0.0.1`.
 
 On each platform, a request has at most 64 KB and 100 lines without its body; the server
 closes the connection of a longer one.

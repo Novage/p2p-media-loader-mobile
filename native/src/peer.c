@@ -41,10 +41,12 @@ static bool is_loopback_port(int file, name_function name_of, uint16_t port) {
 }
 
 // Whether `file` is the client's end of the connection. A file that is not a
-// socket has no name.
+// socket has no name. Another thread can close the file and open a new one with
+// its number between two calls: the third call sees that they saw one socket.
 static bool is_client_end(int file, uint16_t server_port, uint16_t client_port) {
   return is_loopback_port(file, getsockname, client_port) &&
-         is_loopback_port(file, getpeername, server_port);
+         is_loopback_port(file, getpeername, server_port) &&
+         is_loopback_port(file, getsockname, client_port);
 }
 
 #ifdef __APPLE__
@@ -52,12 +54,13 @@ static bool is_client_end(int file, uint16_t server_port, uint16_t client_port) 
 // iOS has no list of the open files (/dev/fd), so this tries each number that a
 // file can have: 4864 in an app on an iPhone, which take about 2 ms on a Mac.
 bool p2pml_is_own_connection(uint16_t server_port, uint16_t client_port) {
-  bool own = false;
   int count = getdtablesize();
-  for (int file = 0; !own && file < count; file++) {
-    own = is_client_end(file, server_port, client_port);
+  for (int file = 0; file < count; file++) {
+    if (is_client_end(file, server_port, client_port)) {
+      return true;
+    }
   }
-  return own;
+  return false;
 }
 
 #else

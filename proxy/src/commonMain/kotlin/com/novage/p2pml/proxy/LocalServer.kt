@@ -84,8 +84,9 @@ internal class LocalServer(
     }
 
     /**
-     * The connections of a port that did not show its secret yet. A new one closes the oldest one
-     * of too many: an app that holds connections open does not stop the player.
+     * The connections of other processes that did not show the secret of the port yet. A new one
+     * closes the oldest one of too many: an app that holds connections open does not stop the
+     * player.
      */
     private class Strangers {
         private val lock = SynchronizedObject()

@@ -66,7 +66,7 @@ class AVPlayerAdapterTest : AVPlayerTest() {
         val loaded = TestQueue<Unit>()
         engine.addEventListener(CoreEvent.OnSegmentLoaded) { loaded.put(Unit) }
         val stream = engine.openStream("$base/vod.m3u8", adapter)
-        // With the secret, which AVPlayer sends for each playlist and segment.
+        // With the secret, which AVPlayer on an iPhone sends for each playlist and segment.
         assertTrue(Regex("http://p2p:\\w+@127\\.0\\.0\\.1:.*").matches(stream.localUrl))
         assertEquals(PlaybackState(0.0, 0.0), adapter.playbackState())
         val item = play(stream.localUrl)

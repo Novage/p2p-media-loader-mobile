@@ -9,7 +9,7 @@ import kotlin.uuid.Uuid
 internal fun interface PlayerCheck {
     /**
      * New credentials for a port, `name:password`, for the user part of its URLs: a connection that
-     * is not of this process must show them in each request. Null when the port refuses it.
+     * is not of this process must show them in each request. Null when the server closes it.
      */
     fun newCredentials(): String? = null
 

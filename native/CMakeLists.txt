@@ -117,7 +117,7 @@ embed_js(${CMAKE_BINARY_DIR}/core_bundle.c p2pml_core_bundle ${CORE_BUNDLE})
 embed_js(${CMAKE_BINARY_DIR}/xmldom.c p2pml_xmldom ${XMLDOM})
 
 set(ENGINE_SOURCES src/engine.c src/encoding.c src/url.c src/modules.c src/channel.c src/http.c src/websocket.c src/rtc.c
-  src/player.c
+  src/player.c src/peer.c
   ${CMAKE_BINARY_DIR}/polyfills.c ${CMAKE_BINARY_DIR}/core_bundle.c ${CMAKE_BINARY_DIR}/xmldom.c)
 
 # Ada as released: C++20, without exceptions, RTTI and
@@ -191,7 +191,7 @@ add_ada(ada)
 target_compile_definitions(ada PRIVATE ADA_DEVELOPMENT_CHECKS=0)
 
 if(P2PML_APPLE)
-  add_library(p2pml_engine STATIC ${ENGINE_SOURCES} src/peer.c)
+  add_library(p2pml_engine STATIC ${ENGINE_SOURCES})
   target_include_directories(p2pml_engine PRIVATE src)
   target_link_libraries(p2pml_engine PRIVATE quickjs ada datachannel-static)
   use_our_checks(p2pml_engine)
@@ -208,7 +208,7 @@ if(P2PML_APPLE)
   return()
 endif()
 
-add_library(p2pml SHARED ${ENGINE_SOURCES} src/peer.c src/jni.c)
+add_library(p2pml SHARED ${ENGINE_SOURCES} src/jni.c)
 target_include_directories(p2pml PRIVATE src)
 target_link_libraries(p2pml PRIVATE quickjs ada datachannel-static)
 if(ANDROID)

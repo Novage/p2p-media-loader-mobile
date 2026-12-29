@@ -148,6 +148,7 @@ if ("iosSimulatorArm64" in appleTargets) {
             ":core:iosSimulatorArm64Test",
             ":core:macosArm64Test",
             ":core:testAndroidHostTest",
+            ":native:hostNativeTest",
         )
         val simulator = device
         doFirst {
