@@ -14,6 +14,8 @@ internal class PlaylistLinks(private val text: String, private val url: HttpUrl)
     private class Edit(val range: IntRange, val url: HttpUrl)
 
     private val edits = ArrayList<Edit>()
+    // A new pathway changes these too: the player cannot add the server's parameter to a real URL.
+    private val isSteered = STEERING in text
     private val variables = HashMap<String, String>()
     // From the query of the playlist's URL. Only to find the playlists, never written in the text:
     // players do not all read a query in the same way, such as a "+".
@@ -61,6 +63,8 @@ internal class PlaylistLinks(private val text: String, private val url: HttpUrl)
                 value.startsWith(DEFINE) -> define(value)
                 value.startsWith(STREAM_INF) -> isMaster = true
                 value.startsWith(MEDIA) -> readRendition(value, first)
+                value.startsWith(I_FRAMES) && isSteered ->
+                    attributesOf(value)["URI"]?.let { linkAttribute(it, first, found = null) }
                 value.startsWith(STEERING) ->
                     attributesOf(value)["SERVER-URI"]?.let { linkAttribute(it, first, steering) }
                 value.isEmpty() || value.startsWith("#") -> {}
@@ -90,12 +94,13 @@ internal class PlaylistLinks(private val text: String, private val url: HttpUrl)
 
     private fun readRendition(line: String, start: Int) {
         val attributes = attributesOf(line)
-        if (attributes["TYPE"]?.text() !in SHARED_TYPES) return
-        attributes["URI"]?.let { linkAttribute(it, start, playlists) }
+        val isShared = attributes["TYPE"]?.text() in SHARED_TYPES
+        if (!isShared && !isSteered) return
+        attributes["URI"]?.let { linkAttribute(it, start, playlists.takeIf { isShared }) }
     }
 
     // The [uri] of a tag that starts at [start].
-    private fun linkAttribute(uri: MatchResult, start: Int, found: MutableList<HttpUrl>) {
+    private fun linkAttribute(uri: MatchResult, start: Int, found: MutableList<HttpUrl>?) {
         val written = uri.text()
         // Without the quotes, which are after the name.
         val first = start + uri.range.first + uri.value.lastIndexOf(written)
@@ -118,6 +123,7 @@ internal class PlaylistLinks(private val text: String, private val url: HttpUrl)
     private companion object {
         const val DEFINE = "#EXT-X-DEFINE:"
         const val STREAM_INF = "#EXT-X-STREAM-INF"
+        const val I_FRAMES = "#EXT-X-I-FRAME-STREAM-INF:"
         const val MEDIA = "#EXT-X-MEDIA:"
         const val STEERING = "#EXT-X-CONTENT-STEERING:"
         val SHARED_TYPES = setOf("AUDIO", "VIDEO")
@@ -134,4 +140,4 @@ internal class PlaylistLinks(private val text: String, private val url: HttpUrl)
     }
 }
 
-private const val BYTE_ORDER_MARK = '\uFEFF'
+internal const val BYTE_ORDER_MARK = '\uFEFF'

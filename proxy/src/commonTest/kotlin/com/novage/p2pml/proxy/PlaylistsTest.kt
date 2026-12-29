@@ -44,6 +44,36 @@ class PlaylistsTest {
     }
 
     @Test
+    fun aPlayerCanWriteTheQueryAgain() {
+        // As ExoPlayer does when it adds a parameter. The core knows only the URL of the master.
+        val hd = "https://a.example/hd.m3u8?t=exp=1~acl=/*&b=x+y&a=%c3%a9%2f"
+        playlists.add(listOf(url(hd)))
+        val again =
+            "https://a.example/hd.m3u8?a=%C3%A9%2F&b=x%20y&p2pml-pathway=C&t=exp%3D1%7Eacl%3D%2F%2A"
+        redirect(again, "https://b.example/hd.m3u8")
+        assertEquals(hd, firstUrlOf("https://b.example/hd.m3u8"))
+        assertNull(firstUrlOf("https://a.example/hd.m3u8?t=exp=1~acl=/*&b=x%26y&a=%c3%a9%2f"))
+    }
+
+    @Test
+    fun theCoreGetsThePathAsThePlayerEncodesIt() {
+        // The master can have a space, which the core and the player encode.
+        playlists.add(listOf(url("https://a.example/my video/hd.m3u8?b=1&a=2&c")))
+        val asked = "https://a.example/my%20video/hd.m3u8?b=1&a=2&c"
+        redirect(asked, "https://b.example/1.m3u8")
+        assertEquals(asked, firstUrlOf("https://b.example/1.m3u8"))
+        redirect(
+            "https://a.example/my%20video/hd.m3u8?a=2&b=1&c=&p2pml-pathway=C",
+            "https://b.example/2.m3u8",
+        )
+        assertEquals(asked, firstUrlOf("https://b.example/2.m3u8"))
+        // The query too, when the player adds no such parameter.
+        playlists.add(listOf(url("https://a.example/sd.m3u8?t=x y")))
+        redirect("https://a.example/sd.m3u8?t=x%20y", "https://b.example/3.m3u8")
+        assertEquals("https://a.example/sd.m3u8?t=x%20y", firstUrlOf("https://b.example/3.m3u8"))
+    }
+
+    @Test
     fun eachPlaylistHasARedirectOfItsOwn() {
         val hd = "https://a.example/hd.m3u8"
         val sd = "https://a.example/sd.m3u8"

@@ -2,6 +2,7 @@ package com.novage.p2pml.proxy
 
 import io.ktor.http.URLDecodeException
 import io.ktor.http.decodeURLQueryComponent
+import io.ktor.http.encodeURLParameter
 
 /**
  * An absolute HTTP URL in its two parts: the server has a port for each [origin], and a local URL
@@ -87,12 +88,15 @@ internal fun redirectTarget(location: String, url: HttpUrl): HttpUrl? =
         url.origin.startsWith("https:") && it.origin.startsWith("http:")
     }
 
+/** The parts of the query between each "&", as written; one empty part when there is no query. */
+internal val HttpUrl.parameters: List<String>
+    get() = target.substringAfter('?', "").split('&')
+
 /**
  * The decoded value of the first query parameter [name]; null when there is none, or when it cannot
  * be decoded.
  */
 internal fun HttpUrl.parameter(name: String): String? {
-    val parameters = target.substringAfter('?', "").split('&')
     val value = parameters.firstOrNull { it.startsWith("$name=") }?.substringAfter('=')
     return try {
         value?.decodeURLQueryComponent()
@@ -106,7 +110,7 @@ internal fun HttpUrl.parameter(name: String): String? {
  * as written.
  */
 internal fun HttpUrl.withoutPlayerParameters(): HttpUrl {
-    val parameters = target.substringAfter('?', "").split('&')
+    val parameters = this.parameters
     val kept = parameters.filterNot {
         val name = it.substringBefore('=')
         name.startsWith("_HLS_") || name == "CMCD" || name == Steering.PATHWAY
@@ -120,12 +124,32 @@ internal fun HttpUrl.withoutPlayerParameters(): HttpUrl {
  * The name of a playlist's URL: equal for the URL in the master and for the player's request of it.
  * It has no parameter that a player adds, and each character that some HTTP clients encode is
  * encoded, whichever of the two forms the URL has. A "+" is as a space, which some players read it
- * as.
+ * as. The parameters are in one order: a player that adds one can write the others again.
  */
 internal fun playlistKey(url: HttpUrl): String =
     url.origin +
-        encoded(withoutDots(url.withoutPlayerParameters().target).replace('+', ' '))
-            .removeSuffix("?")
+        encoded(withoutDots(url.target.substringBefore('?')).replace('+', ' ')) +
+        url.withoutPlayerParameters()
+            .parameters
+            .filter { it.isNotEmpty() }
+            // Some players write a name with no value in this way.
+            .map { parameterKey(if ('=' in it) it else "$it=") }
+            .sorted()
+            .joinToString("&", "?")
+
+/** A name for a [parameter] of a query, or for a part of one: equal for each way to encode it. */
+internal fun parameterKey(parameter: String): String =
+    NOT_PLAIN.replace(parameter.replace('+', ' ')) {
+        val char =
+            if (it.value.length == ESCAPE_LENGTH && it.value[0] == '%')
+                it.value.drop(1).hexToInt().toChar()
+            else null
+        when {
+            char == null -> it.value.encodeURLParameter()
+            NOT_PLAIN.matches("$char") -> it.value.uppercase()
+            else -> "$char"
+        }
+    }
 
 private fun encoded(text: String): String = buildString {
     for (byte in text.encodeToByteArray()) {
@@ -136,6 +160,9 @@ private fun encoded(text: String): String = buildString {
     }
 }
 
+// An encoded byte, or characters that can be encoded.
+private val NOT_PLAIN = Regex("%[0-9a-fA-F]{2}|%|[^A-Za-z0-9._~%-]+")
+private const val ESCAPE_LENGTH = 3
 private val DOTS = setOf(".", "..")
 private val PRINTABLE = '!'..'~'
 private const val ENCODED_BY_SOME = "\"'<>[]\\^`{|}"

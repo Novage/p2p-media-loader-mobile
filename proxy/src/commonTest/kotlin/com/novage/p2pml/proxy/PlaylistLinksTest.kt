@@ -31,7 +31,6 @@ class PlaylistLinksTest {
             #EXT-X-MEDIA:TYPE=SUBTITLES,GROUP-ID="s",URI="https://b.example/subtitles.m3u8"
             #EXT-X-I-FRAME-STREAM-INF:BANDWIDTH=1,URI="https://b.example/iframes.m3u8"
             #EXT-X-SESSION-KEY:METHOD=SAMPLE-AES,URI="https://b.example/key"
-            #EXT-X-CONTENT-STEERING:SERVER-URI="https://b.example/steering"
             #EXT-X-STREAM-INF:BANDWIDTH=1,AUDIO="a"
             # A comment.
             //B.example:443/hd.m3u8
@@ -49,13 +48,34 @@ class PlaylistLinksTest {
             ),
             links.playlists.map { it.toString() },
         )
-        assertEquals("https://b.example/steering", links.steering.single().toString())
         assertEquals(setOf("https://b.example"), links.origins)
         assertEquals(
             text
                 .replace("https://b.example/audio", "http://127.0.0.1:2/audio")
-                .replace("https://b.example/steering", "http://127.0.0.1:2/steering")
                 .replace("//B.example:443/hd", "http://127.0.0.1:2/hd"),
+            links.rewrite(ports::getValue),
+        )
+    }
+
+    @Test
+    fun aMasterWithASteeringServerHasOnlyLocalUrls() {
+        // The core still gets no subtitles and no I-frames.
+        val text =
+            """
+            #EXTM3U
+            #EXT-X-MEDIA:TYPE=SUBTITLES,GROUP-ID="s",URI="https://b.example/subtitles.m3u8"
+            #EXT-X-I-FRAME-STREAM-INF:BANDWIDTH=1,URI="https://b.example/iframes.m3u8"
+            #EXT-X-CONTENT-STEERING:SERVER-URI="https://b.example/steering"
+            #EXT-X-STREAM-INF:BANDWIDTH=1
+            https://b.example/hd.m3u8
+            #EXT-X-SESSION-KEY:METHOD=SAMPLE-AES,URI="https://c.example/key"
+            """
+                .trimIndent()
+        val links = PlaylistLinks(text, url)
+        assertEquals("https://b.example/steering", links.steering.single().toString())
+        assertEquals("https://b.example/hd.m3u8", links.playlists.single().toString())
+        assertEquals(
+            text.replace("https://b.example", "http://127.0.0.1:2"),
             links.rewrite(ports::getValue),
         )
     }

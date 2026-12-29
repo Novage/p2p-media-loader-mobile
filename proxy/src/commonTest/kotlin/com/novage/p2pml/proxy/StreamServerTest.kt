@@ -254,12 +254,6 @@ class StreamServerTest {
         return lines[3] to lines[1].substringAfter('"').substringBefore('"')
     }
 
-    private fun clone(replacement: String, id: String = "C", base: String = "A") =
-        """{"BASE-ID":"$base","ID":"$id","URI-REPLACEMENT":{$replacement}}"""
-
-    private fun manifest(vararg clones: String) =
-        """{"VERSION":1,"PATHWAY-CLONES":[${clones.joinToString()}],"PATHWAY-PRIORITY":["C","A"]}"""
-
     @Test
     fun aSteeringServerLeadsThePlayerToANewHost() {
         val host = "\"HOST\":\"127.0.0.1:${b.port}\""
@@ -304,6 +298,19 @@ class StreamServerTest {
         // Known as its answer: another one keeps its headers.
         assertEquals("no-store", get(last)["Cache-Control"])
         assertEquals("""{"RELOAD-URI":"steer"}""", get(last).text)
+    }
+
+    @Test
+    fun anEmptySteeringUrlKeepsTheMasterAPlaylist() {
+        // It resolves to the URL of the master.
+        val text =
+            "#EXTM3U\n#EXT-X-CONTENT-STEERING:SERVER-URI=\"\"\n#EXT-X-STREAM-INF:BANDWIDTH=1\n"
+        answer("/master.m3u8", "$text$bUrl/v.m3u8\n")
+        val local = open("$aUrl/master.m3u8")
+        val first = get(local).text
+        assertTrue(bUrl !in first, first)
+        assertEquals(first, get(local).text)
+        assertEquals(2, playlists.all().size)
     }
 
     @Test

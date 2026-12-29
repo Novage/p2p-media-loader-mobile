@@ -13,6 +13,7 @@ import io.ktor.http.contentLength
 import io.ktor.util.flattenEntries
 import io.ktor.utils.io.ByteReadChannel
 import io.ktor.utils.io.readAvailable
+import io.ktor.utils.io.toByteArray
 
 /**
  * The server's requests to the origins (specs/local-server.md, "Requests to the origin"), with
@@ -80,10 +81,16 @@ internal suspend fun LocalResponse.pass(response: HttpResponse, channel: ByteRea
     }
 }
 
-/** Fails when a body of [size] bytes is not whole: HTTP/2 can end one early with no error. */
-internal fun HttpResponse.checkWhole(size: Long) {
+/**
+ * The body of this response, from its [channel]. Fails when it is not whole: HTTP/2 can end one
+ * early with no error.
+ */
+internal suspend fun HttpResponse.wholeBody(channel: ByteReadChannel): ByteArray {
+    val bytes = channel.toByteArray()
+    val size = bytes.size.toLong()
     val length = contentLength() ?: size
     check(size == length) { "The body had $size bytes of $length" }
+    return bytes
 }
 
 /** Writes the body of an origin's response as it comes, and gives its size. */

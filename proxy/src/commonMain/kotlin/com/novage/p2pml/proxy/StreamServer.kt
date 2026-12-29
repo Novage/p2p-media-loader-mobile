@@ -61,29 +61,43 @@ internal class StreamServer(
         val steered = steering.targetOf(request.url)
         when {
             steered != null -> lead(request, playlist, steered, response)
-            steering.isServer(request.url) ->
-                origin.load(request, WHOLE_BODY) { url, answer ->
-                    if (!redirect(request, playlist = null, url, answer, response)) {
-                        answerSteering(request, answer, response)
-                    }
-                }
             playlist != null ->
-                origin.load(request, WHOLE_BODY) { url, answer ->
-                    if (!redirect(request, playlist, url, answer, response)) {
-                        answerPlaylist(request, playlist, answer, response)
-                    }
+                load(request, response, WHOLE_BODY, playlist) {
+                    answerPlaylist(request, playlist, it, response)
                 }
+            steering.isServer(request.url) ->
+                load(request, response, WHOLE_BODY) { answerSteering(request, it, response) }
             core.answerSegment(request, response) { status, body ->
                 OriginSegment(origin, request, status, body).write()
             } -> {}
-            else ->
-                origin.load(request) { url, answer ->
-                    if (!redirect(request, playlist = null, url, answer, response)) {
-                        response.pass(answer, answer.bodyAsChannel())
-                    }
-                }
+            else -> load(request, response) { response.pass(it, it.bodyAsChannel()) }
         }
     }
+
+    // Asks the origin, and gives its redirect to the player. Any other response goes to [answer].
+    private suspend fun load(
+        request: LocalRequest,
+        response: LocalResponse,
+        dropped: Set<String> = emptySet(),
+        playlist: Playlists.Request? = null,
+        answer: suspend (HttpResponse) -> Unit,
+    ) =
+        origin.load(request, dropped) { url, loaded ->
+            val location = loaded.headers[HttpHeaders.Location]
+            if (loaded.status !in REDIRECTS || location == null) {
+                answer(loaded)
+            } else {
+                // Not from the player's URL: httpRequestSetup can send the request to another host.
+                val target = httpUrlOf(url)?.let { redirectTarget(location, it) }
+                if (target == null) {
+                    // Without a local URL for it, the player does what it can.
+                    response.sendRedirect(location)
+                } else {
+                    steering.redirected(request.url, target)
+                    lead(request, playlist, target, response)
+                }
+            }
+        }
 
     private suspend fun answerPlaylist(
         request: LocalRequest,
@@ -97,9 +111,7 @@ internal class StreamServer(
             // The length is not the one of the playlist that the player gets.
             response.send(answer.status.value, headers, length = null)
         } else if (answer.status == HttpStatusCode.OK && isPlaylist(channel.start())) {
-            val bytes = channel.toByteArray()
-            answer.checkWhole(bytes.size.toLong())
-            val text = bytes.decodeToString()
+            val text = answer.wholeBody(channel).decodeToString()
             response.send(answer.status.value, headers, localText(request, playlist, text))
         } else {
             // Not read whole: it can be a film, whose URL the app gave.
@@ -117,8 +129,7 @@ internal class StreamServer(
             response.pass(answer, channel)
             return
         }
-        val bytes = channel.toByteArray()
-        answer.checkWhole(bytes.size.toLong())
+        val bytes = answer.wholeBody(channel)
         val text = steering.manifestForPlayer(bytes.decodeToString(), request.url, ::localOf)
         val headers = answer.headersForPlayer(CACHE) + NO_STORE
         response.send(answer.status.value, headers, text?.encodeToByteArray() ?: bytes)
@@ -147,28 +158,6 @@ internal class StreamServer(
         )
         val ports = links.origins.associateWith { server.localOf(it) }
         return links.rewrite(ports::getValue).encodeToByteArray()
-    }
-
-    // Gives a redirect of the origin to the player; false when the answer is not one.
-    private suspend fun redirect(
-        request: LocalRequest,
-        playlist: Playlists.Request?,
-        url: String,
-        answer: HttpResponse,
-        response: LocalResponse,
-    ): Boolean {
-        val location = answer.headers[HttpHeaders.Location]
-        if (answer.status !in REDIRECTS || location == null) return false
-        // Not from the player's URL: httpRequestSetup can send the request to another host.
-        val target = httpUrlOf(url)?.let { redirectTarget(location, it) }
-        if (target == null) {
-            // Without a local URL for it, the player does what it can.
-            response.sendRedirect(location)
-        } else {
-            if (steering.isServer(request.url)) steering.add(target)
-            lead(request, playlist, target, response)
-        }
-        return true
     }
 
     // Leads the player to the local URL of [target], with a note for a [playlist].

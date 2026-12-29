@@ -60,7 +60,7 @@ class AVPlayerSteeringTest : AVPlayerTest() {
         waitUntil("the second server") { last.startsWith(urls[1]) }
         // A host that only the steering server names.
         val host = "\"HOST\":\"127.0.0.1:${origins[2].port}\""
-        steering = manifest("\"C\",\"A\"", """{"BASE-ID":"A","ID":"C","URI-REPLACEMENT":{$host}}""")
+        steering = manifest("\"C\",\"A\"", clone(host))
         waitUntil("the new host") { last.startsWith(urls[2]) }
         assertTrue(origins[2].requests.none { "p2pml" in it.target })
         engine.close()

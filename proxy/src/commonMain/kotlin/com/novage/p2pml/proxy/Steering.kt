@@ -21,16 +21,25 @@ internal class Steering {
     private class Clone(val host: String?, val parameters: Map<String, String>)
 
     private val lock = SynchronizedObject()
-    private val servers = HashSet<String>()
+    // By its key: the URL before its redirects.
+    private val servers = HashMap<String, HttpUrl>()
     // By the pathway's ID.
     private val clones = HashMap<String?, Clone>()
-    // The pathways that have whole URLs, and the ones made from them. The parameter would go to
-    // the real host, which can refuse a signed URL with it.
+    // The pathways that stay as they are, and the ones made from them: those with whole URLs, whose
+    // host would get the parameter and can refuse a signed URL with it, and those with no correct
+    // host.
     private val whole = HashSet<String?>()
 
     /** The player can ask [url] for a steering manifest. */
     fun add(url: HttpUrl) {
-        synchronized(lock) { servers += playlistKey(url) }
+        synchronized(lock) { servers[playlistKey(url)] = url }
+    }
+
+    /** A request for [url], of a steering server or not, leads the player to [target]. */
+    fun redirected(url: HttpUrl, target: HttpUrl) {
+        synchronized(lock) {
+            servers[playlistKey(url)]?.let { servers[playlistKey(target)] = it }
+        }
     }
 
     fun isServer(url: HttpUrl): Boolean {
@@ -50,13 +59,15 @@ internal class Steering {
     ): String? {
         val manifest =
             try {
-                Json.parseToJsonElement(text) as? JsonObject
+                Json.parseToJsonElement(text.removePrefix("$BYTE_ORDER_MARK")) as? JsonObject
             } catch (_: SerializationException) {
                 null
             } ?: return null
         val changed = manifest.toMutableMap()
         manifest[RELOAD_URI]?.text()?.let { uri ->
-            resolve(uri, url)?.let(::add)
+            // Players resolve it to the URL before the redirects, or to the one after them.
+            val first = synchronized(lock) { servers[playlistKey(url)] }
+            for (base in setOfNotNull(url, first)) resolve(uri, base)?.let(::add)
             absoluteUrlOf(uri, url)?.let { changed[RELOAD_URI] = JsonPrimitive(localOf(it)) }
         }
         (manifest[CLONES] as? JsonArray)?.let { clones ->
@@ -84,16 +95,19 @@ internal class Steering {
         for ((name, value) in (replacement[PARAMS] as? JsonObject).orEmpty()) {
             value.text()?.let { parameters[name] = it }
         }
-        val isCorrect = host == null || httpUrlOf("http://$host")?.target == "/"
-        val hasUrls = PER_VARIANT in replacement || PER_RENDITION in replacement
+        val hasUrls = URLS.any { !(replacement[it] as? JsonObject).isNullOrEmpty() }
+        val isWhole = hasUrls || host != null && !CORRECT_HOST.matches(host)
         return synchronized(lock) {
-            if (hasUrls || baseId in whole) whole += id
-            val isNew = id !in whole && isCorrect && (host != null || parameters.isNotEmpty())
-            if (isNew) {
-                val base = clones[baseId]
-                clones[id] = Clone(host ?: base?.host, base?.parameters.orEmpty() + parameters)
+            if (id in whole || isWhole || baseId in whole) {
+                // Players keep the first definition of a pathway, also when a later one is of the
+                // other kind.
+                if (id !in clones) whole += id
+                return false
             }
-            isNew
+            // Also one that changes nothing: another one can be made from it.
+            val base = clones[baseId]
+            clones[id] = Clone(host ?: base?.host, base?.parameters.orEmpty() + parameters)
+            host != null || parameters.isNotEmpty()
         }
     }
 
@@ -106,12 +120,11 @@ internal class Steering {
         val id = url.parameter(PATHWAY)
         val clone = synchronized(lock) { clones[id] } ?: return null
         val (scheme, authority) = url.origin.split("://")
-        // A host has no port: the one of the URL stays.
-        val host =
-            clone.host?.let { if (PORT in it) it else it + PORT.find(authority)?.value.orEmpty() }
-        val query = url.target.substringAfter('?').split('&')
-        val names = clone.parameters.keys + PATHWAY
-        val kept = query.filterNot { it.substringBefore('=') in names }
+        val host = clone.host ?: authority
+        // For a host with no port, the one of the URL stays.
+        val port = if (PORT in host) "" else PORT.find(authority)?.value.orEmpty()
+        val names = (clone.parameters.keys + PATHWAY).map { parameterKey(it.encodeURLParameter()) }
+        val kept = url.parameters.filterNot { parameterKey(it.substringBefore('=')) in names }
         val added =
             clone.parameters.entries
                 .sortedBy { it.key }
@@ -120,7 +133,7 @@ internal class Steering {
                 }
         val all = (kept + added).joinToString("&")
         val target = url.target.substringBefore('?') + if (all.isEmpty()) "" else "?$all"
-        return httpUrlOf("$scheme://${host ?: authority}$target")
+        return httpUrlOf("$scheme://$host$port$target")
     }
 
     companion object {
@@ -132,8 +145,8 @@ internal class Steering {
         private const val REPLACEMENT = "URI-REPLACEMENT"
         private const val HOST = "HOST"
         private const val PARAMS = "PARAMS"
-        private const val PER_VARIANT = "PER-VARIANT-URIS"
-        private const val PER_RENDITION = "PER-RENDITION-URIS"
+        private val URLS = setOf("PER-VARIANT-URIS", "PER-RENDITION-URIS")
+        private val CORRECT_HOST = Regex("[^/?#@]+")
         private val PORT = Regex(":\\d+$")
 
         private fun JsonElement.text() = (this as? JsonPrimitive)?.contentOrNull

@@ -158,10 +158,10 @@ before the response comes. There are two kinds:
    ("What the server rewrites"), and keeps their URLs, relative ones too, until
    the stream closes.
 
-Only these go to the core. The server rewrites URLs only in these, and in a steering
-manifest ("Content steering"). The
-response must also start with `#EXTM3U`, as the core needs it. When it does not,
-as an MPD or an error page, the server passes it on as it is.
+Only these go to the core. The server rewrites URLs only in these, and in a
+steering manifest ("Content steering"). The response must also start with
+`#EXTM3U`, as the core needs it. When it does not, as an MPD or an error page,
+the server passes it on as it is.
 
 Every other request is for a segment that the core knows, or goes to the origin.
 So the core does not get:
@@ -182,8 +182,10 @@ before a redirect. The server brings both URLs to one form, because a player can
 write a character in another way than the master, such as a space as `%20`. It
 ignores the query parameters that a player adds: those that start with `_HLS_`,
 which low-latency HLS changes at each refresh, and `CMCD`. It gives the core both
-URLs without them, because the core knows a playlist by the URL in the master. A
-playlist that the server does not find in this way plays with no P2P.
+URLs without them, because the core knows a playlist by the URL in the master. The
+order of the parameters does not matter: ExoPlayer sorts them, and encodes them
+again, when it adds one ("Content steering"). A playlist that the server does not
+find in this way plays with no P2P.
 
 ## What the server rewrites
 
@@ -209,6 +211,7 @@ else in it, such as the segments' numbers and times, only the core reads.
 | HLS master         | The URI line after `EXT-X-STREAM-INF`                    | The playlist of a variant                   |
 | HLS master         | `URI` of `EXT-X-MEDIA` with `TYPE=AUDIO` or `TYPE=VIDEO` | The playlist of an audio or video rendition |
 | HLS master         | `SERVER-URI` of `EXT-X-CONTENT-STEERING`                 | The steering server ("Content steering")    |
+| HLS master         | With this tag, also the other `URI`s of playlists        | A subtitle or I-frame playlist              |
 | HLS media playlist | The URI line of a segment                                | A segment                                   |
 
 The list is what the core shares, and the manifests that lead to it. An audio
@@ -275,8 +278,15 @@ stay in the swarm of the pathway that it was made from.
   server to a host of its own, with the headers that the app gives for the origin.
 - **A pathway of a new pathway** has the host and the parameters of that one, where it
   has none itself: the parameter in the URL names only the last one.
-- **The new host has the scheme and the port of the old one,** as the player would keep
-  them.
+- **The new host has the scheme and the port of the old one,** as AVPlayer keeps them.
+  ExoPlayer alone keeps only the scheme. The two differ only when the old host has a
+  port that is not the default one.
+- **The subtitle and I-frame playlists of such a master are local too.** The player also
+  takes them from the new pathway. In a real URL it would put the server's parameter,
+  and it would stay on the old host. The core does not get these playlists.
+- **A relative `RELOAD-URI` after a redirect** of the steering server is for the URL
+  before the redirect, in AVPlayer and in ExoPlayer. The server knows the one for the
+  URL after it too.
 - **A pathway with whole URLs** (`PER-VARIANT-URIS`, `PER-RENDITION-URIS`) stays as it
   is, and so does one that is made from it. The player goes to these URLs directly, with
   no P2P. With the server's parameter in them, a CDN can refuse a signed URL.
@@ -298,8 +308,8 @@ origin's:
 
 ### What it does not rewrite
 
-Everything else stays as it is, known or not: subtitle playlists, I-frame
-playlists, ads, `EXT-X-MAP`, `EXT-X-PART`, `EXT-X-PRELOAD-HINT`, and keys.
+Everything else stays as it is, known or not: subtitle playlists and I-frame
+playlists (but see "Content steering"), ads, `EXT-X-MAP`, `EXT-X-PART`, `EXT-X-PRELOAD-HINT`, and keys.
 
 The core knows an initialization segment and does not share it, so it does not
 need the player's request for it.
@@ -638,9 +648,9 @@ writes a token header or signs a URL in one place.
 - **What it gives:** its headers replace the player's of the same name. Its
   URL is for the request only: the core keeps the URL that the manifest has,
   so a signed URL does not change the segment identity.
-- **A redirect or a steering server can lead to another host.** The server calls the function for the
-  new URL too. A function that adds a token to every request gives it to that
-  host, so the app checks the host of `segmentUrl` first.
+- **A redirect or a steering server can lead to another host.** The server calls
+  the function for the new URL too. A function that adds a token to every request
+  gives it to that host, so the app checks the host of `segmentUrl` first.
 
 **The player's headers.** The server leaves out only what does not fit the
 origin: `Host`, `Cookie` (below), the headers of one connection, such as

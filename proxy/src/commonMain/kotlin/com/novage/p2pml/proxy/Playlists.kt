@@ -17,12 +17,13 @@ internal class Playlists(first: HttpUrl) {
     private class Redirect(val from: HttpUrl, val to: String)
 
     private val lock = SynchronizedObject()
-    private val known = hashSetOf(playlistKey(first))
+    // As the master writes them, by which the core knows them.
+    private val known = hashMapOf(playlistKey(first) to first)
     // One for each playlist, by its key.
     private val redirects = HashMap<String, Redirect>()
 
     fun add(playlists: List<HttpUrl>) {
-        synchronized(lock) { playlists.mapTo(known, ::playlistKey) }
+        synchronized(lock) { playlists.associateByTo(known, ::playlistKey) }
     }
 
     /** The request for [url], or null when it is not for a playlist of the stream. */
@@ -34,11 +35,22 @@ internal class Playlists(first: HttpUrl) {
         }
     }
 
+    // The core finds a playlist by its URL. A player that adds the parameter of a new pathway can
+    // write the query again, so it is then the one of the master. The path stays as the player
+    // encodes it, which the master can leave to the player.
+    private fun asInMaster(url: HttpUrl): HttpUrl {
+        val written = known[playlistKey(url)]
+        if (written == null || url.parameter(Steering.PATHWAY) == null) return url
+        val query = written.target.substringAfter('?', "")
+        val path = url.target.substringBefore('?')
+        return HttpUrl(url.origin, if (query.isEmpty()) path else "$path?$query")
+    }
+
     /** The playlist of [request], for [url], leads the player to [target]. */
     fun redirected(url: HttpUrl, request: Request, target: HttpUrl) {
-        val from = request.requestedUrl ?: url
         val to = playlistKey(target)
         synchronized(lock) {
+            val from = request.requestedUrl ?: asInMaster(url)
             // Two playlists can lead to one place, such as in a break: the latest one is played.
             redirects.values.removeAll { it.to == to }
             redirects[playlistKey(from)] = Redirect(from, to)

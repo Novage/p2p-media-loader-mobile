@@ -121,10 +121,22 @@ that describes the behaviour, not here.
 - **A steering server that gives whole URLs costs P2P.** A new pathway of a steering
   server can have a whole URL for each variant (`PER-VARIANT-URIS`). The local server
   does not change such a pathway, so the player plays it with no P2P. With a new host
-  only (`HOST`), it has P2P. When it has whole URLs for the variants, and only a host
-  for the audio, its audio does not load. Not fixed: the server would have to know the
-  stable IDs of the variants, to tell the core which one a URL is
-  (specs/local-server.md, "Content steering").
+  only (`HOST`), it has P2P. When it has whole URLs for one part only, such as the
+  variants, and a host for the other part, such as the audio, that other part does not
+  load. Not fixed: the server would have to know the stable IDs of the variants, to
+  tell the core which one a URL is (specs/local-server.md, "Content steering").
+- **A steering manifest in a `data:` URL cannot make a new host.** The player reads
+  such a manifest directly from the master, so the local server does not change it.
+  The player puts the new host in a local URL, where nothing answers, and stays on the
+  old host. A steering server with an `https` URL works (specs/local-server.md,
+  "Content steering"). Not fixed: the server would have to decode the URL and write it
+  again, and we know of no stream that has one.
+- **A new pathway does not move from a host that only the player knows.** When a
+  variant has a `QUERYPARAM` or `IMPORT` variable in its host, its URL stays as it is,
+  and the player asks the old host for the new pathway too, with the parameter
+  `p2pml-pathway`. When that host fails, the new pathway fails too. Not fixed: the
+  server would have to know which pathways have such URLs, and we know of no stream
+  that has both (specs/local-server.md, "Content steering").
 - **The local server gives no P2P for a host in an unusual form.** A manifest that
   names a host with letters that are not ASCII (`bücher.example`), or an IPv6
   address that is not in its short form, plays with no P2P: the core writes such a

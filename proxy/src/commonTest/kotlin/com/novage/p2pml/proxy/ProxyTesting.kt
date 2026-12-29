@@ -30,3 +30,11 @@ internal fun testEngine(
 /** The URL of [name], which is beside the playlist with this URL. */
 internal fun String.sibling(name: String): String =
     "${substringBefore('?').substringBeforeLast('/')}/$name"
+
+/** A new pathway of a steering manifest, made from [base]. */
+internal fun clone(replacement: String, id: String = "C", base: String = "A") =
+    """{"BASE-ID":"$base","ID":"$id","URI-REPLACEMENT":{$replacement}}"""
+
+/** The manifest of a steering server that makes the pathways [clones]. */
+internal fun manifest(vararg clones: String) =
+    """{"VERSION":1,"PATHWAY-CLONES":[${clones.joinToString(",")}],"PATHWAY-PRIORITY":["C","A"]}"""
