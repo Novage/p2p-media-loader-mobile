@@ -1,9 +1,69 @@
 # The JS engine
 
-The library runs the web core in QuickJS (see the proposal
-[js-core-host.md](proposals/js-core-host.md) for why). This spec describes the
-engine that hosts it: its thread, its loop of tasks, the globals it adds, and
-the rules for the code that calls it.
+The library runs the web core, unchanged, in QuickJS. This spec describes the
+engine that hosts it: why it is built this way, its thread, its loop of tasks,
+the globals it adds, and the rules for the code that calls it.
+
+## Why the web core in a JS engine
+
+A mobile peer and a browser peer help each other only when they agree on every
+detail: the swarm IDs, the identity of the segments, the peer messages, and the
+rules of scheduling and prefetch. The library runs the same published build of
+the core as the web, so they agree by construction, also after an update.
+
+The alternatives have a larger cost:
+
+- **A core written again in Kotlin** removes the engine and its CPU cost, which
+  is small ("What it costs"). But it must match the web core in every rule, and
+  a difference splits the swarm with no error. The largest cost, WebRTC, stays.
+- **A WebView that runs the core** needs a visible view on iOS to keep running,
+  can be suspended while the sound plays in the background, and has no API that
+  keeps its WebRTC connections alive. Each of these stops P2P while the player
+  goes on.
+
+**The engine is Bellard's QuickJS, with a binding of our own.** One engine on all
+platforms shares the binding and the native code. The core is driven by events of
+other threads: network callbacks, messages of data channels, timers. The C API of
+QuickJS has what this needs: ES modules, a loop of Promise jobs that the host
+runs, JS functions that are kept as values, and typed arrays over native memory
+with no copy. The Kotlin wrappers of QuickJS do not give all of this. quickjs-ng
+has almost the same C API and was 1.1 to 1.4 times slower at the work that the core does.
+JavaScriptCore on Apple platforms is a proposal,
+[javascriptcore-on-ios.md](proposals/javascriptcore-on-ios.md).
+
+**WebRTC is libdatachannel,** because it is small and has only what the core
+needs. libwebrtc is twice its size and has no `bufferedAmountLowThreshold`.
+libdatachannel has one main maintainer, and its usrsctp is that maintainer's
+fork. An app that ships it has its own copy of Mbed TLS, so its developer answers
+the questions of the stores about encryption with that in mind.
+
+## What it costs
+
+Measured on a OnePlus 7 (2019, Snapdragon 855, Android 12) with the release build of
+the sample, BBB at 1080p, compared with Media3 alone. CPU is in percent of one
+core. The limits are the ones that a change of this design must keep. The scripts are in
+[`tools/phone-measure`](../tools/phone-measure/README.md).
+
+| Check                  | Limit                                             | Measured                                                         |
+| ---------------------- | ------------------------------------------------- | ---------------------------------------------------------------- |
+| CPU, no peer           | The library adds less than about 10 %             | 3 to 5 %, by the network                                         |
+| CPU, sharing           | No more than Chrome's sharing of the same traffic | About 6 % for 0.37 MiB/s; Chrome 9.8 %                           |
+| Memory                 | Stable in a run of 15 minutes                     | Live: 115 to 147 MiB, against 72 to 77 MiB for Media3 alone      |
+| Temperature            | No change of the thermal state in 15 minutes      | No change                                                        |
+| Copies from the origin | Near those of two browsers on the same stream     | 1.002 with one browser, 1.000 with two; two browsers alone 1.000 |
+
+- **WebRTC is the largest part:** 9 to 10 % with one peer, for a full share. The JS engine
+  takes 1 to 2 %.
+- **With no peer, the cost is the path of the bytes after HTTPS:** the coroutines
+  of Ktor that hand a response to `fetch`, in pieces of about 7 KiB. HTTPS costs
+  about the same as in Media3's own loader.
+- **On VOD, the memory grows** with the segments that the core keeps for the
+  peers, up to the limit ("The memory for segments").
+- **A live DASH MPD with a long window** costs much more
+  ([KNOWN-ISSUES.md](../KNOWN-ISSUES.md)).
+- **Measure a release build,** and compare only runs of one day and one network. In a
+  debuggable build, ART interprets most of the Kotlin code. The sample's own
+  listeners cost about 1.5 %.
 
 ## Where the code is
 

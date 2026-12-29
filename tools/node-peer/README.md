@@ -3,10 +3,9 @@
 The P2P Media Loader core in Node, with libdatachannel for WebRTC. It is a
 peer like a browser, without a browser and without a player.
 
-It runs the first check of
-[the JS core proposal](../../specs/proposals/js-core-host.md): does the
-unchanged web core meet browser peers in one swarm when its WebRTC is
-libdatachannel? Later it is a headless peer for tests with mixed swarms.
+It is a headless peer for tests with mixed swarms. It has the same WebRTC library as
+[the engine of the library](../../specs/engine.md), so it also shows whether a fault comes
+from libdatachannel or from the rest of the native code.
 
 ## Setup
 

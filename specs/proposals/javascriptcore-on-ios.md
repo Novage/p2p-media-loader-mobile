@@ -7,7 +7,7 @@ the one exception" in [`AGENTS.md`](../../AGENTS.md).
 ## The gap
 
 The library runs the web core in QuickJS on both platforms (see
-[js-core-host.md](js-core-host.md)). On iOS, that adds the engine to every app
+[engine.md](../engine.md)). On iOS, that adds the engine to every app
 that ships the library: about 0.75 MB of code (Bellard's QuickJS, stripped, on
 Android arm64; a similar size is expected on iOS), and the engine's memory in
 the app's process. JavaScriptCore is part of iOS. Its code is in the system's
@@ -50,8 +50,7 @@ On the Mac, with each engine's interpreter (`jsc --useJIT=false`;
 JavaScriptCore has no JIT in an iOS app), JavaScriptCore was faster than
 Bellard's QuickJS at text parsing (110–125 ms against 182–206 ms) and regular
 expressions (288–297 ms against 371–373 ms), and slower at arithmetic
-(967–1107 ms against 543–585 ms). See "The speed of QuickJS, measured" in
-[js-core-host.md](js-core-host.md).
+(967–1107 ms against 543–585 ms).
 
 The decision needs numbers from an iPhone, which do not need the second
 binding: in the iOS step, a test app runs the core's bundle, loaded as above,

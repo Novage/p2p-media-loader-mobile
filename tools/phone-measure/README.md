@@ -2,10 +2,8 @@
 
 Measures what the library costs on an Android phone: CPU, memory and the
 thermal state, with the sample app, against the same app with Media3 alone.
-The proposal's pass table
-([js-core-host.md](../../specs/proposals/js-core-host.md), "Measurements that
-decide") gives the limits, and its results of step 2.8 are from these
-scripts.
+[engine.md](../../specs/engine.md), "What it costs", has the limits and the
+results of these scripts.
 
 They need `adb`, a phone with USB debugging, `python3` on the computer, and
 nothing on the phone but the sample.

@@ -24,11 +24,11 @@ candidate designs recorded with the measurement that would justify building
 them. When a proposal is adopted, it is folded into the spec it extends and
 removed from the folder. When it is rejected, it is deleted.
 
-| Proposal                                                       | Would decide                                                   |
-| -------------------------------------------------------------- | -------------------------------------------------------------- |
-| [js-core-host.md](proposals/js-core-host.md)                   | Whether the library runs the web core in an embedded JS engine |
-| [javascriptcore-on-ios.md](proposals/javascriptcore-on-ios.md) | The engine's size and memory in iOS apps                       |
-| [local-server-dash.md](proposals/local-server-dash.md)         | An integrator with DASH streams and a URL player on Android    |
+| Proposal                                                       | Would decide                                                |
+| -------------------------------------------------------------- | ----------------------------------------------------------- |
+| [javascriptcore-on-ios.md](proposals/javascriptcore-on-ios.md) | The engine's size and memory in iOS apps                    |
+| [local-server-dash.md](proposals/local-server-dash.md)         | An integrator with DASH streams and a URL player on Android |
+| [segment-disk-storage.md](proposals/segment-disk-storage.md)   | An integrator whose viewers watch long VOD streams          |
 
 ## Keeping these current
 
