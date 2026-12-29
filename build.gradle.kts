@@ -69,7 +69,11 @@ subprojects {
 
 // The API reference for the people who use the library, in build/dokka/html: ./gradlew
 // dokkaGenerateHtml. It fails on a public declaration with no comment and on a wrong link.
-dokka { moduleName = "P2P Media Loader Native" }
+dokka {
+    moduleName = "P2P Media Loader Native"
+    // The first page. Its links to GitHub name the tag of the release.
+    dokkaPublications.configureEach { includes.from("config/dokka/index.md") }
+}
 
 dependencies {
     dokka(project(":core"))
