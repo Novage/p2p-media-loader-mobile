@@ -191,7 +191,7 @@ add_ada(ada)
 target_compile_definitions(ada PRIVATE ADA_DEVELOPMENT_CHECKS=0)
 
 if(P2PML_APPLE)
-  add_library(p2pml_engine STATIC ${ENGINE_SOURCES})
+  add_library(p2pml_engine STATIC ${ENGINE_SOURCES} src/peer.c)
   target_include_directories(p2pml_engine PRIVATE src)
   target_link_libraries(p2pml_engine PRIVATE quickjs ada datachannel-static)
   use_our_checks(p2pml_engine)

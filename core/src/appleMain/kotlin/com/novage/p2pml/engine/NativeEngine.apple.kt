@@ -19,6 +19,7 @@ import com.novage.p2pml.cinterop.p2pml_http_data
 import com.novage.p2pml.cinterop.p2pml_http_end
 import com.novage.p2pml.cinterop.p2pml_http_fail
 import com.novage.p2pml.cinterop.p2pml_http_response
+import com.novage.p2pml.cinterop.p2pml_is_own_connection
 import com.novage.p2pml.cinterop.p2pml_player_client
 import com.novage.p2pml.cinterop.p2pml_player_event
 import com.novage.p2pml.cinterop.p2pml_ws_client
@@ -218,6 +219,9 @@ internal actual object NativeEngine {
         current?.takeThrown()?.let { throw it }
         isTaken
     }
+
+    actual fun isOwnConnection(serverPort: Int, clientPort: Int): Boolean =
+        p2pml_is_own_connection(serverPort.convert(), clientPort.convert())
 }
 
 /** What C calls while [NativeEngine.run] runs, on the engine thread. */

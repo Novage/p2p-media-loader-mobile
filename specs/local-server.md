@@ -63,9 +63,10 @@ So the server answers only the app's own player, and refuses every other
 connection or request. How it knows the player is one function of the platform;
 the rest of the server is common code.
 
-**On Android, the process of the connection.** The server looks if the other end
-of the connection is a socket of its own process, and closes the connection if it
-is not.
+**The process of the connection, on each platform.** The server looks if the other
+end of the connection is a socket of its own process. Then it answers. On Android, it
+closes every other connection. On Apple platforms, another connection must show a
+secret (below).
 
 - The check is in C: it looks for a socket of the process that goes from the
   client's port to the server's. Java has no public call for it. It runs once for
@@ -73,12 +74,12 @@ is not.
 - The client's address must be `127.0.0.1`. Another app can connect from
   `127.0.0.2` with a port number that the player has too, and the port alone would
   then name the player's socket.
-- It needs nothing from the player or the app, and the local URL has no secret.
-- The player must run in the process of the engine, as Media3 and other players in
-  an app do.
+- It needs nothing from the player or the app. On Android, the local URL has no secret.
+- On Android, the player must run in the process of the engine, as Media3 and other
+  players in an app do.
 
-**A web page of the app is in the same process.** A `WebView` does its network
-work there, so the check accepts its connections. Three rules keep a page
+**On Android, a web page of the app is in the same process.** A `WebView` does its
+network work there, so the check accepts its connections. Three rules keep a page
 from reading an answer:
 
 - The server removes the `Access-Control-*` headers of the origin's answers. A
@@ -106,12 +107,15 @@ loses it, and neither does one in the query, which every relative URL loses.
 
 The log has a warning for the first connection that each port refuses.
 
-**On iOS and macOS, a secret in the user part of the URL**
+**On Apple platforms, also a secret in the user part of the URL**
 (`http://p2p:<secret>@127.0.0.1:41234/`). On an iPhone, a process of the system opens
-AVPlayer's connections, so the check of the process would refuse the app's own
-player.
+AVPlayer's connections, so the check of the process alone would refuse the app's own
+player. Other players, such as VLC, connect from the process of the app, and some send
+the secret only for the first playlist. So a connection must pass one of the two
+checks, not both.
 
-- The server answers 401 to a request without the secret. AVPlayer then sends it in
+- The server answers 401 to a request without the secret, on a connection of another
+  process. AVPlayer then sends it in
   the `Authorization` header, with this request and all later ones: playlists,
   segments and keys, on each connection.
 - Each port has its own secret, a random UUID, in each of its URLs: also those that
@@ -129,11 +133,12 @@ player.
   does not get the secret. An app that needs this header for its origin gives it in
   `httpRequestSetup`, and not in the options of its `AVURLAsset`.
 - Who has the local URL can use the server. The app does not log it or give it away.
-- A player other than AVPlayer must send the user part of a URL too.
-- macOS has it too, although AVPlayer connects from the process of the app there. So
-  both platforms have the same code, and a Mac tests what an iPhone does.
+- On macOS, AVPlayer connects from the process of the app, so it never needs the secret
+  there. A test of the library turns the check of the process off, and plays with the
+  secret, as an iPhone does.
 
-The rules for web pages are the same there.
+The rules for web pages are the same there, although a `WKWebView` does its network work
+in another process, and must show the secret.
 
 On each platform, a request has at most 64 KB and 100 lines without its body; the server
 closes the connection of a longer one.
@@ -522,6 +527,42 @@ empty bypass list). The engine does not call the adapter then.
 
 `openStream` gives an object, not the URL alone, so that what belongs to a
 stream has a place, and a later addition does not change the call.
+
+### What the server expects of a player
+
+The server works with a player that does these things:
+
+- **It connects from the process of the app,** or it sends the user part of the URL with
+  each request that gets a 401 (Apple platforms, "Who can use the ports").
+- **It follows a redirect** from one local port to another, and resolves the relative
+  URLs of a playlist against the new URL. A redirect to a port that has a secret has it
+  in its URL.
+- **It asks for a playlist with the URL of the master.** It can add parameters that start
+  with `_HLS_`, and write the characters and the order of the query in another way.
+- **It waits for the first byte of a segment** while the core loads it, and plays a
+  segment whose response has no length.
+
+AVPlayer (macOS and iOS 27) does all of them:
+
+- It measures the bandwidth from the headers of a response. With an origin of 10 Mbit/s
+  it measured 7.6 Mbit/s, and with one of 2.4 Mbit/s it measured 2.4 and changed to the
+  lower quality with no stall.
+- It waits 90 s or more for the first byte of a segment without a new request, and loads
+  one segment of each type at a time.
+- It does not request the rest of a segment that breaks off (KNOWN-ISSUES.md).
+- An offset to the live edge that is set during the playback moves it with no seek and
+  no stall.
+- With AirPlay video and the local URL, the iPhone or the Mac loads the segments and
+  passes them to the TV, and P2P works in both directions. With the public URL, the TV
+  loads the stream itself. The position starts near 0 again when AirPlay starts.
+
+VLC 3.0 and ffmpeg 9.0 play through the server too, tested on macOS with a VOD stream that
+has separate audio, and with playlists that redirect to another host. VLC also played a
+live stream, and a seek.
+
+- **VLC** sends the user part of the URL only for the first playlist. So it plays inside
+  the app, as a library, and not as a program of its own.
+- **ffmpeg** sends it with each request, so it plays in both ways.
 
 ### The player adapter
 

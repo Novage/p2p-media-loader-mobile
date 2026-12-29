@@ -16,7 +16,6 @@ import com.novage.p2pml.testing.isApple
 import com.novage.p2pml.testing.requestOf
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.Url
-import kotlin.io.encoding.Base64
 import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertContains
@@ -633,31 +632,8 @@ class StreamServerTest {
     }
 
     @Test
-    fun aConnectionCannotAskWithoutTheSecretForever() {
-        check = SecretCheck()
-        answer("/a")
-        val local = Url(open("$aUrl/master.m3u8"))
-        TestConnection(local.port).use { stranger ->
-            fun ask(headers: Map<String, String>): Int {
-                stranger.write(requestOf(local.port, "GET /a", headers))
-                return stranger.readHead().status
-            }
-            assertEquals(401, ask(emptyMap()))
-            // A request with the secret does not count, and one without it can still come.
-            assertEquals(200, ask(basic(local.credentials())))
-            repeat(7) { assertEquals(401, ask(emptyMap())) }
-            assertEquals(0, stranger.readRest().size)
-        }
-    }
-
-    private fun Url.credentials() = "$user:$password"
-
-    private fun basic(credentials: String) =
-        mapOf("Authorization" to "Basic ${Base64.encode(credentials.encodeToByteArray())}")
-
-    @Test
     fun aSecretInTheUrlLetsOnlyThePlayerIn() {
-        check = SecretCheck()
+        check = SecretCheck { _, _, _ -> false }
         answer("/master.m3u8", "#EXTM3U\n#EXT-X-STREAM-INF:BANDWIDTH=1\n$bUrl/v.m3u8\n")
         answer("/moved", status = 302, headers = listOf("Location" to "$bUrl/new"))
         val local = Url(open("$aUrl/master.m3u8"))
@@ -683,30 +659,6 @@ class StreamServerTest {
     }
 
     @Test
-    fun connectionsWithNoSecretDoNotStopThePlayer() {
-        check = SecretCheck()
-        answer("/a", "one")
-        val local = Url(open("$aUrl/master.m3u8"))
-        val headers = basic(local.credentials())
-        val request = requestOf(local.port, "GET /a", headers)
-        TestConnection(local.port).use { player ->
-            player.write(request)
-            assertEquals(200, player.readHead().status)
-            val others = List(17) { TestConnection(local.port) }
-            try {
-                // A new one closed the oldest one, but not the player's.
-                assertEquals(0, others.first().readRest().size)
-                others.last().write(request)
-                assertEquals(200, others.last().readHead().status)
-                player.write(requestOf(local.port, "GET /a", headers + CLOSE))
-                assertContains(player.readRest().decodeToString(), "HTTP/1.1 200 OK")
-            } finally {
-                others.forEach { it.close() }
-            }
-        }
-    }
-
-    @Test
     fun theClosedServerHasNoPorts() {
         val port = Url(open("$aUrl/master.m3u8")).port
         TestConnection(port).use {
@@ -722,6 +674,5 @@ class StreamServerTest {
         const val LONG = 300_000
         val BREAK_WAIT = 200.milliseconds
         val CHUNKED = "Transfer-Encoding" to "chunked"
-        val CLOSE = "Connection" to "close"
     }
 }

@@ -127,6 +127,24 @@ class LocalServerAppleTest {
     }
 
     @Test
+    fun aConnectionOfThisProcessNeedsNoSecret() {
+        val check = assertNotNull(newPlayerCheck())
+        val server = LocalServer(check, Dispatchers.Default, {}) { _, answer -> answer.send(204) }
+        try {
+            val url = Url(runBlocking { server.localOf("http://a.example") })
+            assertNotNull(url.password)
+            TestConnection(url.port).use {
+                it.write(requestOf(url.port, "GET /"))
+                assertEquals(204, it.readHead().status)
+                // No connection of this process has port 1.
+                assertFalse(check.isOwnConnection(url.port, byteArrayOf(127, 0, 0, 1), 1))
+            }
+        } finally {
+            server.close()
+        }
+    }
+
+    @Test
     fun anOpenPortStaysWhenTheAppReturns() {
         val connections = TestQueue<Unit>()
         val check = PlayerCheck { _, _, _ -> connections.put(Unit) }

@@ -106,10 +106,11 @@ internal class LocalServer(
     }
 
     /**
-     * The client's end of a connection, with the number of its requests that got a 401. Few of them
-     * always fit in the socket's buffer: a client that does not read them cannot hold the server.
+     * The client's end of a connection, of this process ([isOwn]) or of another one, with the
+     * number of its requests that got a 401. Few of them always fit in the socket's buffer: a
+     * client that does not read them cannot hold the server.
      */
-    private class Client(val socket: Socket) {
+    private class Client(val socket: Socket, val isOwn: Boolean) {
         var questions = 0
     }
 
@@ -200,10 +201,11 @@ internal class LocalServer(
                     delay(RETRY_MS)
                     continue
                 }
-            if (isOwn(port.number, socket)) {
-                if (port.authorization != null) port.strangers.add(socket)
+            val client = Client(socket, isOwn(port.number, socket))
+            if (client.isOwn || port.authorization != null) {
+                if (!client.isOwn) port.strangers.add(socket)
                 scope
-                    .launch { serve(port, socket) }
+                    .launch { serve(port, client) }
                     .invokeOnCompletion {
                         port.strangers.remove(socket)
                         socket.close()
@@ -225,12 +227,11 @@ internal class LocalServer(
     }
 
     // The requests of one connection, one after another.
-    private suspend fun serve(port: Port, socket: Socket) {
+    private suspend fun serve(port: Port, client: Client) {
         try {
             coroutineScope {
-                val input = socket.openReadChannel()
-                val output = socket.openWriteChannel()
-                val client = Client(socket)
+                val input = client.socket.openReadChannel()
+                val output = client.socket.openWriteChannel()
                 do {
                     val request = requestFrom(input) ?: break
                     // Ends the request too when the player closes the connection.
@@ -279,7 +280,7 @@ internal class LocalServer(
             return false
         }
         val given = request.headers[HttpHeaders.Authorization]?.toString()
-        if (port.authorization == null || given == port.authorization) {
+        if (client.isOwn || given == port.authorization) {
             port.strangers.remove(client.socket)
             pass(port, request, response)
         } else {

@@ -25,7 +25,7 @@ the rules for the code that calls it.
 | The player bridge for Kotlin             | `core/src/commonMain/…/player/CoreSession.kt`                                              |
 | The public Core and its settings         | `core/src/commonMain/…/core/Core.kt`, `CoreConfig.kt` (see [api.md](api.md))               |
 | The JNI glue, nothing else               | `native/src/jni.c`                                                                         |
-| Who connects to the server, on Android   | `native/src/peer.h`, `native/src/peer.c` (see [local-server.md](local-server.md))          |
+| Who connects to the local server         | `native/src/peer.h`, `native/src/peer.c` (see [local-server.md](local-server.md))          |
 | The engine, as the public Core uses it   | `core/src/commonMain/…/engine/CoreEngine.kt`                                               |
 | The engine for Kotlin                    | `core/src/commonMain/…/engine/JsEngine.kt`                                                 |
 | The C engine's functions for Kotlin      | `…/engine/NativeEngine.kt`: `androidMain` over JNI, `appleMain` over cinterop              |

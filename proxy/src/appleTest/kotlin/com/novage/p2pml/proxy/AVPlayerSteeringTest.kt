@@ -2,6 +2,7 @@
 
 package com.novage.p2pml.proxy
 
+import com.novage.p2pml.core.Core
 import com.novage.p2pml.core.CoreEvent
 import com.novage.p2pml.testing.Exchange
 import com.novage.p2pml.testing.TestServer
@@ -48,7 +49,10 @@ class AVPlayerSteeringTest : AVPlayerTest() {
 
     @Test
     fun aSteeringServerMovesThePlayerWithP2p() {
-        val engine = ProxyP2PEngine(ProxyP2PEngineConfig(testConfig()))
+        // As on an iPhone: on macOS, the connections of AVPlayer are of this process.
+        val check = SecretCheck { _, _, _ -> false }
+        val config = testConfig()
+        val engine = ProxyP2PEngine(ProxyP2PEngineConfig(config), Core(config), check)
         engine.addEventListener(CoreEvent.OnSegmentLoaded) { last = it.segment.url }
         val item = play(engine.openStream("${urls[0]}/master.m3u8", adapter).localUrl)
         // Else the player has the whole stream before it asks the steering server again.

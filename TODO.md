@@ -6,37 +6,6 @@ its entry. A defect, or a gap between the code and a spec, goes in
 
 ## Before v1
 
-### Check AVPlayer with the local server
-
-The design of the local server ([specs/local-server.md](specs/local-server.md))
-expects these things of AVPlayer. On macOS 27 they are tested, with the local
-server and a live stream that has separate audio. On an iPhone with iOS 27 these are
-tested: the redirects, a segment that the core loses in the middle, a VOD stream with
-separate audio, the lower quality with an origin of 1.5 Mbit/s, and AirPlay video.
-
-- **Bandwidth.** It counts from the headers of a response. With an origin of
-  10 Mbit/s it measured 7.6 Mbit/s, and with one of 2.4 Mbit/s it measured 2.4 and
-  changed to the lower quality with no stall.
-- **Redirects.** It follows one from a local port to another, and resolves the
-  relative URLs of a playlist against the new one.
-- **Segments.** It plays a segment whose response has no length, waits 90 s or
-  more for the first byte without a new request, and loads one segment of each
-  type at a time.
-- **A segment that breaks off.** It does not request the rest (KNOWN-ISSUES.md).
-- **URLs.** It asks for a playlist with the URL of the master, and an escaped URL
-  stays as it is.
-- **Live delay.** An offset that is set during the playback moves the player with
-  no seek and no stall.
-- **Content steering.** It changes between the pathways of the master, and to a new
-  host, through the local server.
-- **AirPlay video.** With the local URL, the Mac or the iPhone loads the segments and
-  passes them to the TV, and P2P works in both directions. With the public URL of the
-  origin, the TV loads the stream itself, and the Mac loads almost nothing. The
-  position starts near 0 again when AirPlay starts.
-
-**Not tested on iOS and macOS: a player other than AVPlayer.** It must send the secret in
-the user part of the local URL ("Who can use the ports" in the design).
-
 ### Documentation for the people who use the library
 
 The repository has specs, which explain the design to the people who change the
