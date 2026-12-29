@@ -6,9 +6,6 @@ Google TV, iOS and macOS. The viewers of your app also share with the viewers of
 web page that uses [P2P Media Loader](https://github.com/Novage/p2p-media-loader),
 version 5 or later.
 
-> Version `1.0.0-beta.1` is not published yet. The old Android library is on the
-> [`main`](https://github.com/Novage/p2p-media-loader-native/tree/main) branch.
-
 - **The playback does not depend on peers.** A segment that no peer can give in time
   comes from your server over HTTP.
 - **You keep your player.** The library works with Media3 ExoPlayer, AVPlayer, and

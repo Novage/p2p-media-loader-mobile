@@ -125,8 +125,8 @@ if stream.localUrl == manifestUrl {
 ## FairPlay
 
 Peers share the encrypted segments. The licence comes from your server, as without the
-library: the library does not touch `skd://` URLs. **We have not tested this with a FairPlay
-stream yet:** test yours before you ship it.
+library: the library does not touch `skd://` URLs. **This is not tested with a FairPlay
+stream:** test yours before you ship it.
 
 ## App Store
 

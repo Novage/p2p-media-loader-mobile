@@ -207,5 +207,5 @@ differences:
 | `httpRequestSetup` gives a `Request`                                      | It gives an `HttpRequest`. The library adds the `Range` header itself. |
 | `rtcConfig: RTCConfiguration`                                             | `RtcConfig`, with the ICE servers only                                 |
 | `segmentMemoryStorageLimit`                                               | Its default depends on the memory of the device                        |
-| `customSegmentStorageFactory`, `validateHTTPSegment`, `p2pMaxSegmentSize` | They do not exist yet                                                  |
+| `customSegmentStorageFactory`, `validateHTTPSegment`, `p2pMaxSegmentSize` | Not available                                                          |
 | `HlsJsP2PEngine` and the engines of other players                         | `Media3P2PEngine`, `ProxyP2PEngine`                                    |

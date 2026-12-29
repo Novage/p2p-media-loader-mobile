@@ -89,7 +89,7 @@ A cache in `upstream` (`CacheDataSource`) does not see the segments that have P2
 
 The library shares encrypted segments as they are. The licences and the keys always come
 from your server. Set the DRM configuration of the `MediaItem` as you do without the
-library. **We have not tested this with a DRM stream yet:** test yours before you ship it.
+library. **This is not tested with a DRM stream:** test yours before you ship it.
 
 ## A player that you build
 
