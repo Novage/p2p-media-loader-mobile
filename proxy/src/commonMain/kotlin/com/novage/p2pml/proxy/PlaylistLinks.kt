@@ -23,6 +23,10 @@ internal class PlaylistLinks(private val text: String, private val url: HttpUrl)
     val playlists: List<HttpUrl>
         field = ArrayList<HttpUrl>()
 
+    /** The steering server that a master names: none or one. */
+    val steering: List<HttpUrl>
+        field = ArrayList<HttpUrl>()
+
     init {
         read()
     }
@@ -57,8 +61,15 @@ internal class PlaylistLinks(private val text: String, private val url: HttpUrl)
                 value.startsWith(DEFINE) -> define(value)
                 value.startsWith(STREAM_INF) -> isMaster = true
                 value.startsWith(MEDIA) -> readRendition(value, first)
+                value.startsWith(STEERING) ->
+                    attributesOf(value)["SERVER-URI"]?.let { linkAttribute(it, first, steering) }
                 value.isEmpty() || value.startsWith("#") -> {}
-                else -> link(first until first + value.length, value, isMaster)
+                else ->
+                    link(
+                        first until first + value.length,
+                        value,
+                        playlists.takeIf { isMaster },
+                    )
             }
             start += line.length + 1
         }
@@ -80,16 +91,21 @@ internal class PlaylistLinks(private val text: String, private val url: HttpUrl)
     private fun readRendition(line: String, start: Int) {
         val attributes = attributesOf(line)
         if (attributes["TYPE"]?.text() !in SHARED_TYPES) return
-        val uri = attributes["URI"] ?: return
+        attributes["URI"]?.let { linkAttribute(it, start, playlists) }
+    }
+
+    // The [uri] of a tag that starts at [start].
+    private fun linkAttribute(uri: MatchResult, start: Int, found: MutableList<HttpUrl>) {
         val written = uri.text()
         // Without the quotes, which are after the name.
         val first = start + uri.range.first + uri.value.lastIndexOf(written)
-        link(first until first + written.length, written, isPlaylist = true)
+        link(first until first + written.length, written, found)
     }
 
-    private fun link(range: IntRange, written: String, isPlaylist: Boolean) {
+    // Adds the whole URL to [found], when the server must know its requests.
+    private fun link(range: IntRange, written: String, found: MutableList<HttpUrl>?) {
         val uri = withValues(written)
-        if (isPlaylist) resolve(withValues(uri, queryVariables), url)?.let { playlists += it }
+        found?.let { urls -> resolve(withValues(uri, queryVariables), url)?.let { urls += it } }
         // As the playlist writes it, not as resolved.
         val absolute = absoluteUrlOf(uri, url) ?: return
         // With a variable that only the player knows in its place, there is no origin yet.
@@ -103,6 +119,7 @@ internal class PlaylistLinks(private val text: String, private val url: HttpUrl)
         const val DEFINE = "#EXT-X-DEFINE:"
         const val STREAM_INF = "#EXT-X-STREAM-INF"
         const val MEDIA = "#EXT-X-MEDIA:"
+        const val STEERING = "#EXT-X-CONTENT-STEERING:"
         val SHARED_TYPES = setOf("AUDIO", "VIDEO")
 
         val ATTRIBUTE = Regex("([A-Z0-9-]+)=(\"[^\"]*\"|[^,]*)")

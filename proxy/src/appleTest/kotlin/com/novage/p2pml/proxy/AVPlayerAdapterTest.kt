@@ -11,24 +11,18 @@ import com.novage.p2pml.testing.TestServer
 import io.ktor.http.Url
 import kotlin.math.abs
 import kotlin.test.AfterTest
-import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotEquals
-import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
-import kotlin.time.Duration
-import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
 import kotlin.time.TimeSource
 import kotlinx.cinterop.ExperimentalForeignApi
 import kotlinx.coroutines.delay
-import platform.AVFoundation.AVPlayer
 import platform.AVFoundation.AVPlayerItem
 import platform.AVFoundation.AVPlayerItemStatusReadyToPlay
 import platform.AVFoundation.configuredTimeOffsetFromLive
 import platform.AVFoundation.currentTime
-import platform.AVFoundation.muted
 import platform.AVFoundation.pause
 import platform.AVFoundation.play
 import platform.AVFoundation.preferredForwardBufferDuration
@@ -36,26 +30,18 @@ import platform.AVFoundation.recommendedTimeOffsetFromLive
 import platform.AVFoundation.replaceCurrentItemWithPlayerItem
 import platform.CoreMedia.CMTimeGetSeconds
 import platform.CoreMedia.CMTimeMakeWithSeconds
-import platform.Foundation.NSDate
-import platform.Foundation.NSRunLoop
 import platform.Foundation.NSThread
-import platform.Foundation.NSURL
-import platform.Foundation.dateWithTimeIntervalSinceNow
-import platform.Foundation.runUntilDate
 
-// A real AVPlayer, which plays silence. The test runs on the main thread, as an app's player does.
-class AVPlayerAdapterTest {
+class AVPlayerAdapterTest : AVPlayerTest() {
     private val origin = TestServer { answer() }
     private val base = "http://127.0.0.1:${origin.port}"
-    private val player = AVPlayer().apply { muted = true }
-    private val adapter = AVPlayerAdapter(player)
     private val started = TimeSource.Monotonic.markNow()
 
     private suspend fun Exchange.answer() {
         val path = request.path
         val live = (started.elapsedNow().inWholeSeconds / SEGMENT).toInt()
         when {
-            path == "/vod.m3u8" -> respond(playlist(0 until COUNT) + "#EXT-X-ENDLIST\n")
+            path == "/vod.m3u8" -> respond(playlist(0 until COUNT) + END)
             path.endsWith("/live.m3u8") -> respond(playlist(live until live + COUNT))
             path.endsWith(".aac") -> {
                 if (path.startsWith("/far/")) delay(500)
@@ -65,40 +51,9 @@ class AVPlayerAdapterTest {
         }
     }
 
-    // So that a test can have a short limit.
-    @BeforeTest
-    fun warmUp() {
-        if (isWarm) return
-        isWarm = true
-        val first = AVPlayer(item("$base/vod.m3u8")).apply { muted = true }
-        first.play()
-        waitUntil("the first playback", FIRST_LIMIT) { CMTimeGetSeconds(first.currentTime()) > 0 }
-        first.pause()
-    }
-
     @AfterTest
-    fun close() {
-        player.pause()
-        player.replaceCurrentItemWithPlayerItem(null)
+    fun closeOrigin() {
         origin.close()
-    }
-
-    private fun item(url: String) = AVPlayerItem(assertNotNull(NSURL.URLWithString(url)))
-
-    private fun play(url: String): AVPlayerItem {
-        val item = item(url)
-        player.replaceCurrentItemWithPlayerItem(item)
-        player.play()
-        return item
-    }
-
-    // The player works on the main thread's loop.
-    private fun waitUntil(what: String, limit: Duration = LIMIT, condition: () -> Boolean) {
-        val start = TimeSource.Monotonic.markNow()
-        while (!condition()) {
-            assertTrue(start.elapsedNow() < limit, "$what: ${adapter.playbackState()}")
-            NSRunLoop.mainRunLoop.runUntilDate(NSDate.dateWithTimeIntervalSinceNow(STEP))
-        }
     }
 
     private val AVPlayerItem.offset
@@ -226,37 +181,7 @@ class AVPlayerAdapterTest {
     private fun delay(seconds: Double) = LiveDelay(seconds, 4.0, seconds - 4, seconds * 2)
 
     private companion object {
-        const val SEGMENT = 4 // Seconds.
-        // The first playback in a simulator that has just started can block for more than a minute.
-        val FIRST_LIMIT = 3.minutes
-        // Less than the 24 s that a player waits which gets its delay while it joins.
-        val LIMIT = 20.seconds
-        var isWarm = false
         const val COUNT = 10
-        const val STEP = 0.02
         const val NEAR = 0.01
-        const val FRAMES = SEGMENT * 32_000 / 1024 // A frame has 1024 samples, at 32 kHz.
-
-        fun playlist(numbers: IntRange) = buildString {
-            append("#EXTM3U\n#EXT-X-VERSION:3\n#EXT-X-TARGETDURATION:$SEGMENT\n")
-            append("#EXT-X-MEDIA-SEQUENCE:${numbers.first}\n")
-            for (number in numbers) append("#EXTINF:$SEGMENT,\n$number.aac\n")
-        }
-
-        fun bytes(hex: String) = hex.hexToByteArray()
-
-        // A segment of AAC with its time in an ID3 tag, as HLS packs audio.
-        fun silence(number: Int): ByteArray {
-            val owner = "com.apple.streaming.transportStreamTimestamp".encodeToByteArray() + 0
-            val time = (number * SEGMENT * 90_000L).toHexString()
-            val size = owner.size + Long.SIZE_BYTES
-            val frame = "PRIV".encodeToByteArray() + bytes("000000") + size.toByte() + bytes("0000")
-            val id3 = "ID3".encodeToByteArray() + bytes("040000000000") + (size + 10).toByte()
-            // ADTS: AAC-LC, 32 kHz, two channels, 16 bytes with this header of 7.
-            val aac = bytes("fff15480021ffc" + "210049900219002380")
-            var segment = id3 + frame + owner + bytes(time)
-            repeat(FRAMES) { segment += aac }
-            return segment
-        }
     }
 }

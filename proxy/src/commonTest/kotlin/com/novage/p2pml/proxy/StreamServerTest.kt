@@ -239,6 +239,88 @@ class StreamServerTest {
         assertEquals("$port/2.ts", get("$port/1.ts")["Location"])
     }
 
+    // Opens a stream whose steering server answers with [manifest], and gives the local URLs of its
+    // variant and of that server.
+    private fun openSteered(manifest: String): Pair<String, String> {
+        answer(
+            "/master.m3u8",
+            "#EXTM3U\n#EXT-X-CONTENT-STEERING:SERVER-URI=\"$bUrl/steer?s=1\",PATHWAY-ID=\"A\"\n" +
+                "#EXT-X-STREAM-INF:BANDWIDTH=1,PATHWAY-ID=\"A\"\n$aUrl/v.m3u8?token=0&q=1\n",
+        )
+        answer("/steer", manifest, headers = listOf("Cache-Control" to "max-age=60"))
+        answer("/v.m3u8", PLAYLIST)
+        val lines = get(open("$aUrl/master.m3u8")).text.lines()
+        playlists.all()
+        return lines[3] to lines[1].substringAfter('"').substringBefore('"')
+    }
+
+    private fun clone(replacement: String, id: String = "C", base: String = "A") =
+        """{"BASE-ID":"$base","ID":"$id","URI-REPLACEMENT":{$replacement}}"""
+
+    private fun manifest(vararg clones: String) =
+        """{"VERSION":1,"PATHWAY-CLONES":[${clones.joinToString()}],"PATHWAY-PRIORITY":["C","A"]}"""
+
+    @Test
+    fun aSteeringServerLeadsThePlayerToANewHost() {
+        val host = "\"HOST\":\"127.0.0.1:${b.port}\""
+        val (variant, steer) =
+            openSteered(manifest(clone("""$host,"PARAMS":{"token":"1&2","a":"é"}""")))
+        assertTrue(!steer.startsWith(bUrl) && steer.endsWith("/steer?s=1"), steer)
+        val given = get("$steer&_HLS_pathway=A")
+        assertEquals("no-store", given["Cache-Control"])
+        assertEquals(manifest(clone(""""PARAMS":{"p2pml-pathway":"C"}""")), given.text)
+        assertEquals("/steer?s=1&_HLS_pathway=A", b.requests.single().target)
+
+        // The player puts the parameter in the URL that it has: the old server gets no request.
+        val moved = get("$variant&p2pml-pathway=C&_HLS_msn=5")
+        assertEquals(302, moved.status)
+        val target = assertNotNull(moved["Location"])
+        val query = "?q=1&_HLS_msn=5&a=%C3%A9&token=1%262"
+        assertEquals(steer.substringBefore("/steer") + "/v.m3u8$query", target)
+        assertEquals(PLAYLIST, get(target).text)
+        assertEquals("/v.m3u8$query", b.requests.last().target)
+        assertEquals(listOf("/master.m3u8"), a.requests.map { it.path })
+        // As the same playlist of the core, from another place.
+        assertEquals(
+            listOf<List<String?>>(
+                listOf(
+                    "$bUrl/v.m3u8?q=1&a=%C3%A9&token=1%262",
+                    "$aUrl/v.m3u8?token=0&q=1",
+                    PLAYLIST,
+                )
+            ),
+            playlists.all(),
+        )
+    }
+
+    @Test
+    fun aSteeringServerCanNameItsNextUrl() {
+        val (_, steer) = openSteered("""{"VERSION":1,"RELOAD-URI":"$aUrl/next"}""")
+        answer("/next", status = 302, headers = listOf("Location" to "/last"))
+        answer("/last", """{"RELOAD-URI":"steer"}""")
+        val next = get(steer).text.substringAfter("RELOAD-URI\":\"").substringBefore('"')
+        assertTrue(!next.startsWith(aUrl) && next.endsWith("/next"), next)
+        val last = assertNotNull(get(next)["Location"])
+        // Known as its answer: another one keeps its headers.
+        assertEquals("no-store", get(last)["Cache-Control"])
+        assertEquals("""{"RELOAD-URI":"steer"}""", get(last).text)
+    }
+
+    @Test
+    fun whatIsNotASteeringManifestPassesAsItIs() {
+        for (text in listOf("<html>", "[1]", """{"PATHWAY-CLONES":[1,{"ID":2},{}],"X":null}""")) {
+            assertEquals(text, get(openSteered(text).second).text)
+            server?.close()
+        }
+        val (_, steer) = openSteered("")
+        answer("/steer", "gone", status = 410, headers = listOf("Retry-After" to "9"))
+        val gone = get(steer)
+        assertEquals(
+            listOf("410", "gone", "9"),
+            listOf("${gone.status}", gone.text, gone["Retry-After"]),
+        )
+    }
+
     @Test
     fun theAppSetsUpEachRequest() {
         val contexts = TestQueue<HttpRequestSetupContext>()

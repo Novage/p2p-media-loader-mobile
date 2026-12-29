@@ -27,13 +27,12 @@ separate audio, the lower quality with an origin of 1.5 Mbit/s, and AirPlay vide
   stays as it is.
 - **Live delay.** An offset that is set during the playback moves the player with
   no seek and no stall.
+- **Content steering.** It changes between the pathways of the master, and to a new
+  host, through the local server.
 - **AirPlay video.** With the local URL, the Mac or the iPhone loads the segments and
   passes them to the TV, and P2P works in both directions. With the public URL of the
   origin, the TV loads the stream itself, and the Mac loads almost nothing. The
   position starts near 0 again when AirPlay starts.
-
-**Not tested on any platform: content steering.** What AVPlayer does when a
-steering server names a new host.
 
 **Not tested on iOS and macOS: a player other than AVPlayer.** It must send the secret in
 the user part of the local URL ("Who can use the ports" in the design).

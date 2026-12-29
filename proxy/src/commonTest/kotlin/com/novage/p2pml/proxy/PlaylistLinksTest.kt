@@ -49,13 +49,23 @@ class PlaylistLinksTest {
             ),
             links.playlists.map { it.toString() },
         )
+        assertEquals("https://b.example/steering", links.steering.single().toString())
         assertEquals(setOf("https://b.example"), links.origins)
         assertEquals(
             text
                 .replace("https://b.example/audio", "http://127.0.0.1:2/audio")
+                .replace("https://b.example/steering", "http://127.0.0.1:2/steering")
                 .replace("//B.example:443/hd", "http://127.0.0.1:2/hd"),
             links.rewrite(ports::getValue),
         )
+    }
+
+    @Test
+    fun aRelativeSteeringServerStaysAsItIs() {
+        val text = "#EXTM3U\n#EXT-X-CONTENT-STEERING:SERVER-URI=\"/steer?a=1\",PATHWAY-ID=\"A\"\n"
+        val links = PlaylistLinks(text, url)
+        assertEquals("https://cdn.example/steer?a=1", links.steering.single().toString())
+        assertEquals(text, links.rewrite(ports::getValue))
     }
 
     @Test

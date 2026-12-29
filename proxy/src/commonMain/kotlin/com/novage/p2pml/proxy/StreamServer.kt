@@ -44,6 +44,7 @@ internal class StreamServer(
     warn: (String) -> Unit,
 ) : AutoCloseable {
     private val playlists = Playlists(manifestUrl)
+    private val steering = Steering()
     private val server = LocalServer(check, dispatcher, warn, ::answer)
 
     /** Opens the first port, and gives the URL for the player. */
@@ -57,7 +58,15 @@ internal class StreamServer(
 
     private suspend fun answer(request: LocalRequest, response: LocalResponse) {
         val playlist = playlists.requestOf(request.url)
+        val steered = steering.targetOf(request.url)
         when {
+            steered != null -> lead(request, playlist, steered, response)
+            steering.isServer(request.url) ->
+                origin.load(request, WHOLE_BODY) { url, answer ->
+                    if (!redirect(request, playlist = null, url, answer, response)) {
+                        answerSteering(request, answer, response)
+                    }
+                }
             playlist != null ->
                 origin.load(request, WHOLE_BODY) { url, answer ->
                     if (!redirect(request, playlist, url, answer, response)) {
@@ -98,6 +107,23 @@ internal class StreamServer(
         }
     }
 
+    private suspend fun answerSteering(
+        request: LocalRequest,
+        answer: HttpResponse,
+        response: LocalResponse,
+    ) {
+        val channel = answer.bodyAsChannel()
+        if (request.method == HttpMethod.Head) {
+            response.pass(answer, channel)
+            return
+        }
+        val bytes = channel.toByteArray()
+        answer.checkWhole(bytes.size.toLong())
+        val text = steering.manifestForPlayer(bytes.decodeToString(), request.url, ::localOf)
+        val headers = answer.headersForPlayer(CACHE) + NO_STORE
+        response.send(answer.status.value, headers, text?.encodeToByteArray() ?: bytes)
+    }
+
     // The bytes are still in the channel after it. A shorter body is in it whole.
     private suspend fun ByteReadChannel.start(): String {
         val bytes = peek(PLAYLIST_START) ?: peek(availableForRead)
@@ -112,6 +138,7 @@ internal class StreamServer(
     ): ByteArray {
         val links = PlaylistLinks(text, request.url)
         playlists.add(links.playlists)
+        links.steering.forEach(steering::add)
         // Before the player has it: its next request can be for a segment that the playlist names.
         core.takePlaylist(
             request.url.withoutPlayerParameters().toString(),
@@ -134,17 +161,29 @@ internal class StreamServer(
         if (answer.status !in REDIRECTS || location == null) return false
         // Not from the player's URL: httpRequestSetup can send the request to another host.
         val target = httpUrlOf(url)?.let { redirectTarget(location, it) }
-        if (target != null && playlist != null) {
-            playlists.redirected(request.url, playlist, target)
+        if (target == null) {
+            // Without a local URL for it, the player does what it can.
+            response.sendRedirect(location)
+        } else {
+            if (steering.isServer(request.url)) steering.add(target)
+            lead(request, playlist, target, response)
         }
-        // Without a local URL for it, the player does what it can.
-        val local = target?.let { localOf(it) } ?: location
-        response.send(
-            HttpStatusCode.Found.value,
-            listOf(HttpHeaders.Location to local, NO_STORE),
-        )
         return true
     }
+
+    // Leads the player to the local URL of [target], with a note for a [playlist].
+    private suspend fun lead(
+        request: LocalRequest,
+        playlist: Playlists.Request?,
+        target: HttpUrl,
+        response: LocalResponse,
+    ) {
+        if (playlist != null) playlists.redirected(request.url, playlist, target)
+        response.sendRedirect(localOf(target))
+    }
+
+    private suspend fun LocalResponse.sendRedirect(location: String) =
+        send(HttpStatusCode.Found.value, listOf(HttpHeaders.Location to location, NO_STORE))
 
     private companion object {
         // There can be blank lines before "#EXTM3U".

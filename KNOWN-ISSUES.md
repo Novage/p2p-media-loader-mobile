@@ -118,12 +118,13 @@ that describes the behaviour, not here.
   app gives the cookies that it knows with `httpRequestSetup`. A player that
   keeps cookies itself can play such a stream without the library. Ktor has a
   cookie storage for Android and iOS, if an integrator needs it.
-- **Content steering to a new host can fail through the local server.** A
-  steering server can name a host that the master does not have (a pathway
-  clone). HLS.js then changes only the host name of the URL that it has: a
-  local URL keeps `http` and the local port, and the request to the new host
-  fails. What AVPlayer does is not known. Steering between the pathways that the
-  master lists is not affected (specs/local-server.md, "Content steering").
+- **A steering server that gives whole URLs costs P2P.** A new pathway of a steering
+  server can have a whole URL for each variant (`PER-VARIANT-URIS`). The local server
+  does not change such a pathway, so the player plays it with no P2P. With a new host
+  only (`HOST`), it has P2P. When it has whole URLs for the variants, and only a host
+  for the audio, its audio does not load. Not fixed: the server would have to know the
+  stable IDs of the variants, to tell the core which one a URL is
+  (specs/local-server.md, "Content steering").
 - **The local server gives no P2P for a host in an unusual form.** A manifest that
   names a host with letters that are not ASCII (`bücher.example`), or an IPv6
   address that is not in its short form, plays with no P2P: the core writes such a

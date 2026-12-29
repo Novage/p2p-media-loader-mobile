@@ -158,7 +158,8 @@ before the response comes. There are two kinds:
    ("What the server rewrites"), and keeps their URLs, relative ones too, until
    the stream closes.
 
-Only these go to the core, and only in these does the server rewrite URLs. The
+Only these go to the core. The server rewrites URLs only in these, and in a steering
+manifest ("Content steering"). The
 response must also start with `#EXTM3U`, as the core needs it. When it does not,
 as an MPD or an error page, the server passes it on as it is.
 
@@ -169,7 +170,8 @@ So the core does not get:
   own, whose streams would get the same IDs as those of the stream (`main0`). The
   web library's HLS.js adapter keeps them from the core for the same reason;
 - **subtitle and I-frame playlists,** which the core has no use for;
-- **a playlist that a steering server names** and the master does not.
+- **a playlist that a steering server names with a whole URL** and the master does
+  not ("Content steering").
 
 They play with no P2P. If the server looked only at the content, it could not
 tell the playlist of an ad from one of the stream, and it would have to check
@@ -206,6 +208,7 @@ else in it, such as the segments' numbers and times, only the core reads.
 | ------------------ | -------------------------------------------------------- | ------------------------------------------- |
 | HLS master         | The URI line after `EXT-X-STREAM-INF`                    | The playlist of a variant                   |
 | HLS master         | `URI` of `EXT-X-MEDIA` with `TYPE=AUDIO` or `TYPE=VIDEO` | The playlist of an audio or video rendition |
+| HLS master         | `SERVER-URI` of `EXT-X-CONTENT-STEERING`                 | The steering server ("Content steering")    |
 | HLS media playlist | The URI line of a segment                                | A segment                                   |
 
 The list is what the core shares, and the manifests that lead to it. An audio
@@ -241,12 +244,45 @@ knows its origin.
 
 ### Content steering
 
-The server leaves the `EXT-X-CONTENT-STEERING` tag as it is, as the web
-library's integrations do. The variants of each pathway in the master are
-rewritten as all others, so a change between them keeps P2P. A steering server
-can also name a new host, which no manifest has. The server does not support
-this: the player can put the host in a local URL, whose scheme and port are not
-those of the new host, and the request then fails.
+A stream can have the same video on more than one CDN, each one a pathway. A
+steering server tells the player which pathway to use, also during the playback.
+
+**Between the pathways that the master lists,** the server has nothing to do. The
+variants of each pathway are rewritten as all others, so a change keeps P2P.
+
+**A steering server can also make a new pathway from another one,** on a host that no
+manifest has (`PATHWAY-CLONES`). The player takes the URLs of the other pathway, and
+puts the new host in them. These URLs are local: they keep the scheme `http` and the
+local port, where the new host has no server. So the server changes the steering
+manifest:
+
+1. The URL of the steering server in the master is rewritten, and its requests come to
+   the server. The server knows them by this URL, and by a `RELOAD-URI` of a steering
+   manifest, which it rewrites too.
+2. In each new pathway, the server takes out `HOST` and `PARAMS`, and keeps them. It
+   gives one parameter in their place, `p2pml-pathway`, with the ID of the pathway. The
+   player then asks the port of the other pathway, with this parameter.
+3. The server answers such a request with a redirect to the port of the new host, with
+   the parameters of the pathway. It does this before it asks any origin, because the
+   steering server can move the viewers from an origin that fails.
+
+The rest is as for every redirect of a playlist ("Redirects"): the core gets the
+playlist with the URL of the master as its first URL. So the viewers on the new host
+stay in the swarm of the pathway that it was made from.
+
+- **Only a pathway that the steering server of this stream made** leads to a redirect.
+  If the request itself could name the host, a web page in the app could lead the
+  server to a host of its own, with the headers that the app gives for the origin.
+- **A pathway of a new pathway** has the host and the parameters of that one, where it
+  has none itself: the parameter in the URL names only the last one.
+- **The new host has the scheme and the port of the old one,** as the player would keep
+  them.
+- **A pathway with whole URLs** (`PER-VARIANT-URIS`, `PER-RENDITION-URIS`) stays as it
+  is, and so does one that is made from it. The player goes to these URLs directly, with
+  no P2P. With the server's parameter in them, a CDN can refuse a signed URL.
+- **What the server cannot read** goes to the player as it is.
+
+`httpRequestSetup` gets the requests for the steering server too.
 
 ### The response
 
@@ -602,7 +638,7 @@ writes a token header or signs a URL in one place.
 - **What it gives:** its headers replace the player's of the same name. Its
   URL is for the request only: the core keeps the URL that the manifest has,
   so a signed URL does not change the segment identity.
-- **A redirect can lead to another host.** The server calls the function for the
+- **A redirect or a steering server can lead to another host.** The server calls the function for the
   new URL too. A function that adds a token to every request gives it to that
   host, so the app checks the host of `segmentUrl` first.
 

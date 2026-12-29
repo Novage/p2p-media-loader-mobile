@@ -101,12 +101,15 @@ internal fun HttpUrl.parameter(name: String): String? {
     }
 }
 
-/** This URL of a playlist without the parameters that a player adds; the others as written. */
+/**
+ * This URL of a playlist without the parameters that a player adds, also for the server; the others
+ * as written.
+ */
 internal fun HttpUrl.withoutPlayerParameters(): HttpUrl {
     val parameters = target.substringAfter('?', "").split('&')
     val kept = parameters.filterNot {
         val name = it.substringBefore('=')
-        name.startsWith("_HLS_") || name == "CMCD"
+        name.startsWith("_HLS_") || name == "CMCD" || name == Steering.PATHWAY
     }
     if (kept.size == parameters.size) return this
     val query = if (kept.isEmpty()) "" else kept.joinToString("&", prefix = "?")
