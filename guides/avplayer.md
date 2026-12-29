@@ -20,6 +20,14 @@ The [main page](../README.md) has the installation and a complete example. The n
 | `NSLocalNetworkUsageDescription`                     | iOS and macOS ask the user before the first connection to a peer on the same network, and show this text. When the user refuses, other peers still work. |
 | `UIBackgroundModes` with `audio`                     | Only for playback with the screen locked or in the background: [Background](background.md).                                                              |
 
+### A macOS app in the App Sandbox
+
+Xcode puts a new macOS app in the App Sandbox. Under "Signing & Capabilities" > "App
+Sandbox", select "Incoming Connections (Server)" and "Outgoing Connections (Client)". Without
+the first one, the local server cannot start, and the stream plays without P2P.
+
+### Your own server
+
 When your own server uses `http`, allow its host too. `NSAllowsArbitraryLoadsForMedia` is
 not enough, because the library loads the stream, and not AVPlayer.
 
@@ -40,7 +48,7 @@ player.replaceCurrentItem(with: AVPlayerItem(url: URL(string: stream.localUrl)!)
   contains a secret that keeps other apps out. An error of AVPlayer can have this URL in
   its text.
 - **When P2P is not possible,** `localUrl` is the URL that you gave. The stream then plays
-  without P2P, and your code does not change.
+  without P2P. For a stream that needs a token, read [Tokens and headers](#tokens-and-headers).
 
 ## Settings
 
@@ -49,7 +57,7 @@ A setting that you do not set is `nil`, and the library uses its default. A numb
 
 ```swift
 let config = CoreConfig()
-config.swarmId = "movie-42"
+config.announceTrackers = ["wss://tracker.example.com"]
 config.p2pMaxPeers = 30
 config.isP2PUploadDisabled = KotlinBoolean(bool: isOnCellular)
 let engine = try ProxyP2PEngine(config: ProxyP2PEngineConfig(core: config))
@@ -101,10 +109,29 @@ Give your headers to the library with `httpRequestSetup`, and not to AVPlayer:
 [Settings](settings.md#tokens-and-headers). The library does not send an `Authorization`
 header or a cookie of AVPlayer to your server.
 
+**This does not work when P2P is not possible,** such as in a network with a proxy that takes
+also the requests to `127.0.0.1`. Then `localUrl` is your own URL, and AVPlayer loads the
+stream itself. For this case, use a signed URL, or compare the two and give the headers to
+AVPlayer:
+
+```swift
+let stream = try engine.openStream(
+    manifestUrl: manifestUrl, adapter: AVPlayerAdapter(player: player))
+if stream.localUrl == manifestUrl {
+    // The server of the library does not run: AVPlayer needs the token itself.
+}
+```
+
 ## FairPlay
 
 Peers share the encrypted segments. The licence comes from your server, as without the
-library: the library does not touch `skd://` URLs.
+library: the library does not touch `skd://` URLs. **We have not tested this with a FairPlay
+stream yet:** test yours before you ship it.
+
+## App Store
+
+The App Store asks if your app has encryption that is not a part of the system. The library
+has: it encrypts the connections to peers with its own copy of Mbed TLS.
 
 ## Apple TV
 

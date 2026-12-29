@@ -17,7 +17,9 @@ Do these checks in this order.
    common.
 5. **Do peers connect?** Listen to `OnPeerConnect` and `OnPeerConnectError`. Some networks
    do not let two devices connect, such as mobile networks and offices. Try both devices on
-   the same Wi-Fi. For difficult networks, add a TURN server to `rtcConfig`. An Android
+   the same Wi-Fi. For difficult networks, add a TURN server to `rtcConfig`. It
+   must work over UDP: the library leaves out `turns:` and `transport=tcp`. Your list replaces
+   the default STUN servers. An Android
    emulator is behind a network of its own: use a real device.
 6. **Is the segment known?** Many events `OnSegmentRegistryMiss` mean that the player
    requests other URLs than the manifest has. The [known issues](../KNOWN-ISSUES.md) name the

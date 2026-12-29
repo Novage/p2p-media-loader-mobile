@@ -104,13 +104,13 @@ public open class DynamicStreamConfig {
 
     /**
      * How long an HTTP download can stand still after the headers of the response, in milliseconds.
-     * Then it fails. Default: 3000.
+     * Then it fails. Default: 3000. A value above 30000 counts as 30000.
      */
     public var httpNotReceivingBytesTimeoutMs: Long? = null
 
     /**
      * How long an HTTP request waits for the headers of the response, in milliseconds. Then it
-     * fails. Default: 10000.
+     * fails. Default: 10000. A value above 30000 counts as 30000.
      */
     public var httpFirstByteTimeoutMs: Long? = null
 
@@ -119,7 +119,8 @@ public open class DynamicStreamConfig {
      * the player, the first try included. Default: 3.
      *
      * A segment that the player requests gets one HTTP try, and the player tries again by its own
-     * rules. 0 stops HTTP in the core: then a segment comes only from peers, or fails.
+     * rules. 0 stops HTTP in the core: then a segment comes only from peers. With no peer, the
+     * player waits for it.
      */
     public var httpErrorRetries: Int? = null
 
@@ -201,7 +202,8 @@ public open class DynamicStreamConfig {
     /**
      * Checks each segment that came from a peer, such as with a hash. Default: none.
      *
-     * A later change can replace the function, but cannot remove it.
+     * A later change can replace the function, but cannot remove it. It applies to the peers that
+     * connect after it.
      */
     public var validateP2PSegment: P2PSegmentValidator? = null
 }
@@ -227,6 +229,10 @@ public open class StreamConfig : DynamicStreamConfig() {
      * Set it when viewers of one content have different URLs, such as another host or a token in
      * the path. Use an ID that is the same for each viewer and belongs to this content only, such
      * as the ID in your database. Two contents with one name mix their segments.
+     *
+     * **When only the query says which content it is,** such as `live.m3u8?id=5`, the default is
+     * the same for all of them. Set a name, or read this value of the query from
+     * [SwarmIdContext.requestedUrl] in [swarmIdFunction].
      *
      * One text names every stream that the engine plays. For more than one content, use
      * [swarmIdFunction] in its place.

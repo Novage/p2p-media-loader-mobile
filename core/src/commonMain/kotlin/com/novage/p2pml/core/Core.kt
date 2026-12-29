@@ -202,8 +202,9 @@ internal constructor(
         session.query("stream", listOf(runtimeId))?.let { jsonObjectOf(it).toStream() }
 
     /**
-     * Whether a manifest listed the segment [url]. Give [byteRange] when the segment is a part of a
-     * file. To decide who loads a segment, use [isSegmentLoadable].
+     * Whether a manifest listed the segment [url], and it can use P2P (see
+     * [StreamConfig.segmentFilter]). Give [byteRange] when the segment is a part of a file. To
+     * decide who loads a segment, use [isSegmentLoadable].
      *
      * @throws IllegalStateException on the thread of the core: see [Core].
      */
@@ -288,19 +289,6 @@ internal constructor(
         session.query("loadable", listOf(url, byteRange?.text())) == "true"
 
     /**
-     * Loads segment [url], with its [byteRange] if it has one, through the core. Ask
-     * [isSegmentLoadable] first. The core keeps one load for each stream type: a new load of the
-     * same type aborts the open one. A cancel of the caller's coroutine aborts the load.
-     *
-     * @throws CoreRequestError when the load fails or is aborted.
-     */
-    @JvmOverloads
-    @Throws(
-        CoreRequestError::class,
-        IllegalStateException::class,
-        CancellationException::class,
-    )
-    /**
      * Loads the segment [url] from a peer or over HTTP. Ask [isSegmentLoadable] first. Give
      * [byteRange] when the segment is a part of a file.
      *
@@ -312,6 +300,12 @@ internal constructor(
      *   without the core.
      * @throws IllegalStateException on the thread of the core: see [Core].
      */
+    @JvmOverloads
+    @Throws(
+        CoreRequestError::class,
+        IllegalStateException::class,
+        CancellationException::class,
+    )
     public suspend fun loadSegment(url: String, byteRange: ByteRange? = null): SegmentResponse {
         val answer =
             session.call(

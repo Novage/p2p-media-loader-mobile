@@ -34,7 +34,9 @@ Viewers share segments when these are the same:
 
 1. **The name of the content.** By default, it is the URL of the playlist or the MPD that
    your app plays, without the part after `?`. A token in the query thus makes no
-   difference. A token in the path, or another host for each region, does.
+   difference. A token in the path, or another host for each region, does. **When only the
+   query says which video it is** (`live?id=5` and `live?id=6`), the name is the same for all:
+   set it yourself.
 2. **The stream:** the video quality, or the audio track.
 3. **A tracker.**
 
@@ -42,13 +44,24 @@ When the URLs of your viewers differ, set the name yourself, in the app and in t
 page. Use an ID that belongs to this content only: with one name for two contents, viewers
 get segments of the wrong video.
 
-- `swarmId` is one name for all that the engine plays.
+- `swarmId` is one name for all that the engine plays. Use it only when an engine plays one
+  content: with two, their segments mix.
 - `swarmIdFunction` gives a name for each content, for an engine that plays more than one.
 
 ```kotlin
 val config = CoreConfig().apply {
     // https://example.com/<token>/movies/42/master.m3u8 -> movies/42/master.m3u8
     swarmIdFunction = SwarmIdFunction { it.manifestUrl.substringAfter("example.com/").substringAfter("/") }
+}
+```
+
+When the query says which video it is, read this value, and no other, from `requestedUrl`:
+`manifestUrl` has no query.
+
+```kotlin
+val config = CoreConfig().apply {
+    // https://example.com/live.m3u8?id=5&token=abc -> channel 5
+    swarmIdFunction = SwarmIdFunction { "channel " + Uri.parse(it.requestedUrl).getQueryParameter("id") }
 }
 ```
 
@@ -75,7 +88,7 @@ val config = CoreConfig().apply { httpRequestSetup = TokenSetup(tokens) }
 ```
 
 ```swift
-final class TokenSetup: HttpRequestSetup, @unchecked Sendable {
+nonisolated final class TokenSetup: HttpRequestSetup, @unchecked Sendable {
     private let tokens: TokenStore
 
     init(tokens: TokenStore) {
@@ -91,13 +104,20 @@ final class TokenSetup: HttpRequestSetup, @unchecked Sendable {
 }
 ```
 
+- **In Swift, write `nonisolated`** at a class for the settings, such as an
+  `HttpRequestSetup`, a `SwarmIdFunction` or a `SegmentFilter`. The library calls it on threads
+  of its own. In a project whose default is the main actor, the app crashes at the first call
+  without it.
 - **Give the library one object,** which reads the token that changes. Do not make a new
   object for each token: each one stays in memory until the engine closes.
 - **With Media3,** it applies to the segments that have P2P. Your `upstream` has the
   headers for the rest: [Media3](media3.md#tokens-headers-and-caches).
 - **With the local server** (AVPlayer and other players), it applies to playlists and
   segments, and to all other relative URLs of a playlist. The player itself loads a key,
-  an initialization segment or subtitles with an absolute URL.
+  an initialization segment or subtitles with an absolute URL. If these need a token, give it
+  to the player too.
+- **Set it on `CoreConfig` itself.** A function in `mainStream` or `secondaryStream` gets the
+  segments only, and a playlist then goes out without the token.
 
 ## Change a setting during the playback
 

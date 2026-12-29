@@ -66,16 +66,18 @@ class PlayerActivity : Activity() {
 }
 ```
 
-`PlayerView` is in `androidx.media3:media3-ui`. More: [Media3](guides/media3.md).
+`PlayerView` is in `androidx.media3:media3-ui`. All Media3 modules of an app must have the
+same version: the library has 1.11.1. More: [Media3](guides/media3.md).
 
 ## iOS and macOS
 
 In Xcode, select File > Add Package Dependencies, and add
 `https://github.com/Novage/p2p-media-loader-native`.
 
-Add this to the `Info.plist` of an iOS app. The first key lets the player load from the
-library inside your app. The second one is the text that iOS shows before the first
-connection to a viewer on the same network:
+Add this to the `Info.plist` of your app. The first key lets the player load from the
+library inside your app. The second one is the text that the system shows before the
+first connection to a viewer on the same network. A macOS app in the App Sandbox needs
+[two entitlements](guides/avplayer.md#a-macos-app-in-the-app-sandbox) too.
 
 ```xml
 <key>NSAppTransportSecurity</key>

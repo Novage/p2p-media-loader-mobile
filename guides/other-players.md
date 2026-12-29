@@ -98,6 +98,22 @@ player.play(stream.localUrl)
 - When P2P is not possible, `localUrl` is the URL that you gave, and the stream plays
   without P2P.
 
+## 4. Tokens and events
+
+**Give tokens, headers and cookies to the library,** with `httpRequestSetup`:
+[Tokens and headers](settings.md#tokens-and-headers). What you set in the player is not enough:
+
+- **Cookies** of the player do not reach your server. On Apple platforms, its `Authorization`
+  header does not either. A stream that needs them does not play.
+- **Other headers,** and `Authorization` on Android, reach your server, but not with the
+  requests that the library makes for P2P. The stream plays, but without P2P.
+
+When `localUrl` is the URL that you gave, `httpRequestSetup` is not used. Then give the token
+to the player.
+
+The events and the statistics are the same for each engine:
+[Events](settings.md#events-and-statistics).
+
 ## What your player must do
 
 - **It runs in your app,** and on Android in the same process. The server does not answer
@@ -107,5 +123,5 @@ player.play(stream.localUrl)
   of it. Set a read timeout of 30 s or more where your player has this setting, because 8 s
   can be too short on a slow network.
 
-VLC (libVLC 3.0) and ffmpeg play through the server on macOS. We did not test other
-players.
+VLC (libVLC 3.0) and ffmpeg play through the server on macOS, and ExoPlayer on Android. We
+did not test other players.

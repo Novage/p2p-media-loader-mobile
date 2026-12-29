@@ -188,23 +188,36 @@ public data class DashSegmentMarkers(
 )
 
 /**
- * Changes the HTTP requests that the library makes for segments, for
- * [DynamicStreamConfig.httpRequestSetup], such as for a token:
+ * Changes the HTTP requests that the library makes, for [DynamicStreamConfig.httpRequestSetup],
+ * such as for a token:
  * ```kotlin
  * val config = CoreConfig().apply {
  *     httpRequestSetup = HttpRequestSetup { request ->
- *         HttpRequest(request.segmentUrl, mapOf("Authorization" to "Bearer ${tokens.current}"))
+ *         if (request.segmentUrl.startsWith("https://cdn.example.com/")) {
+ *             val headers = mapOf("Authorization" to "Bearer ${tokens.current}")
+ *             HttpRequest(request.segmentUrl, headers)
+ *         } else {
+ *             null
+ *         }
  *     }
  * }
  * ```
+ *
+ * **Look at the host before you give a token,** as the example does. A playlist or a redirect can
+ * lead to another host, and the token would go there.
+ *
+ * The library calls the function for segments. With the local server (`ProxyP2PEngine`), it also
+ * calls it for playlists, keys and all other requests of the player to the server. Set it on
+ * [CoreConfig] itself for this: a function in [CoreConfig.mainStream] or
+ * [CoreConfig.secondaryStream] gets the segments only.
  *
  * Give the library one object, which reads the values that change. Each new object stays in memory
  * until the engine closes.
  */
 public fun interface HttpRequestSetup {
     /**
-     * Gives the request for the segment of [context], or null for the library's own request. When
-     * it throws, the request fails as with an HTTP error.
+     * Gives the request for the URL of [context], or null for the library's own request. When it
+     * throws, the request fails as with an HTTP error.
      *
      * The library calls it before each request, on background threads. It can wait, such as for a
      * new token, but it must return: set a timeout. It can run on more than one thread at the same
@@ -215,7 +228,10 @@ public fun interface HttpRequestSetup {
 
 /** What an [HttpRequestSetup] knows about the request. */
 public data class HttpRequestSetupContext(
-    /** The URL of the segment. */
+    /**
+     * The URL of the segment. With the local server, it can also be the URL of a playlist, a key or
+     * another file: see [HttpRequestSetup].
+     */
     public val segmentUrl: String,
     /** The bytes of the segment in the file; null when the segment is the whole file. */
     public val segmentByteRange: ByteRange?,
@@ -242,8 +258,11 @@ constructor(
     public val url: String,
     /**
      * The headers of the request. The library adds the `Range` header itself, unless there is one
-     * here. On a redirect to another host, it does not send `Authorization` and `Cookie`, but it
-     * sends the other headers.
+     * here.
+     *
+     * On a redirect to another host, the library does not send `Authorization` and `Cookie`, but it
+     * sends the other headers. With the local server, the function can be called again for the new
+     * host.
      */
     public val headers: Map<String, String> = emptyMap(),
 )

@@ -15,8 +15,8 @@ enum class Mode(val title: String) {
 class TestStream(val title: String, val url: String)
 
 /**
- * The settings of one run: from the intent's extras (CONTRIBUTING.md, "The sample in a test swarm"), or
- * from [SettingsDialog]. A blank extra is the same as no extra.
+ * The settings of one run: from the intent's extras (CONTRIBUTING.md, "The sample in a test
+ * swarm"), or from [SettingsDialog]. A blank extra is the same as no extra.
  */
 data class Settings(
     val stream: String,

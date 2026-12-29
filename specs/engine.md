@@ -48,7 +48,7 @@ core. The limits are the ones that a change of this design must keep. The script
 | ---------------------- | ------------------------------------------------- | ---------------------------------------------------------------- |
 | CPU, no peer           | The library adds less than about 10 %             | 3 to 5 %, by the network                                         |
 | CPU, sharing           | No more than Chrome's sharing of the same traffic | About 6 % for 0.37 MiB/s; Chrome 9.8 %                           |
-| Memory                 | Stable in a run of 15 minutes                     | Live: 115 to 147 MiB, against 72 to 77 MiB for Media3 alone      |
+| Memory                 | Stable in a run of 15 minutes                     | Live: 115 to 147 MiB, against 71 to 77 MiB for Media3 alone      |
 | Temperature            | No change of the thermal state in 15 minutes      | No change                                                        |
 | Copies from the origin | Near those of two browsers on the same stream     | 1.002 with one browser, 1.000 with two; two browsers alone 1.000 |
 
@@ -58,9 +58,13 @@ core. The limits are the ones that a change of this design must keep. The script
   of Ktor that hand a response to `fetch`, in pieces of about 7 KiB. HTTPS costs
   about the same as in Media3's own loader.
 - **On VOD, the memory grows** with the segments that the core keeps for the
-  peers, up to the limit ("The memory for segments").
+  peers, up to the limit ("The memory for segments"). A stream of 245 MB with a peer went
+  from 149 to 338 MiB, and stayed there.
+- **A paused player that stays a peer** used 9 % of the battery in 10 minutes, at a full share.
 - **A live DASH MPD with a long window** costs much more
   ([KNOWN-ISSUES.md](../KNOWN-ISSUES.md)).
+- **Not measured:** a current mid-range phone, peers behind NATs or on other networks, and the
+  use of the battery against Media3 alone.
 - **Measure a release build,** and compare only runs of one day and one network. In a
   debuggable build, ART interprets most of the Kotlin code. The sample's own
   listeners cost about 1.5 %.

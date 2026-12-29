@@ -202,7 +202,8 @@ internal constructor(
      * stream that was open before closes.
      *
      * Sometimes the library cannot run its server. Then `localUrl` is [manifestUrl] itself, and the
-     * stream plays without P2P. The app does nothing special. This happens:
+     * stream plays without P2P. [CoreConfig.httpRequestSetup] is then not used: when your server
+     * needs a token or a header, compare the two URLs, and give it to the player. This happens:
      * - for a URL that is not `http` or `https`
      * - in a network with a proxy that takes also the requests to `127.0.0.1`
      * - on a device with a 32-bit x86 processor

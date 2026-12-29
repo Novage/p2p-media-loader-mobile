@@ -51,6 +51,9 @@ exoPlayer.setMediaItem(MediaItem.fromUri(url))
 exoPlayer.prepare()
 ```
 
+One `swarmId` is for an engine that plays one content. For more, use
+[`swarmIdFunction`](settings.md#who-shares-with-whom).
+
 There is no wait and no callback: the player can start at once. It plays the public URL of
 the stream.
 
@@ -77,8 +80,9 @@ the stream.
 
 - **The `network_security_config` for `127.0.0.1`,** if you use `Media3P2PEngine`. The local
   server needs it, and Media3 does not use the local server.
-- **P2P off in `onStop` and on in `onRestart`.** The engine follows the player. When you stop
-  the player, it leaves the swarm. To keep the playback in the background, read
+- **P2P off in `onStop` and on in `onRestart`,** if your app stops the player there. The engine
+  then leaves the swarm by itself. If your app only pauses the player, keep it: a paused
+  player still downloads and uploads. To keep the playback in the background, read
   [Background](background.md).
 
 ## Settings with another meaning

@@ -35,8 +35,9 @@ You can give the player a playlist, or a new item at any time. The item that pla
 P2P. Media3 loads the start of the next item ahead of time, and this part comes over
 HTTP.
 
-By default, the URL of the item is the name under which its viewers find each other.
-This is correct for most apps. If you set `CoreConfig.swarmId`, all items get the same
+By default, the URL of the item without its query (the part after `?`) is the name under
+which its viewers find each other. When only the query says which video it is, such as
+`live?id=5`, set a name yourself. If you set `CoreConfig.swarmId`, all items get the same
 name, and their segments mix. Use `swarmIdFunction` in its place:
 
 ```kotlin
@@ -58,27 +59,37 @@ Two parts load the stream:
 - **`upstream`,** the third argument of `buildPlayer`, loads all the rest: playlists,
   keys, and segments without P2P. It is a `DataSource.Factory` of Media3.
 
-An app that needs a token gives it to both:
+An app that needs a token gives it to both. Look at the host first: a playlist
+can name segments on another host, which must not get the token.
 
 ```kotlin
-val upstream = DefaultHttpDataSource.Factory()
-    .setDefaultRequestProperties(mapOf("Authorization" to "Bearer $token"))
+val headers = mapOf("Authorization" to "Bearer $token")
+val upstream = ResolvingDataSource.Factory(DefaultHttpDataSource.Factory()) { spec ->
+    if (spec.uri.host == "cdn.example.com") spec.withAdditionalHeaders(headers) else spec
+}
 val config = CoreConfig().apply {
     httpRequestSetup = HttpRequestSetup { request ->
-        HttpRequest(request.segmentUrl, mapOf("Authorization" to "Bearer $token"))
+        if (request.segmentUrl.startsWith("https://cdn.example.com/")) {
+            HttpRequest(request.segmentUrl, headers)
+        } else {
+            null
+        }
     }
 }
 val engine = Media3P2PEngine(Media3P2PEngineConfig(config))
 val player = engine.buildPlayer(context, ExoPlayer.Builder(context), upstream)
 ```
 
+Do not put a token in `setDefaultRequestProperties` of `DefaultHttpDataSource.Factory`: it
+goes to every host.
+
 A cache in `upstream` (`CacheDataSource`) does not see the segments that have P2P.
 
 ## DRM
 
-Encrypted streams have P2P: peers share the encrypted segments. The licences and the
-keys always come from your server. Set the DRM configuration of the `MediaItem` as you do
-without the library.
+The library shares encrypted segments as they are. The licences and the keys always come
+from your server. Set the DRM configuration of the `MediaItem` as you do without the
+library. **We have not tested this with a DRM stream yet:** test yours before you ship it.
 
 ## A player that you build
 

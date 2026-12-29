@@ -43,7 +43,7 @@ disagree, AGENTS.md is right.
   `gradle/libs.versions.toml`, the comments of `native/cmake/deps.cmake`, the entries
   of `KNOWN-ISSUES.md` that name a version (remove an entry that the update
   fixes), `CONTRIBUTING.md` when a tool that a developer installs changes, and
-  `README.md` when the `compileSdk` or the Kotlin that an app needs changes.
+  `README.md` when the `compileSdk`, the Kotlin or the Media3 that an app needs changes.
 - **Commit only when the user says so,** as for any change.
 
 ## Where each dependency is pinned

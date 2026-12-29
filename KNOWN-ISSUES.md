@@ -55,6 +55,10 @@ that describes the behaviour, not here.
   video played on from HTTP with no stall. The cause is not known. All 3 runs had our
   patch of usrsctp, and 20 runs without it had single timeouts only. In a simulated
   network with lost packets and a phone that saves power, both stop in the same way.
+- **DRM is not tested with a real stream.** The library shares encrypted segments as they
+  are, and leaves the licences and the keys to the player, on Android (Widevine) and on
+  Apple platforms (FairPlay). Low-latency DASH and multi-period DASH VOD are not tested
+  either.
 - **The library is not tested on tvOS.** The build makes it for the Apple TV and for its
   simulator, from the code that iOS runs, but it never ran there. A person with an Apple
   TV can test it: at first the local server with AVPlayer, the way back after the app was
