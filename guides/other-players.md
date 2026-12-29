@@ -123,9 +123,6 @@ The events and the statistics are the same for each engine:
 - **It runs in your app,** and on Android in the same process. The server does not answer
   other apps.
 - **It follows redirects,** and resolves the relative URLs of a playlist from the new URL.
-- **It plays without HLS delta updates.** On a live stream that offers them
-  (`CAN-SKIP-UNTIL` in the playlist), peers can get wrong segments from each other. Switch them
-  off on your server, or set `isP2PDisabled`.
 - **It waits for the first byte of a segment.** The library sends a segment when it has all
   of it. Set a read timeout of 30 s or more where your player has this setting, because 8 s
   can be too short on a slow network.

@@ -103,7 +103,7 @@ that describes the behaviour, not here.
   manifests with the scheme in these URLs. Segments and playlists with such
   URLs work, except where the host is a variable that only the player knows
   (`QUERYPARAM`, `IMPORT`).
-- **Some URLs with a `QUERYPARAM` variable give no P2P.** The core (5.1.0)
+- **Some URLs with a `QUERYPARAM` variable give no P2P.** The core (5.1.1)
   does not read `EXT-X-DEFINE:QUERYPARAM`, or `IMPORT`, with which a media
   playlist takes a variable of the master. It does not know a variant with
   such a variable in the path or host of its URL, or a segment with one
@@ -333,20 +333,9 @@ that describes the behaviour, not here.
   the core the old MPD again. Playback does not change, as Media3 keeps its
   own MPD; P2P can ask for or announce older segments for one refresh. A fix
   keeps and gives an MPD only after Media3 accepts it.
-- **The embedded core does not read HLS delta updates.** The Media3 engine
-  lets Media3 ask for them (specs/api.md, "Media3"), but the embedded core
-  (5.1.0) reads one (`EXT-X-SKIP`) as a whole playlist and numbers its
-  segments wrongly. The local server too passes the player's request for one
-  (`_HLS_skip`) to the origin, and the answer to the core. On a live stream
-  whose server offers delta updates, peers can then get wrong segments from
-  each other. The fix is in the web project
-  ([Novage/p2p-media-loader#597](https://github.com/Novage/p2p-media-loader/pull/597));
-  this entry goes when the embedded core has it.
 - **A delta update can give live byte-range segments wrong ranges.** An
   `EXT-X-BYTERANGE` with no offset continues from the segment before it. When
-  a delta update skips that segment, the core starts at byte 0 (seen with the
-  code of
-  [Novage/p2p-media-loader#597](https://github.com/Novage/p2p-media-loader/pull/597)):
+  a delta update skips that segment, the core (5.1.1) starts at byte 0:
   segment 7 of 1000 bytes gets 0-999 in place of 7000-7999. Media3 asks for
   the right range, which the core does not know, so the playback is right, but
   the core can prefetch and share the wrong bytes under the segment's ID. The

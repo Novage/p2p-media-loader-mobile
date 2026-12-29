@@ -142,8 +142,5 @@ in the launcher, the control with a remote, and a pause when the viewer leaves t
 - **CMCD in the query of the URL:** a DASH stream with `SegmentBase` plays without P2P. The
   `requestedUrl` of a `swarmIdFunction` can also have a `CMCD` parameter, and a comparison of
   the whole URL then fails. CMCD in headers, the default of Media3, has no such problem.
-- **Live HLS with delta updates** (`CAN-SKIP-UNTIL` in the playlist): peers can get wrong
-  segments from each other. Switch the delta updates off on your server, or set
-  `isP2PDisabled`.
 
 The [known issues](../KNOWN-ISSUES.md) have the details.

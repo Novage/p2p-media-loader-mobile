@@ -103,9 +103,6 @@ func skipForward(_ seconds: Double) {
 }
 ```
 
-**Live HLS with delta updates** (`CAN-SKIP-UNTIL` in the playlist): peers can get wrong
-segments from each other. Switch the delta updates off on your server, or set `isP2PDisabled`.
-
 ## Tokens and headers
 
 Give your headers to the library with `httpRequestSetup`, and not to AVPlayer:

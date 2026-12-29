@@ -664,7 +664,7 @@ not resolve to `p2p-media-loader-core` fails with a `ReferenceError`.
 - **The version** is the one that `native/package-lock.json` pins, with the
   tarball's sha512: `native/package.json` gives a range (`^`), and the build
   installs with `npm ci`, which takes only the pinned version. It is the
-  release `5.1.0`, of the peer protocol `v3`. The web peers it meets must run a
+  release `5.1.1`, of the peer protocol `v3`. The web peers it meets must run a
   core with the same stream identity.
 - **The build:** npm installs the package (`./gradlew :native:npmCi`, which
   the native build tasks depend on), and `native/CMakeLists.txt` builds the

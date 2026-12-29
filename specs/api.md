@@ -297,9 +297,8 @@ In both ways, the engine does this:
 
 - **Playlists:** they load through `upstream`, and the core gets each one of
   the source that it serves (see below), with its URL after redirects, which its URIs resolve against, and the URL
-  that the player asked for, as the HLS.js engine gives them. Media3 asks
-  for HLS delta updates as without the engine: the core is to read them, but the embedded one
-  does not yet ([KNOWN-ISSUES.md](../KNOWN-ISSUES.md)). A
+  that the player asked for, as the HLS.js engine gives them. The core
+  reads HLS delta updates, so Media3 asks for them as without the engine. A
   source that waits for the core, such as the next item's, asks for whole
   playlists: the engine removes `_HLS_skip` from its requests. It keeps only
   the latest text of each playlist for the core, and a delta update alone
