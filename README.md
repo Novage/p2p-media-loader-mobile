@@ -1,5 +1,15 @@
 # P2P Media Loader Mobile
 
+> [!IMPORTANT]
+> A new library will replace this one on the `main` branch soon. It has a new design and another API.
+> If your app uses `main-SNAPSHOT`, change it to the fixed version `v0.1.0` now. If not, a later build of your app can fail.
+>
+> ```kotlin
+> implementation("com.github.Novage:p2p-media-loader-mobile:v0.1.0")
+> ```
+>
+> The code of this library stays in the branch [`old-android`](https://github.com/Novage/p2p-media-loader-native/tree/old-android).
+
 ![Platform: Android](https://img.shields.io/badge/platform-Android-blue) 
 [![Kotlin](https://img.shields.io/badge/kotlin-2.2.20-blue.svg?logo=kotlin)](https://kotlinlang.org) 
 [![JitPack](https://jitpack.io/v/Novage/p2p-media-loader-mobile.svg)](https://jitpack.io/#Novage/p2p-media-loader-mobile)
@@ -36,7 +46,7 @@ dependencyResolutionManagement {
 Add the following implementation line to your **`build.gradle`** (app module):
 
 ```kotlin
-implementation("com.github.Novage:p2p-media-loader-mobile:main-SNAPSHOT")
+implementation("com.github.Novage:p2p-media-loader-mobile:v0.1.0")
 ```
 
 ### Step 3: Configure the AndroidManifest
