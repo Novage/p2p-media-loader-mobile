@@ -71,6 +71,9 @@ secret (below).
 - The check is in C: it looks for a socket of the process that goes from the
   client's port to the server's. Java has no public call for it. It runs once for
   each connection.
+- On Android, it reads the list of the open files of the process. iOS has no such
+  list, so on Apple platforms it tries each number that a file can have. In an app
+  on an iPhone, there are 4864, and all of them take about 2 ms on a Mac.
 - The client's address must be `127.0.0.1`. Another app can connect from
   `127.0.0.2` with a port number that the player has too, and the port alone would
   then name the player's socket.

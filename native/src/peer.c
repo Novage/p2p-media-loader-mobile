@@ -1,17 +1,15 @@
 #include "peer.h"
 
 #include <arpa/inet.h>
-#include <dirent.h>
 #include <netinet/in.h>
-#include <stdlib.h>
 #include <string.h>
 #include <sys/socket.h>
 
-// The open files of this process, one entry for each.
-#ifdef __linux__
-#define OPEN_FILES "/proc/self/fd"
+#ifdef __APPLE__
+#include <unistd.h>
 #else
-#define OPEN_FILES "/dev/fd"
+#include <dirent.h>
+#include <stdlib.h>
 #endif
 
 // 127.0.0.1 in an IPv6 socket: ::ffff:127.0.0.1.
@@ -42,8 +40,30 @@ static bool is_loopback_port(int file, name_function name_of, uint16_t port) {
   }
 }
 
+// Whether `file` is the client's end of the connection. A file that is not a
+// socket has no name.
+static bool is_client_end(int file, uint16_t server_port, uint16_t client_port) {
+  return is_loopback_port(file, getsockname, client_port) &&
+         is_loopback_port(file, getpeername, server_port);
+}
+
+#ifdef __APPLE__
+
+// iOS has no list of the open files (/dev/fd), so this tries each number that a
+// file can have: 4864 in an app on an iPhone, which take about 2 ms on a Mac.
 bool p2pml_is_own_connection(uint16_t server_port, uint16_t client_port) {
-  DIR *files = opendir(OPEN_FILES);
+  bool own = false;
+  int count = getdtablesize();
+  for (int file = 0; !own && file < count; file++) {
+    own = is_client_end(file, server_port, client_port);
+  }
+  return own;
+}
+
+#else
+
+bool p2pml_is_own_connection(uint16_t server_port, uint16_t client_port) {
+  DIR *files = opendir("/proc/self/fd");
   if (files == NULL) {
     return false;
   }
@@ -54,10 +74,11 @@ bool p2pml_is_own_connection(uint16_t server_port, uint16_t client_port) {
   while (!own && (entry = readdir(files)) != NULL) {
     char *end = NULL;
     long file = strtol(entry->d_name, &end, 10);
-    // "." and ".." are not numbers. A file that is not a socket has no name.
-    own = end != entry->d_name && is_loopback_port((int)file, getsockname, client_port) &&
-          is_loopback_port((int)file, getpeername, server_port);
+    // "." and ".." are not numbers.
+    own = end != entry->d_name && is_client_end((int)file, server_port, client_port);
   }
   closedir(files);
   return own;
 }
+
+#endif
