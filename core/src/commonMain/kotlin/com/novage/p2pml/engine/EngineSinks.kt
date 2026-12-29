@@ -3,7 +3,7 @@ package com.novage.p2pml.engine
 // What the C engine calls. jni.c finds these interfaces and their methods by name
 // (core/consumer-rules.pro).
 
-/** Takes the engine's lines on the engine thread. [level] is a [JsLog.Level]'s ordinal. */
+/** Takes the engine's lines on the engine thread. `level` is a [JsLog.Level]'s ordinal. */
 internal fun interface LogSink {
     fun write(level: Int, message: String)
 }

@@ -16,160 +16,261 @@ import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.jsonObject
 
 /**
- * Names the swarm of each source, as the JS core's `swarmId` when it is a function
- * ([StreamConfig.swarmIdFunction]). The core calls it once for each source, when the source
- * registers its first stream, and again for the next source after [Core.destroy]; after a throw,
- * the next stream of the source asks again. It must give every viewer of the same content the same
- * non-empty text; a throw or an empty text fails the stream's registration
- * ([CoreEvent.OnStreamRegistrationError]), and the stream plays without P2P.
+ * Gives each content its own name, for [StreamConfig.swarmIdFunction]. Use it when one engine plays
+ * more than one content, such as a playlist:
+ * ```kotlin
+ * val config = CoreConfig().apply {
+ *     swarmIdFunction = SwarmIdFunction { source ->
+ *         // The same text for each viewer of the content, such as the path of its URL.
+ *         source.manifestUrl.substringAfter("example.com/")
+ *     }
+ * }
+ * ```
  *
- * The synchronous functions of the core's settings run on the core's thread, which waits for them:
- * they must be fast, and must not wait for the core, also not through another thread, which stops
- * the core for good (specs/api.md, "Functions in the settings").
+ * **The function must be fast, and must not wait for the library.** It runs on the thread of the
+ * core, which stops until the function returns. A call such as `getConfig` or `getStreams` throws
+ * [IllegalStateException] there. If the function waits for such a call on another thread, P2P stops
+ * for good.
  */
 public fun interface SwarmIdFunction {
+    /**
+     * Gives the name of the content of [context]. It must be the same text for each viewer of the
+     * content, and another one for each other content.
+     *
+     * The library calls it once for each content that the player starts. If it throws or gives an
+     * empty text, the content plays without P2P, and [CoreEvent.OnStreamRegistrationError] says
+     * why.
+     */
     public fun swarmId(context: SwarmIdContext): String
 }
 
 /**
- * Builds a stream's ID, as the JS core's `streamIdBuilder` ([StreamConfig.streamIdBuilder]): called
- * once for each stream when the core registers it. Null keeps
- * [StreamIdBuilderContext.defaultStreamId]. It must give every peer of the swarm the same ID for a
- * stream, and each stream its own. A throw or an empty text fails the stream's registration. It
- * runs as [SwarmIdFunction] says.
+ * Names the streams of a manifest, for [StreamConfig.streamIdBuilder]. The function must be fast
+ * and must not wait for the library: see [SwarmIdFunction].
  */
 public fun interface StreamIdBuilder {
+    /**
+     * Gives the name of the stream of [context], or null for the default
+     * ([StreamIdBuilderContext.defaultStreamId]).
+     *
+     * The name must be the same for each viewer, and each stream of the content needs another one:
+     * peers with the same name exchange their segments, and the library does not see a mistake. Do
+     * not use a value that can change with each request, such as the bitrate or a signed URL.
+     *
+     * The library calls it once for each stream. If it throws or gives an empty text, the stream
+     * plays without P2P, and [CoreEvent.OnStreamRegistrationError] says why.
+     */
     public fun streamId(context: StreamIdBuilderContext): String?
 }
 
 /**
- * Keeps chosen segments off P2P, as the JS core's `segmentFilter` ([StreamConfig.segmentFilter]):
- * true shares the segment, false keeps it off P2P, and so does a throw. The core asks each time a
- * manifest lists the segment, also at each refresh of a live playlist. It runs as [SwarmIdFunction]
- * says.
+ * Keeps some segments off P2P, for [StreamConfig.segmentFilter], such as ads that a server puts
+ * into the playlist for one viewer:
+ * ```kotlin
+ * val config = CoreConfig().apply {
+ *     segmentFilter = SegmentFilter { segment -> "/ads/" !in segment.url }
+ * }
+ * ```
+ *
+ * The function must be fast and must not wait for the library: see [SwarmIdFunction]. The library
+ * calls it for each segment, and in a live stream again at each update of the playlist.
  */
 public fun interface SegmentFilter {
+    /**
+     * Gives true when the segment of [context] can use P2P. With false, or when the function
+     * throws, the player loads the segment without P2P, and no peer gets it. All viewers must
+     * decide in the same way.
+     */
     public fun isShared(context: SegmentFilterContext): Boolean
 }
 
-/**
- * What a [SwarmIdFunction] gets, as the JS core's `SwarmIdContext`: the URL that would name the
- * swarm with no `swarmId` (the first manifest's requested URL, or the one that
- * [Core.setManifestResponseUrl] gave, without its query), and the same URL with its query.
- */
-public data class SwarmIdContext(public val manifestUrl: String, public val requestedUrl: String)
+/** What a [SwarmIdFunction] knows about the content. */
+public data class SwarmIdContext(
+    /** The URL of the manifest without its query: the default name of the content. */
+    public val manifestUrl: String,
+    /**
+     * The URL of the manifest with its query, as the player requested it. The query can have values
+     * that differ for each viewer, such as a token: do not use these.
+     */
+    public val requestedUrl: String,
+)
 
-/** What a [StreamIdBuilder] gets, as the JS core's `StreamIdBuilderContext`. */
+/** What a [StreamIdBuilder] knows about the stream. */
 public data class StreamIdBuilderContext(
-    /** The stream's swarm ID: do not repeat it in the stream ID. */
+    /** The name of the content. The library adds it to the name of the stream: do not repeat it. */
     public val swarmId: String,
-    /** The stream key: the media playlist's URL for HLS. */
+    /**
+     * The ID of the stream on this device. HLS: the URL of its playlist, which can differ for each
+     * viewer. DASH: its ID in the MPD.
+     */
     public val runtimeId: String,
+    /** The type of the stream. */
     public val streamType: StreamType,
+    /** What the manifest says about the stream. */
     public val properties: StreamProperties,
-    /** The stream ID that the core uses for null, such as `main0`. */
+    /** The default name of the stream, such as `main0`. */
     public val defaultStreamId: String,
-    /** HLS: the stream's index among the master's streams of its type; else null. */
+    /**
+     * HLS: the place of the stream among the streams of its type in the master playlist, from 0.
+     * Null for DASH, and for a playlist with no master.
+     */
     public val index: Int?,
-    /** The manifest that declared the stream; null for a media playlist with no master. */
+    /** The manifest that lists the stream. Null for an HLS playlist with no master. */
     public val manifest: ManifestInfo?,
 )
 
-/** The manifest of a [StreamIdBuilderContext]: its requested URL, its text and its streams. */
+/** The manifest that lists a stream, for a [StreamIdBuilder]. */
 public data class ManifestInfo(
+    /** The URL of the manifest. It can differ for each viewer. */
     public val url: String,
+    /** The text of the HLS master playlist or of the MPD. */
     public val text: String,
+    /** All streams of the manifest, in its order. */
     public val streams: List<ManifestStreamInfo>,
 )
 
-/** A stream of a [ManifestInfo], as the JS core's `ManifestStreamInfo`. */
+/** A stream of a [ManifestInfo]. */
 public data class ManifestStreamInfo(
+    /** The ID of the stream on this device: see [StreamIdBuilderContext.runtimeId]. */
     public val runtimeId: String,
+    /** The type of the stream. */
     public val streamType: StreamType,
+    /** The default name of the stream, such as `main0`. */
     public val defaultStreamId: String,
+    /** HLS: the place among the streams of its type, from 0. DASH: null. */
     public val index: Int?,
+    /** What the manifest says about the stream. */
     public val properties: StreamProperties,
 )
 
-/** What a [SegmentFilter] gets, as the JS core's `SegmentFilterContext`. */
+/** What a [SegmentFilter] knows about the segment. */
 public data class SegmentFilterContext(
+    /** The type of the segment's stream. */
     public val streamType: StreamType,
-    /** The stream key: the media playlist's URL for HLS. */
+    /** The ID of the stream. HLS: the URL of its playlist. DASH: its ID in the MPD. */
     public val runtimeId: String,
-    /** The segment's URL, as the player requests it. */
+    /** The URL of the segment, as the player requests it. */
     public val url: String,
+    /** The bytes of the segment in the file; null when the segment is the whole file. */
     public val byteRange: ByteRange?,
-    /** Where the segment starts and ends on the stream's timeline, in seconds. */
+    /**
+     * The start of the segment, in seconds, on the timeline of the manifest. In an HLS stream with
+     * no `EXT-X-PROGRAM-DATE-TIME`, it differs for each viewer: do not decide by it there.
+     */
     public val startTime: Double,
+    /** The end of the segment, in seconds, on the timeline of [startTime]. */
     public val endTime: Double,
-    /** HLS: the tags before the segment that can mark an ad break; null where there are none. */
+    /** HLS: the tags of ad breaks before the segment; null when there are none. DASH: null. */
     public val hls: HlsSegmentMarkers?,
-    /** DASH: where the segment's period starts, where known. */
+    /** DASH: the period of the segment, where it is known. HLS: null. */
     public val dash: DashSegmentMarkers?,
 )
 
 /**
- * The tags before an HLS segment that can mark an ad break, as the JS core's `HlsSegmentMarkers`:
- * each cue's text after the tag's colon, empty where the tag has none, null where there is no tag.
+ * The tags before an HLS segment that can mark an ad break. The text of a tag is what comes after
+ * its colon: empty when there is nothing, and null when the tag is not there.
  */
 public data class HlsSegmentMarkers(
+    /** Whether `EXT-X-DISCONTINUITY` is there. */
     public val discontinuity: Boolean,
+    /** `EXT-X-CUE-OUT`: an ad break starts with this segment. */
     public val cueOut: String?,
+    /** `EXT-X-CUE-OUT-CONT`: the segment is in an ad break. */
     public val cueOutCont: String?,
+    /** `EXT-X-CUE-IN`: the ad break ended before this segment. */
     public val cueIn: String?,
 )
 
-/** Where a DASH segment's period starts on the presentation timeline, in seconds. */
-public data class DashSegmentMarkers(public val periodStart: Double)
+/** The place of a DASH segment in the presentation. */
+public data class DashSegmentMarkers(
+    /** The start of the segment's period, in seconds. */
+    public val periodStart: Double
+)
 
 /**
- * Sets up the core's HTTP request of a segment, as the JS core's `httpRequestSetup`
- * ([DynamicStreamConfig.httpRequestSetup]): a request of the app's own, such as a signed URL or its
- * headers, or null for the core's. The core calls it before each HTTP request of a segment, on a
- * thread of the library's, and waits for it as for an async JS function: it can block, but it must
- * return, such as with a timeout on its own I/O. A throw fails that request, as an HTTP error does.
- * It must be thread-safe: the core can call it for several requests at once. Give the core one
- * object, which reads what changes, such as a token: each new object stays with the core until
- * [Core.close].
+ * Changes the HTTP requests that the library makes for segments, for
+ * [DynamicStreamConfig.httpRequestSetup], such as for a token:
+ * ```kotlin
+ * val config = CoreConfig().apply {
+ *     httpRequestSetup = HttpRequestSetup { request ->
+ *         HttpRequest(request.segmentUrl, mapOf("Authorization" to "Bearer ${tokens.current}"))
+ *     }
+ * }
+ * ```
+ *
+ * Give the library one object, which reads the values that change. Each new object stays in memory
+ * until the engine closes.
  */
 public fun interface HttpRequestSetup {
+    /**
+     * Gives the request for the segment of [context], or null for the library's own request. When
+     * it throws, the request fails as with an HTTP error.
+     *
+     * The library calls it before each request, on background threads. It can wait, such as for a
+     * new token, but it must return: set a timeout. It can run on more than one thread at the same
+     * time.
+     */
     public fun setUp(context: HttpRequestSetupContext): HttpRequest?
 }
 
-/** What a [HttpRequestSetup] gets: the segment, and the bytes that the request asks for. */
+/** What an [HttpRequestSetup] knows about the request. */
 public data class HttpRequestSetupContext(
+    /** The URL of the segment. */
     public val segmentUrl: String,
+    /** The bytes of the segment in the file; null when the segment is the whole file. */
     public val segmentByteRange: ByteRange?,
-    /** The bytes to ask for, where the request does not ask for the whole file. */
+    /**
+     * The bytes that this request asks for; null for the whole file. It can be a part of the
+     * segment, when the library has the first bytes already.
+     */
     public val requestByteRange: RequestByteRange?,
 )
 
-/** The bytes from [start], to [end] inclusive, or to the end of the file when [end] is null. */
-public data class RequestByteRange(public val start: Long, public val end: Long?)
+/** A part of a file that a request asks for. */
+public data class RequestByteRange(
+    /** The first byte, from 0. */
+    public val start: Long,
+    /** The last byte, which is a part of the range. Null means to the end of the file. */
+    public val end: Long?,
+)
 
-/**
- * A request of an [HttpRequestSetup]: [url] with [headers]. Where it asks for part of the file
- * (`requestByteRange`), the core adds its `Range` header unless [headers] has one.
- */
+/** A request that an [HttpRequestSetup] gives. */
 public data class HttpRequest
 @JvmOverloads
-constructor(public val url: String, public val headers: Map<String, String> = emptyMap())
+constructor(
+    /** The URL to load the segment from, such as a signed one. */
+    public val url: String,
+    /**
+     * The headers of the request. The library adds the `Range` header itself, unless there is one
+     * here. On a redirect to another host, it does not send `Authorization` and `Cookie`, but it
+     * sends the other headers.
+     */
+    public val headers: Map<String, String> = emptyMap(),
+)
 
 /**
- * Validates a segment from a peer, as the JS core's `validateP2PSegment`
- * ([DynamicStreamConfig.validateP2PSegment]), such as with its hash: false closes the connection to
- * that peer. The core calls it for each download that holds a peer's bytes, on a thread of the
- * library's, as [HttpRequestSetup], and must be thread-safe as it. Set while the core runs, it
- * validates the segments of the peers that connect after the change.
+ * Checks the segments that come from peers, for [DynamicStreamConfig.validateP2PSegment], such as
+ * with a hash that the app gets from its own server.
  */
 public fun interface P2PSegmentValidator {
+    /**
+     * Gives true when the bytes of [context] are correct. With false, or when the function throws,
+     * the library drops the segment, closes the connection to the peer that sent it, and loads the
+     * segment again.
+     *
+     * The library calls it on background threads, and the player waits for the segment meanwhile.
+     * It can run on more than one thread at the same time, and it must return.
+     */
     public fun isValid(context: P2PSegmentContext): Boolean
 }
 
-/** What a [P2PSegmentValidator] gets: the segment and its bytes. */
+/** A segment from a peer, for a [P2PSegmentValidator]. */
 public class P2PSegmentContext(
+    /** The URL of the segment. */
     public val url: String,
+    /** The bytes of the segment in the file; null when the segment is the whole file. */
     public val byteRange: ByteRange?,
+    /** The bytes of the whole segment. */
     // Swift has a `Data`.
     @property:HiddenFromObjC public val data: ByteArray,
 )

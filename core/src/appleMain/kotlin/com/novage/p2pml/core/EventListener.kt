@@ -1,14 +1,20 @@
 package com.novage.p2pml.core
 
 /**
- * A listener of one event in Swift, for the `addEventListener(listener:)` of [Core] and of
- * `ProxyP2PEngine`: it calls its function with the details of each event, one at a time, on a
- * thread of the library. In Swift 6, write `@Sendable` at the function: one that belongs to the
- * main actor ends the app when it is called. Keep the listener to remove it later; its function
- * then needs `[weak self]`. Added twice, it is called twice.
+ * A listener of one event, for Swift:
+ * ```swift
+ * let listener = EventListener(event: CoreEventOnChunkDownloaded.shared) { @Sendable chunk in
+ *     print(chunk.downloadSource, chunk.bytesLength)
+ * }
+ * engine.addEventListener(listener: listener)
+ * ```
  *
- * Swift has it in place of [CoreEventListener]: Kotlin's generic functions and interfaces lose
- * their type on the way to Swift, and a generic class keeps it.
+ * The library calls the function on a thread of its own, one event at a time. **In Swift 6, write
+ * `@Sendable`:** without it, the function can belong to the main actor, and the app ends at the
+ * first event. To change the UI, start a `Task { @MainActor in ... }` in it.
+ *
+ * Until the engine closes, it holds the function and everything that the function uses. Write
+ * `[weak self]` when the function uses the owner of the engine.
  */
 public class EventListener<T : Any>(
     private val event: CoreEvent<T>,
@@ -32,12 +38,15 @@ public abstract class AnyEventListener internal constructor() {
     internal abstract fun removeFrom(core: Core)
 }
 
-/** Calls [listener] with each event that it is for: see [Core.addEventListener]. */
+/**
+ * Calls [listener] for each of its events, until `removeEventListener` or `close`. A listener that
+ * is added twice is called twice.
+ */
 public fun Core.addEventListener(listener: AnyEventListener) {
     listener.addTo(this)
 }
 
-/** Stops [listener]: see [Core.removeEventListener]. */
+/** Stops [listener]. It can still get an event that is on its way. */
 public fun Core.removeEventListener(listener: AnyEventListener) {
     listener.removeFrom(this)
 }

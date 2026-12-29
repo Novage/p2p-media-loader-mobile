@@ -3,51 +3,67 @@ package com.novage.p2pml.core
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.jsonObject
 
-/**
- * What the core made of a manifest, as the JS core's `ProcessedManifest`: one entry for each stream
- * that it listed segments for. A master playlist lists none; a media playlist lists one.
- *
- * [liveDelay] is not in the JS shape: it is what the JS core's `liveDelayFor` gives for this
- * manifest, so that the core stays the one source of its placement rules (specs/api.md).
- */
+/** What the core read from a manifest: the answer of [Core.processManifest]. */
 public data class ProcessedManifest(
+    /**
+     * The streams whose segments the manifest lists. HLS: none for a master playlist, one for a
+     * media playlist. DASH: one for each representation.
+     */
     public val streams: List<ProcessedStream>,
-    /** Where to place a live player, or null when the manifest has no live stream with segments. */
+    /**
+     * Where to place the player in a live stream. Null when the stream is not live or has no
+     * segments yet.
+     */
     public val liveDelay: LiveDelay?,
 )
 
-/** A stream of a [ProcessedManifest], as the JS core's `ProcessedStream`. Times are in seconds. */
+/** A stream of a [ProcessedManifest]. Its times are in seconds, on the timeline of the manifest. */
 public data class ProcessedStream(
-    /** The stream key: the media playlist URL for HLS. */
+    /** The ID of the stream on this device: see [Stream.runtimeId]. */
     public val key: String,
+    /** The type of the stream. */
     public val type: StreamType,
+    /** Whether the stream is live: new segments still come. */
     public val isLive: Boolean,
     /**
-     * The start of the earliest listed segment, on the stream's manifest timeline; NaN as in JS.
+     * The start of the first segment in the list. It is 0 with no segments, and NaN when the core
+     * cannot read a date of the playlist.
      */
     public val start: Double,
-    /** The end of the latest listed segment, on the same timeline; NaN as in JS. */
+    /**
+     * The end of the last segment in the list. It is 0 with no segments, and NaN when the core
+     * cannot read a date of the playlist.
+     */
     public val end: Double,
-    /** How many segments the stream lists now. */
+    /** How many segments the list has. */
     public val segmentCount: Int,
-    /** The live window that the manifest declares, where its span is not a stable measure. */
+    /**
+     * The length of the live window, where a DASH manifest states it and the list of the segments
+     * does not show it exactly. Null for all others.
+     */
     public val declaredWindow: Double?,
 )
 
 /**
- * Where a live player goes, as the JS core's `LiveDelay`, with the core's rules for that placement.
- * All are in seconds.
+ * Where the core wants the player in a live stream. The player stays some time behind the newest
+ * segment, so that peers have time to share the segments between them. All values are in seconds.
  */
 public data class LiveDelay(
-    /** How far behind the live edge to place the playhead. */
+    /**
+     * How far behind the live edge the player must play. The live edge is the end of the newest
+     * segment.
+     */
     public val delay: Double,
-    /** The average segment length that the delay comes from. */
+    /** The average length of a segment, from which the core computed [delay]. */
     public val segment: Double,
-    /** How far ahead of the playhead the player may load: the JS core's `playerBufferFor`. */
+    /**
+     * How much the player may load ahead of its position. If it loads more, it takes segments over
+     * HTTP that peers could give.
+     */
     public val playerBuffer: Double,
     /**
-     * How far behind the live edge the player may fall before it goes back to [delay]: the JS
-     * core's `maxLiveLatencyFor`.
+     * How far behind the live edge the player may fall, such as after a pause, before it must go
+     * back to [delay].
      */
     public val maxLiveLatency: Double,
 )

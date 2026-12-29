@@ -109,17 +109,17 @@ internal class CoreSession(
         }
     }
 
-    /** Takes the core's event [name] with its JSON details, on the engine thread. */
+    /** Takes the core's event `name` with its JSON details, on the engine thread. */
     @Volatile var onEvent: (name: String, json: String) -> Unit = { _, _ -> }
 
     /**
-     * Calls the platform's [function] with its argument as JSON, on the engine thread: the answer
+     * Calls the platform's `function` with its argument as JSON, on the engine thread: the answer
      * as JSON, or null for none.
      */
     @Volatile var onCall: (function: Int, json: String) -> String? = { _, _ -> null }
 
     /**
-     * Calls the platform's async [function] with its argument as JSON and its bytes, on the engine
+     * Calls the platform's async `function` with its argument as JSON and its bytes, on the engine
      * thread, with no wait: [answerCall] answers call `id` later.
      */
     @Volatile

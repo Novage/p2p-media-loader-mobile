@@ -3,6 +3,7 @@ import org.jetbrains.kotlin.gradle.plugin.mpp.KotlinNativeTarget
 
 plugins {
     alias(libs.plugins.detekt)
+    alias(libs.plugins.dokka)
     alias(libs.plugins.kotlin.multiplatform)
     alias(libs.plugins.android.kotlin.multiplatform.library)
     // The KMP Android library plugin registers no lint task of its own.
@@ -65,6 +66,8 @@ kotlin {
 
     // The C engine (native/), built for each target.
     targets.withType<KotlinNativeTarget>().configureEach {
+        // The comments go into the klib, and :proxy's framework shows them in Xcode.
+        compilerOptions { freeCompilerArgs.add("-Xexport-kdoc") }
         val library = project(":native").layout.buildDirectory.file("apple/$name/libp2pml.a").get()
         val buildTask = ":native:appleNativeBuild_$name"
         val interop =

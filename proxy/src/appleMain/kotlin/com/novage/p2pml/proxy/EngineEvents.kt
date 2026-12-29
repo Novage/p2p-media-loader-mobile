@@ -4,12 +4,15 @@ import com.novage.p2pml.core.AnyEventListener
 import com.novage.p2pml.core.addEventListener
 import com.novage.p2pml.core.removeEventListener
 
-/** Calls [listener] with each event that it is for: see [ProxyP2PEngine.addEventListener]. */
+/**
+ * Calls [listener] for each of its events, for all streams of the engine, until
+ * `removeEventListener` or `close`.
+ */
 public fun ProxyP2PEngine.addEventListener(listener: AnyEventListener) {
     core.addEventListener(listener)
 }
 
-/** Stops [listener]: see [ProxyP2PEngine.removeEventListener]. */
+/** Stops [listener]. It can still get an event that is on its way. */
 public fun ProxyP2PEngine.removeEventListener(listener: AnyEventListener) {
     core.removeEventListener(listener)
 }

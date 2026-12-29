@@ -46,7 +46,7 @@ internal expect object NativeEngine {
     /**
      * The events of request [id] of `fetch`, from any thread, while [engine] is not freed. False
      * once the engine is closed, or when out of memory. [headers] are names and values, in turn;
-     * [bytes] up to [length] are copied.
+     * `bytes` up to `length` are copied.
      */
     // Its parameters are those of p2pml_http_response (native/src/http.h).
     @Suppress("LongParameterList")

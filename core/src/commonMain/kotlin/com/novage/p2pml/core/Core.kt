@@ -10,60 +10,77 @@ import kotlin.jvm.JvmOverloads
 import kotlin.native.HiddenFromObjC
 import kotlinx.serialization.json.jsonObject
 
-/** A byte range of a segment, as the JS core's `ByteRange`: [start] to [end], inclusive. */
-public data class ByteRange(public val start: Long, public val end: Long)
+/** A part of a file, in bytes. */
+public data class ByteRange(
+    /** The first byte, from 0. */
+    public val start: Long,
+    /** The last byte, which is a part of the range. */
+    public val end: Long,
+)
 
 /**
- * The player's playback state, as the JS core's `PlaybackState`: the seconds of media buffered
- * ahead of the playhead, in the buffered range that holds the playhead (0 when the playhead is in a
- * gap), and the playback rate, 0 when the player does not play. Both are finite, 0 or more.
+ * What the player does now. The core uses it to decide what is urgent. Both values are finite and
+ * not negative.
  */
-public data class PlaybackState(public val bufferAhead: Double, public val rate: Double)
+public data class PlaybackState(
+    /**
+     * How many seconds the player has buffered after its position, without a gap. 0 when there is
+     * nothing at the position.
+     */
+    public val bufferAhead: Double,
+    /** The speed of the playback, such as 1. 0 when the player does not play. */
+    public val rate: Double,
+)
 
-/** The type of a stream, as the JS core's `StreamType`. */
+/** The type of a stream. */
 public enum class StreamType {
-    /** The main stream: the video, or the video and the audio together. */
+    /** The main stream: the video, or the video with its audio. */
     MAIN,
 
-    /** A secondary stream, such as an audio rendition of its own. */
+    /** A stream beside the main one, such as audio with a playlist of its own. */
     SECONDARY,
 }
 
-/** A segment that the core loaded, as the JS core's `SegmentResponse`. */
+/** A segment that [Core.loadSegment] loaded. */
 public class SegmentResponse(
     /** The whole segment. */
     // Swift has a `Data`.
     @property:HiddenFromObjC public val data: ByteArray,
-    /** The bandwidth that the core measured for it, in bits per second. */
+    /**
+     * The bandwidth that the core measured, in bits per second. Use it for the choice of the
+     * quality: the time of the load says nothing about the network when the segment came from the
+     * memory.
+     */
     public val bandwidth: Double,
     /**
-     * The type of the segment's stream. The core measures [bandwidth] for each stream type in its
-     * own way: a player that estimates its bandwidth from every segment counts the main stream
-     * only.
+     * The type of the segment's stream. Estimate the bandwidth of the player from the segments of
+     * the main stream only.
      */
     public val streamType: StreamType,
 )
 
-/**
- * A load that the core did not finish, as the JS core's `CoreRequestError`: [type] is the JS
- * error's type, such as `"failed"` or `"aborted"`.
- */
-public class CoreRequestError(public val type: String, message: String) : Exception(message)
+/** The core did not load a segment. */
+public class CoreRequestError(
+    /** `"failed"`, or `"aborted"` when the app stopped the load or started another one. */
+    public val type: String,
+    message: String,
+) : Exception(message)
 
 /**
- * The P2P Media Loader core, with the JS core's calls, names and meanings (specs/api.md). A player
- * integration gives it every manifest and loads its segments through it. Any thread. Each call that
- * gives a value suspends until the core's thread answers, also where JS answers at once (such as
- * [getStreams] or [hasSegment]).
+ * The P2P core, for an app that connects a player of its own. **Most apps do not need it:** the
+ * engines `Media3P2PEngine` and `ProxyP2PEngine` have a core inside and call it for the app.
  *
- * The core runs in a JS engine with a thread of its own: [close] ends it. The synchronous functions
- * of its settings run on that thread: a call that waits for the core throws [IllegalStateException]
- * there, and a wait for the core on another thread stops the core for good. The async ones run on
- * background threads. Without an engine (on 32-bit x86: see KNOWN-ISSUES.md), there is no core: no
- * segment is loadable, the functions are never called, and the player loads every request itself.
+ * The app gives the core each manifest with [processManifest]. For each segment, it asks
+ * [isSegmentLoadable] and loads the segment with [loadSegment]; it loads all other requests itself.
+ * It reports the state of the player with [updatePlayback]. For the next content, it calls
+ * [destroy], and at the end [close].
  *
- * @throws IllegalArgumentException when a config of [CoreConfig] has both `swarmId` and
- *   `swarmIdFunction`, or a number that is not finite.
+ * Call it from any thread. The core has a thread of its own, and a call that gives a value suspends
+ * until that thread answers. In the functions [SwarmIdFunction], [StreamIdBuilder] and
+ * [SegmentFilter], such a call throws [IllegalStateException].
+ *
+ * On a device with a 32-bit x86 processor, there is no P2P: [isSegmentLoadable] always gives false,
+ * and the player loads each segment itself.
  */
 // The JS core's calls, one function each.
 @Suppress("TooManyFunctions")
@@ -74,6 +91,13 @@ internal constructor(
     defaultMemoryLimit: Double? = null,
     newEngine: () -> CoreEngine?,
 ) : AutoCloseable {
+    /**
+     * Starts a core with the settings of [config]. A later change of [config] has no effect: use
+     * [applyDynamicConfig].
+     *
+     * @throws IllegalArgumentException when a part of [config] has both `swarmId` and
+     *   `swarmIdFunction`, or a number that is not finite.
+     */
     @JvmOverloads
     @Throws(IllegalArgumentException::class)
     public constructor(
@@ -109,11 +133,9 @@ internal constructor(
     }
 
     /**
-     * Calls [listener] with the details of each [event] of the core, as the JS core's
-     * `addEventListener`: until [removeEventListener] or [close], also across [destroy]. Any
-     * thread. The listeners run one at a time, in order, on a background thread, never on the
-     * core's: they can call the core, and take their time. The same listener added twice is called
-     * twice, as in JS. With no core, nothing calls it.
+     * Calls [listener] for each [event], until [removeEventListener] or [close]. The listeners stay
+     * after [destroy]. A listener that is added twice is called twice. See
+     * [CoreEventListener.onEvent] for the thread.
      */
     // Swift has EventListener.
     @HiddenFromObjC
@@ -121,17 +143,23 @@ internal constructor(
         events.add(event, listener)
     }
 
-    /** Stops [listener] for [event], as the JS core's `removeEventListener`. Any thread. */
+    /**
+     * Stops [listener] for [event]. It can still get an event that is on its way. A listener that
+     * was added twice is removed once.
+     */
     @HiddenFromObjC
     public fun <T> removeEventListener(event: CoreEvent<T>, listener: CoreEventListener<T>) {
         events.remove(event, listener)
     }
 
     /**
-     * The settings that the core uses: the given ones and the core's defaults, as the JS core's
-     * `getConfig()`, with the given functions. With no core, and after [close], the given settings
-     * and the library's memory limit, in the same shape; after [close] with no functions, because a
-     * closed core keeps nothing of the app.
+     * Gives the settings in use, with the defaults of the core. The stream settings are in
+     * [CoreConfig.mainStream] and [CoreConfig.secondaryStream], also the ones that were given for
+     * both.
+     *
+     * After [close], it gives the settings of the start, without the functions of the app.
+     *
+     * @throws IllegalStateException on the thread of the core: see [Core].
      */
     @Throws(IllegalStateException::class, CancellationException::class)
     public suspend fun getConfig(): CoreConfig {
@@ -140,12 +168,9 @@ internal constructor(
     }
 
     /**
-     * Changes the settings that the core can change while it runs, as the JS core's
-     * `applyDynamicConfig`: the set fields of [config] replace the core's values, for both stream
-     * types or for the one that [DynamicCoreConfig.mainStream] or
-     * [DynamicCoreConfig.secondaryStream] names. To go back to a default, set the default's value;
-     * the derived value of `urgentBufferThreshold` cannot come back (specs/api.md). With no core,
-     * and after [close], nothing changes.
+     * Changes settings during the playback. Only the fields of [config] that are not null change. A
+     * change for one type of stream goes into [DynamicCoreConfig.mainStream] or
+     * [DynamicCoreConfig.secondaryStream]. After [close], it does nothing.
      *
      * @throws IllegalArgumentException when a number of [config] is not finite.
      */
@@ -155,8 +180,10 @@ internal constructor(
     }
 
     /**
-     * The streams that the core registered, in the order of their registration, as the JS core's
-     * `getStreams()`. Empty with no core, and after [close].
+     * Gives the streams that the core knows, in the order in which it found them. Empty after
+     * [close].
+     *
+     * @throws IllegalStateException on the thread of the core: see [Core].
      */
     @Throws(IllegalStateException::class, CancellationException::class)
     public suspend fun getStreams(): List<Stream> {
@@ -165,16 +192,20 @@ internal constructor(
     }
 
     /**
-     * The stream [runtimeId] (for HLS, the media playlist's URL), as the JS core's `getStream`;
-     * null when the core did not register it, with no core, and after [close].
+     * Gives the stream with [runtimeId] (see [Stream.runtimeId]), or null when the core does not
+     * know it.
+     *
+     * @throws IllegalStateException on the thread of the core: see [Core].
      */
     @Throws(IllegalStateException::class, CancellationException::class)
     public suspend fun getStream(runtimeId: String): Stream? =
         session.query("stream", listOf(runtimeId))?.let { jsonObjectOf(it).toStream() }
 
     /**
-     * Whether a stream that the core registered has segment [url], with its [byteRange] if it has
-     * one, as the JS core's `hasSegment`. False with no core, and after [close].
+     * Whether a manifest listed the segment [url]. Give [byteRange] when the segment is a part of a
+     * file. To decide who loads a segment, use [isSegmentLoadable].
+     *
+     * @throws IllegalStateException on the thread of the core: see [Core].
      */
     @JvmOverloads
     @Throws(IllegalStateException::class, CancellationException::class)
@@ -182,24 +213,24 @@ internal constructor(
         session.query("hasSegment", listOf(url, byteRange?.text())) == "true"
 
     /**
-     * Names the source's swarm by [url], without its query, in place of the first manifest's URL,
-     * as the JS core's `setManifestResponseUrl`: call it before the first [processManifest] of the
-     * source; a configured [CoreConfig.swarmId] string still wins. [destroy] forgets it. With no
-     * core, and after [close], it does nothing.
+     * Sets the default name of the content: [url] without its query, in place of the URL of the
+     * manifest. Call it before the first [processManifest] of the content. [destroy] forgets it. A
+     * name from [CoreConfig.swarmId] wins. After [close], it does nothing.
      */
     public fun setManifestResponseUrl(url: String) {
         session.send("manifestResponseUrl", listOf(url))
     }
 
     /**
-     * Gives the core a manifest: [url] after redirects, [requestedUrl] as the player asked for it
-     * when a redirect changed it, and its text. From Java, [requestedUrl] is null when there was no
-     * redirect: the call has no Java overload, which would be (url, data) and read as (url,
-     * requestedUrl).
+     * Gives the core a manifest that the player loaded: an HLS playlist or a DASH MPD. Call it for
+     * each one, and again at each update of a live stream.
      *
-     * @return what the core made of it, with the placement of a live player, as the JS core's
-     *   `processManifest` and `liveDelayFor`; null when the core did not take it, with no core, and
-     *   after [close].
+     * @param url the URL of the manifest after redirects.
+     * @param requestedUrl the URL that the player requested, when a redirect changed it; else null.
+     * @param data the text of the manifest.
+     * @return what the core read. Null when it cannot use the manifest, and after [close]: the
+     *   stream then plays without P2P.
+     * @throws IllegalStateException on the thread of the core: see [Core].
      */
     @Throws(IllegalStateException::class, CancellationException::class)
     public suspend fun processManifest(
@@ -212,14 +243,15 @@ internal constructor(
         }
 
     /**
-     * Gives the core the response to a DASH `SegmentBase` index request ([isSegmentIndex]): the
-     * media file [url], the [byteRange] that the request had, if one, and the response's [data],
-     * which can be wider than the index, as the JS core's `processSegmentIndex`. The stream that
-     * waits for the index gets its segments.
+     * Gives the core the answer to a request for which [isSegmentIndex] is true. The core reads the
+     * segments of the stream from it. For DASH with `SegmentBase` only.
      *
-     * @return what the presentation is after the index, with the placement of a live player, as
-     *   [processManifest] gives; null when no stream waits for an index there, with no core, and
-     *   after [close].
+     * @param url the URL of the media file.
+     * @param byteRange the bytes that the player requested; null for the whole file.
+     * @param data the bytes of the answer. They can be more than the index.
+     * @return the same as [processManifest]. Null when no stream needs this index, and after
+     *   [close].
+     * @throws IllegalStateException on the thread of the core: see [Core].
      */
     @Throws(IllegalStateException::class, CancellationException::class)
     public suspend fun processSegmentIndex(
@@ -232,17 +264,24 @@ internal constructor(
         }
 
     /**
-     * Whether request [url], with its [byteRange] if it has one, is for the external segment index
-     * of a stream that the core registered, as the JS core's `isSegmentIndex`: a DASH `SegmentBase`
-     * index, which the player loads and gives to [processSegmentIndex]. A range that holds the
-     * index counts. False with no core, and after [close].
+     * Whether the request [url] with [byteRange] loads the list of the segments of a DASH stream
+     * with `SegmentBase`. Then the app loads it, and gives the answer to [processSegmentIndex].
+     * Always false for HLS and after [close].
+     *
+     * @throws IllegalStateException on the thread of the core: see [Core].
      */
     @JvmOverloads
     @Throws(IllegalStateException::class, CancellationException::class)
     public suspend fun isSegmentIndex(url: String, byteRange: ByteRange? = null): Boolean =
         session.query("isIndex", listOf(url, byteRange?.text())) == "true"
 
-    /** Whether the core loads segment [url], with its [byteRange] if it has one. */
+    /**
+     * Whether the core loads the segment [url]. With true, load it with [loadSegment]. With false,
+     * such as when P2P is off for it, load it without the core. Give [byteRange] when the segment
+     * is a part of a file.
+     *
+     * @throws IllegalStateException on the thread of the core: see [Core].
+     */
     @JvmOverloads
     @Throws(IllegalStateException::class, CancellationException::class)
     public suspend fun isSegmentLoadable(url: String, byteRange: ByteRange? = null): Boolean =
@@ -261,6 +300,18 @@ internal constructor(
         IllegalStateException::class,
         CancellationException::class,
     )
+    /**
+     * Loads the segment [url] from a peer or over HTTP. Ask [isSegmentLoadable] first. Give
+     * [byteRange] when the segment is a part of a file.
+     *
+     * The core has one load for each [StreamType] at a time: a new load stops the open one of its
+     * type. In Kotlin, a cancel of the coroutine stops the load. In Swift, use
+     * [abortSegmentLoading].
+     *
+     * @throws CoreRequestError when the load fails or stops. After a failure, load the segment
+     *   without the core.
+     * @throws IllegalStateException on the thread of the core: see [Core].
+     */
     public suspend fun loadSegment(url: String, byteRange: ByteRange? = null): SegmentResponse {
         val answer =
             session.call(
@@ -281,24 +332,30 @@ internal constructor(
         }
     }
 
-    /** Aborts the load of segment [url], with its [byteRange] if it has one. */
+    /**
+     * Stops the load of the segment [url], such as after a seek. [loadSegment] then throws a
+     * [CoreRequestError]. It does nothing when there is no such load.
+     */
     @JvmOverloads
     public fun abortSegmentLoading(url: String, byteRange: ByteRange? = null) {
         session.send("abort", listOf(url, byteRange?.text()))
     }
 
     /**
-     * Gives the core the player's playback state, as the JS core's `updatePlayback`: on each
-     * change, and when the player buffers more. With no report, the core takes an empty buffer, and
-     * every request is urgent (specs/api.md).
+     * Tells the core what the player does. Call it when the player starts, stops, seeks or changes
+     * its speed, and about once a second while the buffer changes.
+     *
+     * **Without it, there is almost no P2P:** the core thinks that the buffer is empty, and loads
+     * each segment over HTTP at once.
      */
     public fun updatePlayback(state: PlaybackState) {
         session.send("playback", listOf(state.bufferAhead.toString(), state.rate.toString()))
     }
 
     /**
-     * Readies the core for the next source, as the JS core's `destroy()`: its streams, segments and
-     * peers go, and the open loads are aborted.
+     * Ends the present content: the core leaves its peers, drops its segments and stops the open
+     * loads. The core is then ready for the next content. Settings and listeners stay. To end the
+     * core itself, use [close].
      */
     public fun destroy() {
         session.send("destroy")
@@ -311,9 +368,8 @@ internal constructor(
     }
 
     /**
-     * Ends the core's engine: the open calls fail, and the core does nothing after it. The events
-     * whose delivery has not started go; the event that is delivered now still reaches its other
-     * listeners, and a listener that runs ends as usual.
+     * Ends the core for good and frees its thread and memory. Open calls fail, and later calls do
+     * nothing. A listener that runs now ends as usual, and it gets no more events.
      */
     override fun close() {
         events.close()

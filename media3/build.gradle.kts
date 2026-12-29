@@ -1,7 +1,9 @@
+import org.jetbrains.dokka.gradle.engine.parameters.KotlinPlatform
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 
 plugins {
     alias(libs.plugins.detekt)
+    alias(libs.plugins.dokka)
     alias(libs.plugins.android.library)
 }
 
@@ -41,6 +43,20 @@ kotlin {
         allWarningsAsErrors = true
         optIn.add("com.novage.p2pml.internal.InternalP2pmlApi")
         jvmTarget = JvmTarget.JVM_11
+    }
+}
+
+// Dokka does not find the sources of a module that uses the Android plugin's own Kotlin.
+val reference =
+    dokka.dokkaSourceSets.register("release") {
+        analysisPlatform = KotlinPlatform.AndroidJVM
+        sourceRoots.from("src/main/kotlin")
+        classpath.from(androidComponents.sdkComponents.bootClasspath)
+    }
+
+androidComponents {
+    onVariants(selector().withName("release")) { variant ->
+        reference.configure { classpath.from(variant.compileClasspath) }
     }
 }
 

@@ -1,7 +1,8 @@
 package com.novage.p2pml.core
 
-/** The library's entry point. */
+/** Facts about the library. */
 public object P2pMediaLoader {
+    /** The version of the library, such as `1.0.0`. */
     // Not `const`: a constant is copied into each app that compiles against it.
     @Suppress("MayBeConstant") public val version: String = "0.1.0-dev"
 }

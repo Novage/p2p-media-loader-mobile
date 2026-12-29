@@ -44,37 +44,45 @@ import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.Executors
 import java.util.concurrent.RejectedExecutionException
 
-/** The settings of a [Media3P2PEngine], as the web library's `HlsJsP2PEngineConfig`. */
+/** The settings of a [Media3P2PEngine]. */
 public class Media3P2PEngineConfig
 @JvmOverloads
 constructor(
-    /** The core's settings. */
+    /** The settings of P2P: trackers, the name of the content, limits. */
     public var core: CoreConfig = CoreConfig()
 )
 
-/**
- * The changes of a [Media3P2PEngine]'s settings while it plays, as the web library's
- * `DynamicHlsJsP2PEngineConfig`: for [Media3P2PEngine.applyDynamicConfig].
- */
+/** A change of the settings during the playback, for [Media3P2PEngine.applyDynamicConfig]. */
 public class DynamicMedia3P2PEngineConfig
 @JvmOverloads
 constructor(
-    /** The changes of the core's settings; null changes nothing. */
+    /** The changes of the settings of P2P. Null changes nothing. */
     public var core: DynamicCoreConfig? = null
 )
 
 /**
- * Plays HLS and DASH in Media3 through the P2P Media Loader core, as the web library's
- * `HlsJsP2PEngine` plays HLS in HLS.js (specs/api.md, "Media3"). [buildPlayer] makes the player, or
- * the app does, with [getPartsForExoPlayer] and [bindPlayer]: the core gets every playlist or MPD
- * of the source that it serves, loads the segments it knows, and gets the player's playback state;
- * everything else goes to the given data sources. An item that is neither, such as an MP4 file,
- * plays as in Media3, without P2P. An item's type comes from its MIME type or its URL, as in
- * Media3: an HLS item whose URL does not show it needs `MediaItem.Builder.setMimeType`.
+ * Adds P2P to a Media3 ExoPlayer, for HLS and DASH:
+ * ```kotlin
+ * val engine = Media3P2PEngine(Media3P2PEngineConfig(CoreConfig()))
+ * val player = engine.buildPlayer(context)
+ * player.setMediaItem(MediaItem.fromUri("https://example.com/master.m3u8"))
+ * player.prepare()
+ * player.play()
  *
- * The engine serves one player. The core serves the source of the player's current item: a source
- * that Media3 prepares ahead, as the next item of a playlist or a preload, loads over HTTP until
- * its item plays. [close] ends the core; close the engine after the player.
+ * // At the end: release the player first.
+ * player.release()
+ * engine.close()
+ * ```
+ *
+ * An engine has one player. An app that builds the player itself uses [getPartsForExoPlayer] and
+ * [bindPlayer] in place of [buildPlayer].
+ *
+ * - **The type of an item** comes from its URL or its MIME type, as in Media3. For an HLS or a DASH
+ *   URL that does not show its type, call `setMimeType` of `MediaItem.Builder`.
+ * - **Other items,** such as an MP4 file, play as in Media3, without P2P.
+ * - **In a playlist,** the item that plays has P2P. What Media3 loads ahead for the next item comes
+ *   over HTTP. Give each item a name of its own with [CoreConfig.swarmIdFunction], not with
+ *   `swarmId`.
  */
 // The functions of the web library's engine, and those of the player.
 @Suppress("TooManyFunctions")
@@ -85,8 +93,10 @@ internal constructor(
     private val onPlayback: (PlaybackState) -> Unit = core::updatePlayback,
 ) : AutoCloseable {
     /**
-     * @throws IllegalArgumentException when a config of [Media3P2PEngineConfig.core] has both
-     *   `swarmId` and `swarmIdFunction`.
+     * Makes an engine with the settings of [config].
+     *
+     * @throws IllegalArgumentException when a part of [Media3P2PEngineConfig.core] has both
+     *   `swarmId` and `swarmIdFunction`, or a number that is not finite.
      */
     @JvmOverloads
     public constructor(
@@ -112,31 +122,34 @@ internal constructor(
         get() = served?.link?.placement
 
     /**
-     * The settings that the engine uses, as `HlsJsP2PEngine.getConfig()`: the core's, with its
-     * defaults. After [close], it has no functions.
+     * Gives the settings in use, with the defaults: see [Core.getConfig]. It waits for the engine,
+     * so do not call it on the main thread.
      *
-     * @throws InterruptedIOException when the waiting thread is interrupted.
+     * @throws InterruptedIOException when the thread is interrupted during the wait.
+     * @throws IllegalStateException in a function of the settings that runs on the thread of the
+     *   core, such as [CoreConfig.swarmIdFunction].
      */
     @Throws(InterruptedIOException::class)
     public fun getConfig(): Media3P2PEngineConfig =
         Media3P2PEngineConfig(blocking { core.getConfig() })
 
     /**
-     * Builds the player that plays through the core, as the web library's `HlsJsP2PEngine` with
-     * HLS.js. On [builder], it sets the media source factory, whose HLS and DASH sources are placed
-     * in a live window by the core, the bandwidth meter, which takes the core's bandwidth for the
-     * core's segments, and the load control, which holds a live player's forward buffer to the
-     * core's rule; settings of these three on [builder] do not stay: an app that has its own uses
-     * [getPartsForExoPlayer]. Then it watches the player for the core: its playback state, a stop,
-     * which takes the core out of its swarm, and a live player that falls too far behind, which it
-     * moves back to its place. A live player that fails with `ERROR_CODE_BEHIND_LIVE_WINDOW` starts
-     * again at its default position, its place when the core placed it (`seekToDefaultPosition` and
-     * `prepare`), as Media3 recommends: the app's listeners still get the error, and the app needs
-     * no recovery of its own. [upstream] loads what the core does not: the playlists, the segments
-     * that the core does not know, keys and every other request.
+     * Builds a player with P2P.
      *
-     * Call it on the thread that uses the player, once: the engine serves one player.
+     * The engine sets its own media source factory, load control and bandwidth meter on [builder],
+     * and replaces yours without an error. If you have one of these, use [getPartsForExoPlayer].
      *
+     * In a live stream, the engine also controls the player:
+     * - It places the player some segments behind the live edge, so that peers have time to share.
+     * - It moves the player back to this place when it falls too far behind, such as after a long
+     *   pause.
+     * - It starts the player again after `ERROR_CODE_BEHIND_LIVE_WINDOW`. Your listeners still get
+     *   this error, but the app does not need to do anything.
+     *
+     * Call it once, on the thread that uses the player.
+     *
+     * @param upstream loads everything that the engine does not: playlists, keys and segments
+     *   without P2P. For headers on the segments with P2P, use [CoreConfig.httpRequestSetup] too.
      * @throws IllegalStateException when the engine has a player already.
      */
     @OptIn(UnstableApi::class)
@@ -151,12 +164,13 @@ internal constructor(
     }
 
     /**
-     * The parts of a player that the app builds itself, as `HlsJsP2PEngine.getConfigForHlsJs()`:
-     * for an app with a load control, a bandwidth meter or settings of its media sources of its
-     * own, and for a player that other code builds, such as Media3's `DefaultPreloadManager`. The
-     * player needs all three parts, and then [bindPlayer]; [buildPlayer] does the same in one call.
-     * The engine's parts work on top of [loadControl] and [bandwidthMeter]. [upstream] is as in
-     * [buildPlayer].
+     * Gives the parts for a player that the app builds itself: with a load control, a bandwidth
+     * meter or settings of the media sources of its own, or with code such as Media3's
+     * `DefaultPreloadManager`. Set all parts on the player, and then call [bindPlayer].
+     *
+     * @param upstream loads everything that the engine does not: see [buildPlayer].
+     * @param loadControl your load control. The engine adds its limit for live streams to it.
+     * @param bandwidthMeter your bandwidth meter. The engine adds its own measurement to it.
      */
     @OptIn(UnstableApi::class)
     @JvmOverloads
@@ -173,17 +187,15 @@ internal constructor(
         )
 
     /**
-     * Watches [player], which the app built with the parts of [getPartsForExoPlayer], for the core,
-     * as `HlsJsP2PEngine.bindHls()`: see [buildPlayer] for what the watch does. Without it, the
-     * player plays with no P2P. Call it before the app prepares the player: the engine does its
-     * part from here on. A live player that plays already stays where Media3 started it, near the
-     * live edge, where peers have little to give, until it seeks to its default position; where
-     * Media3 can change the speed of the stream, it goes back to its place slowly. An error before
-     * this call is the app's.
+     * Connects the engine to [player], which the app built with the parts of
+     * [getPartsForExoPlayer]. Without this call, there is no P2P. [buildPlayer] describes what the
+     * engine then does.
      *
-     * Call it on the thread that uses the player, once: the engine serves one player.
+     * Call it once, on the thread that uses the player, and before `prepare`. A live stream that
+     * plays already stays near the live edge, where peers have little to give.
      *
-     * @throws IllegalStateException when the engine has a player already, or on another thread.
+     * @throws IllegalStateException when the engine has a player already, or on another thread than
+     *   the player's.
      */
     public fun bindPlayer(player: ExoPlayer) {
         checkNoPlayer()
@@ -239,9 +251,13 @@ internal constructor(
     }
 
     /**
-     * Changes the settings that the core can change while it plays, as
-     * `HlsJsP2PEngine.applyDynamicConfig`: see [Core.applyDynamicConfig]. For example, P2P off on a
-     * metered network.
+     * Changes settings during the playback, such as no upload on a mobile network:
+     * ```kotlin
+     * val changes = DynamicCoreConfig().apply { isP2PUploadDisabled = true }
+     * engine.applyDynamicConfig(DynamicMedia3P2PEngineConfig(changes))
+     * ```
+     *
+     * Only the fields that are not null change.
      *
      * @throws IllegalArgumentException when a number of [config] is not finite.
      */
@@ -249,21 +265,23 @@ internal constructor(
         config.core?.let(core::applyDynamicConfig)
     }
 
-    /** The core's events, as `HlsJsP2PEngine.addEventListener`: see [Core.addEventListener]. */
+    /**
+     * Calls [listener] for each [event], until [removeEventListener] or [close]. See
+     * [CoreEventListener.onEvent] for the thread.
+     */
     public fun <T> addEventListener(event: CoreEvent<T>, listener: CoreEventListener<T>) {
         core.addEventListener(event, listener)
     }
 
-    /** As `HlsJsP2PEngine.removeEventListener`: see [Core.removeEventListener]. */
+    /** Stops [listener] for [event]. It can still get an event that is on its way. */
     public fun <T> removeEventListener(event: CoreEvent<T>, listener: CoreEventListener<T>) {
         core.removeEventListener(event, listener)
     }
 
     /**
-     * Readies the core for the next source, as `HlsJsP2PEngine.destroy()`: its streams, segments
-     * and peers go. The engine does it itself when the player's current item changes, and when the
-     * app stops the player; the current item's source gets the core again at the player's next
-     * change.
+     * Ends P2P for the present content: the engine leaves its peers and drops its segments. An app
+     * does not need this call: the engine does it when the player stops, when it is released and
+     * when it goes to another item. To end the engine itself, use [close].
      */
     public fun destroy() {
         synchronized(lock) {
@@ -272,7 +290,10 @@ internal constructor(
         }
     }
 
-    /** Ends the core and the watch of the player: the segments load through upstream after it. */
+    /**
+     * Ends the engine for good, and frees its threads and memory. Release the player first. A
+     * player that still plays goes on without P2P.
+     */
     override fun close() {
         watch?.stop()
         handOvers.shutdownNow()

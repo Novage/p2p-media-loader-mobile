@@ -17,58 +17,81 @@ import kotlinx.atomicfu.locks.SynchronizedObject
 import kotlinx.atomicfu.locks.synchronized
 import kotlinx.coroutines.CoroutineDispatcher
 
-/** The settings of a [ProxyP2PEngine], as the web library's `HlsJsP2PEngineConfig`. */
+/** The settings of a [ProxyP2PEngine]. */
 public class ProxyP2PEngineConfig
 @JvmOverloads
 constructor(
-    /** The core's settings. */
+    /** The settings of P2P: trackers, the name of the content, limits. */
     public var core: CoreConfig = CoreConfig()
 )
 
-/**
- * The changes of a [ProxyP2PEngine]'s settings while it plays, as the web library's
- * `DynamicHlsJsP2PEngineConfig`: for [ProxyP2PEngine.applyDynamicConfig].
- */
+/** A change of the settings during the playback, for [ProxyP2PEngine.applyDynamicConfig]. */
 public class DynamicProxyP2PEngineConfig
 @JvmOverloads
 constructor(
-    /** The changes of the core's settings; null changes nothing. */
+    /** The changes of the settings of P2P. Null changes nothing. */
     public var core: DynamicCoreConfig? = null
 )
 
 /**
- * What the engine needs from the app's player, and gives to it (specs/local-server.md, "The player
- * adapter"). The engine calls it on the thread that called [ProxyP2PEngine.openStream]; it must
- * return at once. A throw is only a warning in the log.
+ * Connects the engine to the player of the app. For AVPlayer, use the ready `AVPlayerAdapter`. For
+ * another player, write one:
+ * ```kotlin
+ * class MyPlayerAdapter(private val player: MyPlayer) : PlayerAdapter {
+ *     override fun playbackState() =
+ *         PlaybackState(
+ *             bufferAhead = player.bufferedSeconds,
+ *             rate = if (player.isPlaying) player.speed else 0.0,
+ *         )
+ *
+ *     // Optional, for a player that has these settings.
+ *     override fun setLiveDelay(delay: LiveDelay) {
+ *         player.setLiveOffset(delay.delay)
+ *         player.setMaxBuffer(delay.playerBuffer)
+ *     }
+ * }
+ * ```
+ *
+ * The engine calls it on the thread that called [ProxyP2PEngine.openStream]. Its functions must
+ * return at once. When one throws, the log gets a warning, and the playback goes on.
  */
 public fun interface PlayerAdapter {
-    /** The player's state now. The engine asks once a second while the stream is open. */
+    /**
+     * Gives what the player does now. The engine asks once a second while the stream is open.
+     *
+     * **Give the real buffer:** with a buffer of 0, the engine loads each segment over HTTP at
+     * once, and there is almost no P2P.
+     */
     public fun playbackState(): PlaybackState
 
     /**
      * Places the player in a live stream: how far behind the live edge it plays, and how much it
-     * buffers. Called when the core has the values, before the player gets its first live main
-     * playlist, and at each change; never for a stream that is not live. A player with no such
-     * settings leaves it out: it plays, with less P2P. An app that plays one stream after another
-     * in one player removes these settings itself. While a playlist grows, the delay grows with it:
-     * a player that jumps at each change is placed once.
+     * buffers. The engine calls it before the player gets the first live playlist, and again when
+     * the values change. It does not call it for VOD.
+     *
+     * Without it, a live stream plays with less P2P. In a stream that has just started, the values
+     * grow for some time: a player that jumps at each change must take only the first ones. When
+     * the player goes on to another content, the app removes these settings from the player.
      */
     public fun setLiveDelay(delay: LiveDelay) {}
 }
 
-/** A stream that the engine opened for the app's player. */
+/** A stream that [ProxyP2PEngine.openStream] opened. */
 public class ProxyStream
 internal constructor(
     /**
-     * The URL for the player. It is another one for each stream: do not build it or keep it. On
-     * Apple platforms, it has a secret, which lets other apps use the server: do not log it.
+     * The URL to give to the player. It is another one for each stream: do not build it and do not
+     * keep it.
+     *
+     * On Apple platforms, it contains a secret that keeps other apps out: do not log it and do not
+     * send it away.
      */
     public val localUrl: String,
     private val end: () -> Unit,
 ) : AutoCloseable {
     /**
-     * Says that the player no longer plays the stream: stop the player first. The core leaves the
-     * swarm, and the local URLs of the stream work no more.
+     * Ends the stream: the library leaves its peers, and the local URL works no more. Stop the
+     * player first.
      */
     override fun close() {
         end()
@@ -76,11 +99,30 @@ internal constructor(
 }
 
 /**
- * Plays HLS through the P2P Media Loader core in any player that plays a URL
- * (specs/local-server.md): [openStream] gives a URL of a server on this device, which passes the
- * player's requests to the origin, and loads the segments that the core knows through the core.
+ * Adds P2P to a player that plays an HLS URL, such as AVPlayer, ExoPlayer or VLC. [openStream]
+ * gives a URL of a small HTTP server in the app, and the player plays this URL:
+ * ```kotlin
+ * val engine = ProxyP2PEngine(ProxyP2PEngineConfig(CoreConfig()))
+ * val stream = engine.openStream(manifestUrl, MyPlayerAdapter(player))
+ * player.play(stream.localUrl)
  *
- * The engine has one open stream. [close] ends the core; close the engine after the player.
+ * // At the end of the stream: stop the player first.
+ * stream.close()
+ * // At the end of the engine.
+ * engine.close()
+ * ```
+ *
+ * In Swift, with AVPlayer:
+ * ```swift
+ * let engine = try ProxyP2PEngine(config: ProxyP2PEngineConfig(core: CoreConfig()))
+ * let stream = try engine.openStream(
+ *     manifestUrl: manifestUrl, adapter: AVPlayerAdapter(player: player))
+ * player.replaceCurrentItem(with: AVPlayerItem(url: URL(string: stream.localUrl)!))
+ * ```
+ *
+ * An engine has one open stream at a time. Use one engine for all contents of a player, one after
+ * another. On Android, the app must allow HTTP without encryption to `127.0.0.1`. For Media3, the
+ * engine `Media3P2PEngine` is the better choice.
  */
 public class ProxyP2PEngine
 internal constructor(
@@ -91,7 +133,9 @@ internal constructor(
     private val callerDispatcher: () -> CoroutineDispatcher = ::callerDispatcher,
 ) : AutoCloseable {
     /**
-     * @throws IllegalArgumentException when a config of [ProxyP2PEngineConfig.core] has both
+     * Makes an engine with the settings of [config].
+     *
+     * @throws IllegalArgumentException when a part of [ProxyP2PEngineConfig.core] has both
      *   `swarmId` and `swarmIdFunction`, or a number that is not finite.
      */
     @JvmOverloads
@@ -108,18 +152,25 @@ internal constructor(
     private var isClosed = false
 
     /**
-     * The settings that the engine uses, as `HlsJsP2PEngine.getConfig()`: the core's, with its
-     * defaults. It has the app's functions in `mainStream` and `secondaryStream` only, so a config
-     * for another engine needs its own `httpRequestSetup`: the server uses the one of the core.
-     * After [close], it has no functions.
+     * Gives the settings in use, with the defaults: see [Core.getConfig].
+     *
+     * The functions of the app are in `mainStream` and `secondaryStream` here. To make another
+     * engine with these settings, set [CoreConfig.httpRequestSetup] again.
+     *
+     * @throws IllegalStateException in a function of the settings that runs on the thread of the
+     *   core, such as [CoreConfig.swarmIdFunction].
      */
     @Throws(IllegalStateException::class, CancellationException::class)
     public suspend fun getConfig(): ProxyP2PEngineConfig = ProxyP2PEngineConfig(core.getConfig())
 
     /**
-     * Changes the settings that the core can change while it plays, as
-     * `HlsJsP2PEngine.applyDynamicConfig`: see [Core.applyDynamicConfig]. For example, P2P off on a
-     * metered network.
+     * Changes settings during the playback, such as no upload on a mobile network:
+     * ```kotlin
+     * val changes = DynamicCoreConfig().apply { isP2PUploadDisabled = true }
+     * engine.applyDynamicConfig(DynamicProxyP2PEngineConfig(changes))
+     * ```
+     *
+     * Only the fields that are not null change.
      *
      * @throws IllegalArgumentException when a number of [config] is not finite.
      */
@@ -130,31 +181,41 @@ internal constructor(
         changes.httpRequestSetup?.let { setup = it }
     }
 
-    /** The core's events, as `HlsJsP2PEngine.addEventListener`: see [Core.addEventListener]. */
+    /**
+     * Calls [listener] for each [event], until [removeEventListener] or [close], for all streams of
+     * the engine. See [CoreEventListener.onEvent] for the thread.
+     */
     // Swift has EventListener.
     @HiddenFromObjC
     public fun <T> addEventListener(event: CoreEvent<T>, listener: CoreEventListener<T>) {
         core.addEventListener(event, listener)
     }
 
-    /** As `HlsJsP2PEngine.removeEventListener`: see [Core.removeEventListener]. */
+    /** Stops [listener] for [event]. It can still get an event that is on its way. */
     @HiddenFromObjC
     public fun <T> removeEventListener(event: CoreEvent<T>, listener: CoreEventListener<T>) {
         core.removeEventListener(event, listener)
     }
 
     /**
-     * Opens the HLS stream [manifestUrl], the real URL of its master or media playlist, for the
-     * player of [adapter], and closes the stream that was open. Give [ProxyStream.localUrl] to the
-     * player.
+     * Opens an HLS stream for the player of [adapter]. Give [ProxyStream.localUrl] to the player. A
+     * stream that was open before closes.
      *
-     * Where the local server cannot run, `localUrl` is [manifestUrl], and the player plays without
-     * P2P: on 32-bit x86 (KNOWN-ISSUES.md), for a URL that is not `http` or `https`, on a network
-     * whose proxy also takes the requests to `127.0.0.1`, and after [close]. When the device moves
-     * to such a network later, the app opens the stream again.
+     * Sometimes the library cannot run its server. Then `localUrl` is [manifestUrl] itself, and the
+     * stream plays without P2P. The app does nothing special. This happens:
+     * - for a URL that is not `http` or `https`
+     * - in a network with a proxy that takes also the requests to `127.0.0.1`
+     * - on a device with a 32-bit x86 processor
+     * - when the system does not let the app open a port
+     * - after [close] of the engine
      *
-     * @throws IllegalStateException on a thread with no event loop (on Android, a `Looper`; on iOS,
-     *   only the main thread has one): the engine calls [adapter] on this thread.
+     * When the device moves to a network with such a proxy during the playback, open the stream
+     * again.
+     *
+     * @param manifestUrl the public URL of the master or the media playlist.
+     * @param adapter connects the engine to the player.
+     * @throws IllegalStateException on a thread with no event loop. On Android, the thread needs a
+     *   `Looper`. On Apple platforms, it must be the main thread.
      */
     @Throws(IllegalStateException::class)
     public fun openStream(manifestUrl: String, adapter: PlayerAdapter): ProxyStream {
@@ -193,7 +254,10 @@ internal constructor(
         }
     }
 
-    /** Closes the open stream, and ends the core. */
+    /**
+     * Ends the open stream and the engine, and frees its threads and memory. Stop the player first.
+     * The engine cannot be used again.
+     */
     override fun close() {
         synchronized(lock) {
             isClosed = true

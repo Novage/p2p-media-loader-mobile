@@ -1,4 +1,5 @@
 import java.util.Properties
+import org.jetbrains.dokka.gradle.DokkaExtension
 
 plugins {
     // Gives the root project the `check` task that Spotless adds its check to.
@@ -9,6 +10,7 @@ plugins {
     alias(libs.plugins.android.lint) apply false
     alias(libs.plugins.kotlin.multiplatform) apply false
     alias(libs.plugins.detekt) apply false
+    alias(libs.plugins.dokka)
     alias(libs.plugins.spotless)
 }
 
@@ -58,6 +60,33 @@ extra.set("appleTargets", appleTargets)
 subprojects {
     tasks.configureEach {
         if (name.contains("tvos", ignoreCase = true) && "Test" in name) enabled = false
+    }
+}
+
+// The API reference for the people who use the library, in build/dokka/html: ./gradlew
+// dokkaGenerateHtml. It fails on a public declaration with no comment and on a wrong link.
+dokka { moduleName = "P2P Media Loader Native" }
+
+dependencies {
+    dokka(project(":core"))
+    dokka(project(":media3"))
+    dokka(project(":proxy"))
+}
+
+subprojects {
+    plugins.withId("org.jetbrains.dokka") {
+        extensions.configure<DokkaExtension> {
+            // As its Maven artifact.
+            moduleName = "p2p-media-loader-${project.name}"
+            dokkaPublications.configureEach { failOnWarning = true }
+            dokkaSourceSets.configureEach {
+                reportUndocumented = true
+                perPackageOption {
+                    matchingRegex = """com\.novage\.p2pml\.(internal|engine)(\..*)?"""
+                    suppress = true
+                }
+            }
+        }
     }
 }
 

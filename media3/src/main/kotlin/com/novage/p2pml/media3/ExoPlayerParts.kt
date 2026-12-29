@@ -8,33 +8,45 @@ import androidx.media3.exoplayer.source.MediaSource
 import androidx.media3.exoplayer.upstream.BandwidthMeter
 
 /**
- * What a player needs to play through a [Media3P2PEngine], from
- * [Media3P2PEngine.getPartsForExoPlayer]. A player needs all three: [applyTo] sets them on a
- * builder. Code that builds a player in another way, such as Media3's `DefaultPreloadManager`,
- * takes them one by one. Then [Media3P2PEngine.bindPlayer] takes the player.
+ * The three parts that connect a player to a [Media3P2PEngine], for an app that builds the player
+ * itself:
+ * ```kotlin
+ * val parts = engine.getPartsForExoPlayer(context)
+ * val player = parts.applyTo(ExoPlayer.Builder(context)).build()
+ * engine.bindPlayer(player)
+ * ```
+ *
+ * A player needs all three. Take them one by one only for code with setters of its own, such as
+ * Media3's `DefaultPreloadManager`.
  */
 @OptIn(UnstableApi::class)
 public class ExoPlayerParts
 internal constructor(
     /**
-     * Makes the HLS and DASH sources that play through the core, and Media3's own sources for items
-     * of another type. The app can set its own DRM session manager provider, error policy and the
-     * like on it. Without it, there is no P2P.
+     * Makes the media sources. HLS and DASH play through the engine, and other items as in Media3
+     * without the engine. Set your DRM session manager provider or your error policy on it.
+     *
+     * Without this part, there is no P2P.
      */
     public val mediaSourceFactory: MediaSource.Factory,
     /**
-     * The app's load control, with a live player's forward buffer held to the core's rule. Without
-     * it, a live player loads the segments that are left to peers itself.
+     * The load control: yours, or the default one of Media3, which also limits the buffer in a live
+     * stream.
+     *
+     * Without this part, the player of a live stream loads the segments over HTTP that peers could
+     * give.
      */
     public val loadControl: LoadControl,
     /**
-     * The app's bandwidth meter, with the core's bandwidth for the core's segments. Without it, the
-     * player measures them by the clock: one that the core had already looks too fast, and the
-     * player can choose a wrong quality.
+     * The bandwidth meter: yours, or the default one of Media3, which also uses what the engine
+     * measures.
+     *
+     * Without this part, the player measures a wrong bandwidth for segments that were in memory
+     * already, and can choose a wrong video quality.
      */
     public val bandwidthMeter: BandwidthMeter,
 ) {
-    /** Sets the three parts on [builder], and gives it back. */
+    /** Sets the three parts on [builder] and gives [builder] back. */
     public fun applyTo(builder: ExoPlayer.Builder): ExoPlayer.Builder =
         builder
             .setMediaSourceFactory(mediaSourceFactory)

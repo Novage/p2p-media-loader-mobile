@@ -31,19 +31,26 @@ import platform.CoreMedia.CMTimeMakeWithSeconds
 import platform.Foundation.NSValue
 
 /**
- * The adapter of AVPlayer, for [ProxyP2PEngine.openStream]: an app with AVPlayer writes none. One
- * adapter can serve all the streams of [player].
+ * Connects a [ProxyP2PEngine] to an `AVPlayer`:
+ * ```swift
+ * let adapter = AVPlayerAdapter(player: player)
+ * let stream = try engine.openStream(manifestUrl: manifestUrl, adapter: adapter)
+ * player.replaceCurrentItem(with: AVPlayerItem(url: URL(string: stream.localUrl)!))
+ * ```
  *
- * It places a live stream with the `configuredTimeOffsetFromLive` and the
- * `preferredForwardBufferDuration` of the player's item, which it sets once for each item. A value
- * that the app set itself stays as it is, except an offset that is the same as the player's
- * `recommendedTimeOffsetFromLive`.
+ * One adapter can serve all streams of its player. Use it on the main thread.
+ *
+ * In a live stream, it sets the `configuredTimeOffsetFromLive` and the
+ * `preferredForwardBufferDuration` of the player's item, once for each item. A value that the app
+ * set before stays, except an offset that is the same as the `recommendedTimeOffsetFromLive` of the
+ * item.
  */
 public class AVPlayerAdapter(private val player: AVPlayer) : PlayerAdapter {
     private var liveDelay: LiveDelay? = null
     // The item that has its place. The app decides how long an item lives.
     private var placedItem: WeakReference<AVPlayerItem>? = null
 
+    /** Gives the buffer and the rate of the player. */
     override fun playbackState(): PlaybackState {
         val item = player.currentItem ?: return PlaybackState(0.0, 0.0)
         // An app can load the asset, and with it the playlist, before the player has the item.
@@ -52,6 +59,7 @@ public class AVPlayerAdapter(private val player: AVPlayer) : PlayerAdapter {
         return PlaybackState(bufferAhead(item), if (isPlaying) player.rate.toDouble() else 0.0)
     }
 
+    /** Places the current item of the player in a live stream. */
     override fun setLiveDelay(delay: LiveDelay) {
         liveDelay = delay
         player.currentItem?.let(::place)
