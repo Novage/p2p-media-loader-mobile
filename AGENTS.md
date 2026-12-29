@@ -116,8 +116,7 @@ its own, tested with web peers in the same swarm.
   Apple platforms. A platform source set holds only what needs the platform, such as JNI, the
   logs or the HTTP engine; a plan names each such file and its reason. What
   iOS, tvOS and macOS share is in `appleMain`, and `iosMain` holds only what the
-  others do not have: a Mac is where this code is developed and tested first. tvOS is
-  built and not tested (KNOWN-ISSUES.md).
+  others do not have: a Mac is where this code is developed and tested first.
   Tests go in `commonTest` in the same way, with the HTTP and WebSocket server
   of `testing/`, which is not published. `:media3` is Android only, as Media3
   is.

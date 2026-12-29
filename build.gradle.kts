@@ -59,7 +59,7 @@ val appleTargets = buildList {
 
 extra.set("appleTargets", appleTargets)
 
-// The library for tvOS is only built, not tested: its tests need a simulator that Xcode does not
+// The tests do not run for tvOS: they need a simulator that Xcode does not
 // bring, and iOS runs the same code.
 subprojects {
     tasks.configureEach {

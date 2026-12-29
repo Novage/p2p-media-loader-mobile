@@ -59,10 +59,6 @@ that describes the behaviour, not here.
   are, and leaves the licences and the keys to the player, on Android (Widevine) and on
   Apple platforms (FairPlay). Low-latency DASH and multi-period DASH VOD are not tested
   either.
-- **The library is not tested on tvOS.** The build makes it for the Apple TV and for its
-  simulator, from the code that iOS runs, but it never ran there. A person with an Apple
-  TV can test it: at first the local server with AVPlayer, the way back after the app was
-  in the background, and the memory of a long VOD.
 - **On iOS and macOS, a hostile app can disturb the playback.** It runs at the same time
   and opens connections to the local server without a pause: the server then closes the
   oldest ones that did not show the secret, and the player's can be among them. That app

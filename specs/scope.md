@@ -31,8 +31,8 @@ segment identity and peer messages are those of the web project; see
 - **Android TV** has nothing of its own in the library. The app gives what a TV needs: the
   entry in the launcher, the control with a remote, and a pause when the viewer leaves
   the app, because a TV shows no notification that stops the sound.
-- **tvOS is not tested** ([KNOWN-ISSUES.md](../KNOWN-ISSUES.md)). It has its own build of
-  the same code as iOS, and what the specs say about iOS is the design for tvOS too.
+- **tvOS** has its own build of the same code as iOS. What the specs say about iOS is the design
+  for tvOS too.
 
 Windows, Linux and the web are outside the scope. The web has P2P Media Loader
 itself.

@@ -132,8 +132,3 @@ stream:** test yours before you ship it.
 
 The App Store asks if your app has encryption that is not a part of the system. The library
 has: it encrypts the connections to peers with its own copy of Mbed TLS.
-
-## Apple TV
-
-The library is built for tvOS from the same code. **Nobody has tested it there.** If you
-try it, tell us in the [issues](https://github.com/Novage/p2p-media-loader-native/issues).

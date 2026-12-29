@@ -20,8 +20,7 @@ version 5 or later.
 | iOS, macOS, tvOS   | [AVPlayer](guides/avplayer.md)           | HLS       | iOS 15, macOS 12 (Apple silicon), tvOS 15 |
 | iOS, macOS, tvOS   | [Other players](guides/other-players.md) | HLS       | The same                                  |
 
-Live streams and VOD work. The library is built for tvOS, but nobody has tested it
-there.
+Live streams and VOD work.
 
 ## Android
 
