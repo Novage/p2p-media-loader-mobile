@@ -27,7 +27,7 @@ val ndkHost =
 extra.set("ndkHost", ndkHost)
 
 // The Apple targets that this computer can build: none on Linux and Windows, macOS where Kotlin
-// finds an Xcode (or tools/no-xcode, see the README), and iOS and tvOS where Xcode has their SDKs.
+// finds an Xcode (or tools/no-xcode, see CONTRIBUTING.md), and iOS and tvOS where Xcode has their SDKs.
 fun xcrun(vararg arguments: String): Boolean =
     providers
         .exec {
@@ -41,7 +41,7 @@ fun xcrun(vararg arguments: String): Boolean =
 val appleTargets = buildList {
     if (System.getProperty("os.name").startsWith("Mac")) {
         if (xcrun("--no-cache", "--find", "xcodebuild")) add("macosArm64")
-        else logger.warn("No Xcode: this build has no Apple targets. See README.md, \"Build\".")
+        else logger.warn("No Xcode: this build has no Apple targets. See CONTRIBUTING.md, \"Build\".")
         if (xcrun("--sdk", "iphoneos", "--show-sdk-path")) {
             add("iosArm64")
             add("iosSimulatorArm64")

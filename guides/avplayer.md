@@ -1,0 +1,112 @@
+# AVPlayer
+
+AVPlayer does not let an app load the segments of a stream. So the library runs a small
+HTTP server inside your app, and AVPlayer plays the stream from there. This works for HLS
+on iOS, macOS and tvOS. AVPlayer does not play DASH.
+
+The [main page](../README.md) has the installation and a complete example. The names:
+
+- **`ProxyP2PEngine`** has the settings, the events and the peers. Make one for each
+  player, and use it for all the streams of that player.
+- **`ProxyStream`** is one open stream. Its `localUrl` is what AVPlayer plays.
+- **`AVPlayerAdapter`** tells the library how much AVPlayer has buffered, and places
+  AVPlayer in a live stream.
+
+## Info.plist
+
+| Key                                                  | Why                                                                                                                                                      |
+| ---------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `NSAppTransportSecurity` > `NSAllowsLocalNetworking` | The local URL is `http`.                                                                                                                                 |
+| `NSLocalNetworkUsageDescription`                     | iOS and macOS ask the user before the first connection to a peer on the same network, and show this text. When the user refuses, other peers still work. |
+| `UIBackgroundModes` with `audio`                     | Only for playback with the screen locked or in the background: [Background](background.md).                                                              |
+
+When your own server uses `http`, allow its host too. `NSAllowsArbitraryLoadsForMedia` is
+not enough, because the library loads the stream, and not AVPlayer.
+
+## Open, change and close a stream
+
+```swift
+let stream = try engine.openStream(
+    manifestUrl: url.absoluteString, adapter: AVPlayerAdapter(player: player))
+player.replaceCurrentItem(with: AVPlayerItem(url: URL(string: stream.localUrl)!))
+```
+
+- **Call it on the main thread.** On another thread, it throws an error.
+- **For the next stream,** call `openStream` again and give the new local URL to the
+  player. The stream before it closes.
+- **At the end,** stop the player first, and then call `engine.close()`. A closed engine
+  cannot open a stream.
+- **Do not keep the local URL and do not log it.** It is another one each time, and it
+  contains a secret that keeps other apps out. An error of AVPlayer can have this URL in
+  its text.
+- **When P2P is not possible,** `localUrl` is the URL that you gave. The stream then plays
+  without P2P, and your code does not change.
+
+## Settings
+
+A setting that you do not set is `nil`, and the library uses its default. A number or a
+`Bool` that is not a literal needs a Kotlin type:
+
+```swift
+let config = CoreConfig()
+config.swarmId = "movie-42"
+config.p2pMaxPeers = 30
+config.isP2PUploadDisabled = KotlinBoolean(bool: isOnCellular)
+let engine = try ProxyP2PEngine(config: ProxyP2PEngineConfig(core: config))
+```
+
+[Settings and events](settings.md) has the settings that most apps need.
+
+## Events
+
+```swift
+let listener = EventListener(event: CoreEventOnChunkDownloaded.shared) {
+    @Sendable [weak self] chunk in
+    let isFromPeer = chunk.downloadSource == .p2p
+    let bytes = chunk.bytesLength
+    Task { @MainActor [weak self] in self?.count(bytes, isFromPeer: isFromPeer) }
+}
+engine.addEventListener(listener: listener)
+```
+
+- **Write `@Sendable` in Swift 6.** The library calls the function on a thread of its own.
+  Without `@Sendable`, the function can belong to the main actor, and the app crashes at
+  the first event.
+- **Write `[weak self]`** when `self` owns the engine. The engine holds the function until
+  `close()`.
+- If the compiler reports that a type of the library is not `Sendable`, write
+  `@preconcurrency import P2PMediaLoader`.
+
+## Live streams
+
+`AVPlayerAdapter` places the player some segments behind the live edge, so that peers have
+time to share the new segments. It sets `configuredTimeOffsetFromLive` and
+`preferredForwardBufferDuration` of the item. A value that your app sets before stays.
+
+**A seek must stay inside `seekableTimeRanges` of the item.** AVPlayer ends this range at
+the place that the adapter sets, and not at the live edge. After a seek past the end of the
+range, the picture stands still. A button that skips forward needs this limit:
+
+```swift
+func skipForward(_ seconds: Double) {
+    guard let end = player.currentItem?.seekableTimeRanges.last?.timeRangeValue.end else { return }
+    let target = player.currentTime() + CMTime(seconds: seconds, preferredTimescale: 600)
+    player.seek(to: min(target, end))
+}
+```
+
+## Tokens and headers
+
+Give your headers to the library with `httpRequestSetup`, and not to AVPlayer:
+[Settings](settings.md#tokens-and-headers). The library does not send an `Authorization`
+header or a cookie of AVPlayer to your server.
+
+## FairPlay
+
+Peers share the encrypted segments. The licence comes from your server, as without the
+library: the library does not touch `skd://` URLs.
+
+## Apple TV
+
+The library is built for tvOS from the same code. **Nobody has tested it there.** If you
+try it, tell us in the [issues](https://github.com/Novage/p2p-media-loader-native/issues).

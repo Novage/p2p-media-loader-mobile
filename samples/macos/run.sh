@@ -1,5 +1,5 @@
 #!/bin/bash
-# Builds the macOS demo and starts it: README.md, "The macOS demo".
+# Builds the macOS demo and starts it: CONTRIBUTING.md, "The macOS demo".
 # Each start is one more peer. The options go to the app: ../apple/Options.swift.
 set -euo pipefail
 
@@ -9,7 +9,7 @@ build="$here/build"
 app="$build/P2P Demo.app"
 framework="$root/proxy/build/bin/macosArm64/releaseFramework/P2PMediaLoader.framework"
 
-# Without Xcode, and with no JDK of its own: README.md, "Build".
+# Without Xcode, and with no JDK of its own: CONTRIBUTING.md, "Build".
 xcodebuild -version > /dev/null 2>&1 || PATH="$root/tools/no-xcode:$PATH"
 studio="/Applications/Android Studio.app/Contents/jbr/Contents/Home"
 if [ -z "${JAVA_HOME:-}" ] && [ -d "$studio" ]; then export JAVA_HOME="$studio"; fi

@@ -1,5 +1,5 @@
 #!/bin/bash
-# Builds the iOS demo and starts it in the simulator: README.md, "The iOS demo".
+# Builds the iOS demo and starts it in the simulator: CONTRIBUTING.md, "The iOS demo".
 # In Debug, as Xcode does it.
 # The options go to the app: ../apple/Options.swift. SIMULATOR names another simulator than the one
 # that runs.

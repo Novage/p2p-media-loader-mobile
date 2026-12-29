@@ -31,7 +31,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
-      # The lowest JDK that the README names.
+      # The lowest JDK that CONTRIBUTING.md names.
       - uses: actions/setup-java@v6
         with:
           distribution: temurin

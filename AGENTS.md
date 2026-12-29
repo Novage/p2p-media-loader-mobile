@@ -73,7 +73,7 @@ its own, tested with web peers in the same swarm.
 - **Temporary edits are always removed** before a change is reported done.
 - **Verify before reporting done:**
   - `./gradlew spotlessApply`, then `./gradlew build`, with `JAVA_HOME` set
-    as the README says. The build fails on a warning from the Kotlin
+    as CONTRIBUTING.md says. The build fails on a warning from the Kotlin
     compiler, Android lint, detekt (with type resolution), the C compiler and
     clang-tidy, on a failed test (the JVM tests and the C tests with
     AddressSanitizer and UndefinedBehaviorSanitizer), and on a ktfmt,
@@ -85,7 +85,7 @@ its own, tested with web peers in the same swarm.
     also runs the tests on macOS and in the iOS simulator on a Mac, and compiles
     the demos for both and the XCFramework: before a push, run these on a Mac
     here. It does not run the device test or the `tools/node-peer` checks.
-  - On a Mac without Xcode, put `tools/no-xcode` in `PATH` (README.md,
+  - On a Mac without Xcode, put `tools/no-xcode` in `PATH` (CONTRIBUTING.md,
     "Build"), so that the build also tests the library on macOS. Without it,
     the build is for Android only, and does not see common code that uses
     Android or Java. iOS is then compiled only by the CI of a pull request: say
@@ -93,6 +93,10 @@ its own, tested with web peers in the same swarm.
   - For a change to the public API of `:core` or `:proxy`: look at it as Swift
     sees it (specs/api.md, "In Swift"), add it to `proxy/src/swiftTest`, and run
     `samples/macos/run.sh --build-only` and `samples/ios/run.sh --build-only`.
+  - For a change to the public API of any module: write its comment for an app developer, who
+    does not know the web library or the specs. Run `./gradlew dokkaGenerateHtml`, which fails
+    on a declaration with no comment and on a wrong link. Update `README.md` and the
+    [guides](guides/), and compile the examples that you change.
   - For a change to `native/` or to the engine: also
     `./gradlew :core:connectedAndroidDeviceTest` on a connected device.
     For a change to `media3/` or to `Core`: also

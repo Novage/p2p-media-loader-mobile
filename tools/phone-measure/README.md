@@ -28,7 +28,7 @@ Before an install, go to the home screen (`adb shell input keyevent
 KEYCODE_HOME`): when the sample is the top task, Android opens it again after
 the update, with its last intent.
 
-The sample's extras (README.md, "The sample in a test swarm") set each run:
+The sample's extras (CONTRIBUTING.md, "The sample in a test swarm") set each run:
 `--ez p2p false` plays the same stream with Media3 alone, the baseline;
 `--ez highest true` keeps both on the same rendition; `--es swarm <id>` gives
 a run with a peer its own swarm.

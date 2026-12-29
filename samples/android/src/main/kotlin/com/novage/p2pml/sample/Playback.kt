@@ -21,7 +21,7 @@ import com.novage.p2pml.proxy.ProxyP2PEngineConfig
 
 /**
  * One run of the sample: a player, and an engine of the library or none, for one [Settings]. Every
- * 10 s it logs the totals since it started (README.md, "The sample in a test swarm"). Used on the
+ * 10 s it logs the totals since it started (CONTRIBUTING.md, "The sample in a test swarm"). Used on the
  * main thread.
  */
 class Playback(context: Context, private val settings: Settings) {

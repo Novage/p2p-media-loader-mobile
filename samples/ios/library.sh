@@ -3,7 +3,7 @@
 # Xcode builds for, and puts it in the app.
 set -euo pipefail
 
-# Xcode does not have the environment of a terminal: README.md, "Build".
+# Xcode does not have the environment of a terminal: CONTRIBUTING.md, "Build".
 if ! command -v npm > /dev/null; then
   PATH="$("$SHELL" -lic 'printf "\n%s" "$PATH"' 2> /dev/null | tail -1)"
   export PATH

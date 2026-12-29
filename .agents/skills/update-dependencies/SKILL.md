@@ -42,7 +42,8 @@ disagree, AGENTS.md is right.
 - **Update the text that names the version:** the comments in
   `gradle/libs.versions.toml`, the comments of `native/cmake/deps.cmake`, the entries
   of `KNOWN-ISSUES.md` that name a version (remove an entry that the update
-  fixes), and `README.md` when a tool that a developer installs changes.
+  fixes), `CONTRIBUTING.md` when a tool that a developer installs changes, and
+  `README.md` when the `compileSdk` or the Kotlin that an app needs changes.
 - **Commit only when the user says so,** as for any change.
 
 ## Where each dependency is pinned
@@ -54,11 +55,12 @@ disagree, AGENTS.md is right.
 | Kotlin (KMP plugin)                                   | catalog `kotlin`                                                                   | `gh api repos/JetBrains/kotlin/releases`                                                                                                                   |
 | detekt                                                | catalog `detekt`                                                                   | `gh api repos/detekt/detekt/releases`                                                                                                                      |
 | Spotless, ktfmt                                       | catalog `spotless`, `ktfmt`                                                        | `gh api repos/diffplug/spotless/releases`, `gh api repos/facebook/ktfmt/releases`                                                                          |
+| Dokka                                                 | catalog `dokka`                                                                    | `gh api repos/Kotlin/dokka/releases`                                                                                                                       |
 | Media3 (`:media3`, sample app)                        | catalog `media3`                                                                   | `gh api repos/androidx/media/releases`                                                                                                                     |
 | androidx.test runner                                  | catalog `androidx-test-runner`                                                     | Google Maven `androidx/test/runner/maven-metadata.xml`                                                                                                     |
 | Android SDK levels                                    | catalog `android-*`                                                                | the platforms that the SDK Manager offers                                                                                                                  |
 | NDK, its clang-format, CMake                          | catalog `ndk`, `clang-format`, `cmake`                                             | `https://dl.google.com/android/repository/repository2-3.xml`; the NDK's `source.properties` (`Pkg.ReleaseName`); <https://github.com/android/ndk/releases> |
-| JDK of CI                                             | `.github/workflows/build.yml` (`java-version`)                                     | the lowest JDK that `README.md` names                                                                                                                      |
+| JDK of CI                                             | `.github/workflows/build.yml` (`java-version`)                                     | the lowest JDK that `CONTRIBUTING.md` names                                                                                                                |
 | Lowest iOS, tvOS and macOS                            | catalog `ios-min`, `tvos-min`, `macos-min`                                         | the lowest that the Kotlin of the catalog supports (its compatibility guide)                                                                               |
 | GitHub Actions                                        | `.github/workflows/build.yml` (`uses:`)                                            | `gh api repos/<owner>/<action>/releases/latest`                                                                                                            |
 | QuickJS                                               | `native/cmake/deps.cmake` (URL and sha256)                                         | <https://bellard.org/quickjs/>                                                                                                                             |
@@ -67,7 +69,7 @@ disagree, AGENTS.md is right.
 | WPT URL test data                                     | `native/test/third_party/wpt-url/update.mjs` (`COMMIT`)                            | <https://github.com/web-platform-tests/wpt/tree/master/url>                                                                                                |
 | The web core of the library (`p2p-media-loader-core`) | `native/package-lock.json` (version, sha512); `native/package.json` (`^` range)    | `npm view p2p-media-loader-core versions`; the web repository's tags and CHANGELOG.md                                                                      |
 | xmldom of `DOMParser` (`@xmldom/xmldom`)              | `native/package-lock.json` (version, sha512); `native/package.json` (`^` range)    | `npm view @xmldom/xmldom versions`; its GitHub releases and CHANGELOG.md                                                                                   |
-| Node of CI                                            | `.github/workflows/build.yml` (`node-version`)                                     | the lowest Node that `README.md` names                                                                                                                     |
+| Node of CI                                            | `.github/workflows/build.yml` (`node-version`)                                     | the lowest Node that `CONTRIBUTING.md` names                                                                                                               |
 | Ktor, kotlinx-coroutines, OkHttp (fetch, WebSocket)   | catalog `ktor`, `kotlinx-coroutines`, `okhttp`                                     | `gh api repos/ktorio/ktor/releases/latest`; Maven Central for kotlinx-coroutines and OkHttp                                                                |
 | kotlinx-serialization-json, atomicfu (JSON, locks)    | catalog `kotlinx-serialization`, `kotlinx-atomicfu`                                | `gh api repos/Kotlin/kotlinx.serialization/releases/latest`; `gh api repos/Kotlin/kotlinx-atomicfu/releases/latest`; the Kotlin version that each needs    |
 | node-peer packages, Prettier                          | `tools/node-peer/package.json`, `package-lock.json`                                | `npm view <package> version`                                                                                                                               |
@@ -108,6 +110,9 @@ These move together; check each pair before you change one:
 - **Kotlin and the library's users:** see `KNOWN-ISSUES.md`, "The library's
   Kotlin metadata": a new Kotlin minor version changes which apps can use a
   published build.
+- **Dokka:** `./gradlew dokkaGenerateHtml` must pass, and
+  `build/dokka/html/media3` must have pages: Dokka finds no sources in a module with the
+  Android plugin's own Kotlin, so `media3/build.gradle.kts` names them.
 - **Spotless and ktfmt:** a new ktfmt formats in a different way; commit its
   output on its own.
 - **Media3 and its DASH parser:** the engine has no step for `PatchLocation`
@@ -200,7 +205,7 @@ still matches.
 
 ## The JDK and the CI actions
 
-- CI builds with the lowest JDK that `README.md` names; change both together.
+- CI builds with the lowest JDK that `CONTRIBUTING.md` names; change both together.
   A newer JDK on a developer's computer must still work: the library's
   bytecode target is pinned (`jvmTarget` in `core/build.gradle.kts`), not
   taken from the JDK.
