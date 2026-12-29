@@ -23,7 +23,7 @@ Do these checks in this order.
    emulator is behind a network of its own: use a real device.
 6. **Is the segment known?** Many events `OnSegmentRegistryMiss` mean that the player
    requests other URLs than the manifest has. The [known issues](../KNOWN-ISSUES.md) name the
-   usual reasons, such as CMCD in the query.
+   usual reasons. With the local server, a key gives this event too: ignore these.
 7. **Does the player buffer enough?** With a short buffer, each segment is urgent and comes
    over HTTP. In an adapter of your own, check that `bufferAhead` is correct. In a live
    stream, a very short delay leaves no time for peers.
@@ -41,13 +41,13 @@ A seek went past the end of `seekableTimeRanges`:
 
 ## The stream does not play through the local server
 
-| What you see                                                                               | What to do                                                                    |
-| ------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------- |
-| Android: `CLEARTEXT_NOT_PERMITTED`, or "Cleartext HTTP traffic to 127.0.0.1 not permitted" | Allow it: [Other players](other-players.md#1-allow-http-to-127001-on-android) |
-| iOS: an error of App Transport Security                                                    | Add the keys: [AVPlayer](avplayer.md#infoplist)                               |
-| The player times out on a segment                                                          | Set a read timeout of 30 s or more                                            |
-| A login by cookie fails                                                                    | The server keeps no cookies. Give the cookie with `httpRequestSetup`          |
-| Only the key or the subtitles fail                                                         | Their URLs start with `//`. Write `https://` in the playlist                  |
+| What you see                                                                               | What to do                                                                                                                                                     |
+| ------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Android: `CLEARTEXT_NOT_PERMITTED`, or "Cleartext HTTP traffic to 127.0.0.1 not permitted" | Allow it: [Other players](other-players.md#1-allow-http-to-127001-on-android)                                                                                  |
+| iOS: an error of App Transport Security                                                    | Add the keys: [AVPlayer](avplayer.md#infoplist)                                                                                                                |
+| The player times out on a segment                                                          | Set a read timeout of 30 s or more                                                                                                                             |
+| A login by cookie fails                                                                    | The server keeps no cookies. Give the cookie with `httpRequestSetup`                                                                                           |
+| Only the key or the subtitles fail                                                         | Their URLs start with `//`: write `https://` in the playlist. Or their URL is absolute and needs a token: [Tokens and headers](settings.md#tokens-and-headers) |
 
 ## `openStream` throws
 

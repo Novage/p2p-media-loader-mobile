@@ -63,14 +63,16 @@ An app that needs a token gives it to both. Look at the host first: a playlist
 can name segments on another host, which must not get the token.
 
 ```kotlin
-val headers = mapOf("Authorization" to "Bearer $token")
-val upstream = ResolvingDataSource.Factory(DefaultHttpDataSource.Factory()) { spec ->
-    if (spec.uri.host == "cdn.example.com") spec.withAdditionalHeaders(headers) else spec
+// Reads the token at each request, because a token can change during the playback.
+fun headers() = mapOf("Authorization" to "Bearer ${tokens.current}")
+
+val upstream = ResolvingDataSource.Factory(DefaultDataSource.Factory(context)) { spec ->
+    if (spec.uri.host == "cdn.example.com") spec.withAdditionalHeaders(headers()) else spec
 }
 val config = CoreConfig().apply {
     httpRequestSetup = HttpRequestSetup { request ->
         if (request.segmentUrl.startsWith("https://cdn.example.com/")) {
-            HttpRequest(request.segmentUrl, headers)
+            HttpRequest(request.segmentUrl, headers())
         } else {
             null
         }
@@ -80,8 +82,12 @@ val engine = Media3P2PEngine(Media3P2PEngineConfig(config))
 val player = engine.buildPlayer(context, ExoPlayer.Builder(context), upstream)
 ```
 
-Do not put a token in `setDefaultRequestProperties` of `DefaultHttpDataSource.Factory`: it
-goes to every host.
+Both functions run on background threads. Do not put a token in
+`setDefaultRequestProperties` of `DefaultHttpDataSource.Factory`: it goes to every host.
+
+`ResolvingDataSource`, and the load control and the error policy below, are in the part of
+Media3 that can still change. Write `@OptIn(UnstableApi::class)`, with the `OptIn` of
+`androidx.annotation`, at your function or class.
 
 A cache in `upstream` (`CacheDataSource`) does not see the segments that have P2P.
 
@@ -133,6 +139,11 @@ in the launcher, the control with a remote, and a pause when the viewer leaves t
 - **Ads** through Media3's ads loader, on all items.
 - **Subtitles in files of their own and clipping** (`setSubtitleConfigurations`,
   `setClippingConfiguration`), on HLS and DASH items. Subtitles in the stream work.
-- **CMCD in the query of the URL:** the stream plays without P2P. CMCD in headers works.
+- **CMCD in the query of the URL:** a DASH stream with `SegmentBase` plays without P2P. The
+  `requestedUrl` of a `swarmIdFunction` can also have a `CMCD` parameter, and a comparison of
+  the whole URL then fails. CMCD in headers, the default of Media3, has no such problem.
+- **Live HLS with delta updates** (`CAN-SKIP-UNTIL` in the playlist): peers can get wrong
+  segments from each other. Switch the delta updates off on your server, or set
+  `isP2PDisabled`.
 
 The [known issues](../KNOWN-ISSUES.md) have the details.

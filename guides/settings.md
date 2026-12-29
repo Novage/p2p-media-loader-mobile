@@ -56,12 +56,16 @@ val config = CoreConfig().apply {
 ```
 
 When the query says which video it is, read this value, and no other, from `requestedUrl`:
-`manifestUrl` has no query.
+`manifestUrl` has no query. Keep `manifestUrl` in the name: then a URL without this value, or
+with another path, does not get the name of another video.
 
 ```kotlin
 val config = CoreConfig().apply {
-    // https://example.com/live.m3u8?id=5&token=abc -> channel 5
-    swarmIdFunction = SwarmIdFunction { "channel " + Uri.parse(it.requestedUrl).getQueryParameter("id") }
+    // https://example.com/live.m3u8?id=5&token=abc -> https://example.com/live.m3u8?id=5
+    swarmIdFunction = SwarmIdFunction { source ->
+        val id = Uri.parse(source.requestedUrl).getQueryParameter("id")
+        if (id == null) source.manifestUrl else "${source.manifestUrl}?id=$id"
+    }
 }
 ```
 
@@ -104,6 +108,9 @@ nonisolated final class TokenSetup: HttpRequestSetup, @unchecked Sendable {
 }
 ```
 
+- **Put a secret only in `Authorization` or `Cookie`** when your server can redirect to another
+  host. After a redirect of a segment, the library does not call the function again. It removes
+  these two headers, and sends all others to the new host.
 - **In Swift, write `nonisolated`** at a class for the settings, such as an
   `HttpRequestSetup`, a `SwarmIdFunction` or a `SegmentFilter`. The library calls it on threads
   of its own. In a project whose default is the main actor, the app crashes at the first call
@@ -114,8 +121,10 @@ nonisolated final class TokenSetup: HttpRequestSetup, @unchecked Sendable {
   headers for the rest: [Media3](media3.md#tokens-headers-and-caches).
 - **With the local server** (AVPlayer and other players), it applies to playlists and
   segments, and to all other relative URLs of a playlist. The player itself loads a key,
-  an initialization segment or subtitles with an absolute URL. If these need a token, give it
-  to the player too.
+  an initialization segment or subtitles with an absolute URL. If these need a token, use a
+  relative URL in the playlist, or a signed URL. On Android, you can also give the token to the
+  player. Do not give an `Authorization` header to AVPlayer: it needs this header for the local
+  server, and the stream can stop.
 - **Set it on `CoreConfig` itself.** A function in `mainStream` or `secondaryStream` gets the
   segments only, and a playlist then goes out without the token.
 
@@ -189,7 +198,7 @@ and the playback goes on.
 | `OnSegmentAbort`            | The library stopped a download, such as after a seek        |
 | `OnStreamAdded`             | The library read a stream, such as a quality, in a manifest |
 | `OnStreamRegistrationError` | A stream has no P2P, because a function of your app failed  |
-| `OnSegmentRegistryMiss`     | The player requested a segment that no manifest names       |
+| `OnSegmentRegistryMiss`     | The player requested a URL that is not a known segment      |
 | `OnTrackerError`            | A request to a tracker failed                               |
 | `OnTrackerWarning`          | A tracker sent a warning                                    |
 

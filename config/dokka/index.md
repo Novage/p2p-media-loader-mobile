@@ -17,7 +17,8 @@ The settings and the events are the same for each player. They are in
 **For Swift:** this reference shows the API in Kotlin. In Swift, some names are different, such
 as `CoreEventOnChunkDownloaded.shared` for `CoreEvent.OnChunkDownloaded`. The
 [AVPlayer guide](https://github.com/Novage/p2p-media-loader-native/blob/v1.0.0-beta.1/guides/avplayer.md)
-has the examples in Swift, and Xcode shows the same descriptions with the names of Swift.
+has the examples in Swift. Xcode shows the declarations in Swift, with the same descriptions:
+their texts and examples use the names of Kotlin.
 
 Guides:
 

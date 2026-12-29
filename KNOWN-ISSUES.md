@@ -307,13 +307,14 @@ that describes the behaviour, not here.
   URL, `isSegmentLoadable` is false for every segment, and the stream plays
   without P2P. A browser resolves both with the same parser. A fix
   normalises the request URL in the core.
-- **CMCD in query mode costs P2P.** With a `CmcdConfiguration` in query
-  mode on the engine's factory, Media3 adds a `CMCD` query parameter to each
-  segment and DASH index request. The request URL is then not the one in
-  the manifest: the core does not know the segment, and the engine does not
-  see a `SegmentBase` index, so the stream plays without P2P. CMCD's
-  default mode, request headers, does not change the URL. A fix removes the
-  `CMCD` parameter before the match.
+- **CMCD in query mode costs the P2P of DASH `SegmentBase` streams.** With a
+  `CmcdConfiguration` in query mode on the engine's factory, Media3 adds a
+  `CMCD` query parameter to its requests. The core removes it before it looks
+  for a segment, but the engine compares the URL of a `SegmentBase` index as it
+  is: it does not see the index, so the stream plays without P2P. The
+  `requestedUrl` that a `swarmIdFunction` gets can have the parameter too.
+  CMCD's default mode, request headers, does not change the URL. A fix removes
+  the `CMCD` parameter in the engine. Found in the code, not run on a device.
 - **A live DASH MPD with a long window costs much CPU.** At each refresh
   the core processes the whole MPD again on the engine thread and makes a
   URL for each segment of the window. QuickJS has no JIT, so on a OnePlus 7

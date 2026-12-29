@@ -279,9 +279,13 @@ internal constructor(
     }
 
     /**
-     * Ends P2P for the present content: the engine leaves its peers and drops its segments. An app
-     * does not need this call: the engine does it when the player stops, when it is released and
-     * when it goes to another item. To end the engine itself, use [close].
+     * Leaves the peers of the present content and drops its segments. An app does not need this
+     * call: the engine does it when the player stops, when it is released and when it goes to
+     * another item.
+     *
+     * It does not switch P2P off: the item gets P2P again at the next change of the player, such as
+     * a new playlist of a live stream. To switch P2P off, set [DynamicCoreConfig.isP2PDisabled]
+     * with [applyDynamicConfig]. To end the engine itself, use [close].
      */
     public fun destroy() {
         synchronized(lock) {

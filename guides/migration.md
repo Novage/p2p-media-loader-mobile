@@ -65,7 +65,7 @@ the stream.
 | `start(context, exoPlayer)`                                    | `buildPlayer(context)`, or `getPartsForExoPlayer` and `bindPlayer`                    |
 | `start(context, getPlaybackInfo)`                              | `ProxyP2PEngine` with a `PlayerAdapter`: [Other players](other-players.md)            |
 | `getManifestUrl(url)`                                          | Not necessary. For another player: `ProxyP2PEngine.openStream(url, adapter).localUrl` |
-| `coreConfigJson`                                               | `CoreConfig`, with the same names                                                     |
+| `coreConfigJson`                                               | `CoreConfig`, with almost the same names                                              |
 | `applyDynamicConfig("{…}")`                                    | `applyDynamicConfig(DynamicMedia3P2PEngineConfig(DynamicCoreConfig()))`               |
 | `serverPort`                                                   | Not necessary                                                                         |
 | `onP2PReadyCallback`, `onP2PReadyErrorCallback`                | Not necessary. Without P2P, the stream plays over HTTP                                |
@@ -88,5 +88,7 @@ the stream.
 ## Settings with another meaning
 
 The names in `CoreConfig` are those of the web library. The old library had version 2 of
-it, and some settings changed since then. Read the comment of each setting that your app
-sets. For most apps, `announceTrackers` and `swarmId` are enough.
+it, and some settings changed since then. `highDemandTimeWindow` is now
+`urgentBufferThreshold`, with another meaning: do not copy its value, and leave the default.
+Read the comment of each setting that your app sets. For most apps, `announceTrackers` and
+`swarmId` are enough.

@@ -103,11 +103,15 @@ func skipForward(_ seconds: Double) {
 }
 ```
 
+**Live HLS with delta updates** (`CAN-SKIP-UNTIL` in the playlist): peers can get wrong
+segments from each other. Switch the delta updates off on your server, or set `isP2PDisabled`.
+
 ## Tokens and headers
 
 Give your headers to the library with `httpRequestSetup`, and not to AVPlayer:
 [Settings](settings.md#tokens-and-headers). The library does not send an `Authorization`
-header or a cookie of AVPlayer to your server.
+header or a cookie of AVPlayer to your server. A key or subtitles with an absolute URL do not
+go through the library: if they need a token, use a relative URL or a signed URL.
 
 **This does not work when P2P is not possible,** such as in a network with a proxy that takes
 also the requests to `127.0.0.1`. Then `localUrl` is your own URL, and AVPlayer loads the
