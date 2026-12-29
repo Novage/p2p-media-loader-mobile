@@ -80,10 +80,10 @@ server in place of its data source.
 
 ## Streams
 
-| Platform | Protocols |
-| -------- | --------- |
-| Android  | HLS, DASH |
-| iOS      | HLS       |
+| Platform         | Protocols |
+| ---------------- | --------- |
+| Android          | HLS, DASH |
+| iOS, tvOS, macOS | HLS       |
 
 AVPlayer does not play DASH. On Android, DASH gets P2P through a data source,
 as in Media3, and not through the local server.
@@ -121,9 +121,13 @@ These play as they would without the library:
 - a DASH stream through the local server;
 - through the local server, a request to an absolute URL that the server does
   not rewrite, such as one for subtitles: it goes to the origin directly;
-- AirPlay and other casting: the receiver cannot reach a local server on the
-  phone, so the integration gives the receiver the original URL;
+- casting to a receiver that loads the stream itself, such as a Chromecast: it
+  cannot reach the local server on the phone, so the app gives it the real URL;
 - key and licence requests.
+
+**AirPlay has P2P.** AVPlayer goes on with the local URL: the iPhone or the Mac
+loads the segments and passes the video to the TV
+([local-server.md](local-server.md), "What the app must allow and do").
 
 ## In the background
 
@@ -158,7 +162,7 @@ policy.
 ## Outside the scope
 
 - DASH on Apple platforms, and P2P for DASH through the local server.
-- P2P while casting.
+- P2P for a receiver that loads the stream itself, such as a Chromecast.
 - Downloads for offline playback.
 - Ready integrations for players other than Media3 and AVPlayer, ExoPlayer 2.x
   among them. Such players use the local server, and their app reports the

@@ -201,7 +201,7 @@ in `local.properties`.
 
 ### The library for Swift
 
-This makes one XCFramework for iPhones, the simulator and the Mac, in
+This makes one XCFramework for iOS, tvOS, their simulators and macOS, in
 `proxy/build/XCFrameworks/release`:
 
 ```bash

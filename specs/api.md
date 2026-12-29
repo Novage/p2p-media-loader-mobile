@@ -18,7 +18,7 @@ module's public package; its internal code can be in other packages, such as
 | `:media3`     | `p2p-media-loader-media3` | `com.novage.p2pml.media3` | The Media3 integration (Android) |
 | `:proxy`      | `p2p-media-loader-proxy`  | `com.novage.p2pml.proxy`  | A local server for URL players   |
 
-On iOS, the modules for iOS are exported into one framework. Kotlin packages
+On Apple platforms, `:core` and `:proxy` are exported into one framework. Kotlin packages
 do not appear in Swift, so Swift sees the class names as they are while no
 two public classes of the modules have the same name; Kotlin/Native renames a
 class whose name clashes.
