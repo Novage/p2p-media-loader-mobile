@@ -55,12 +55,12 @@ kotlin {
     if ("tvosArm64" in appleTargets) tvosArm64()
     if ("tvosSimulatorArm64" in appleTargets) tvosSimulatorArm64()
 
-    // The library for an app in Swift, with the public API of :core in it. Dynamic, so that an app
-    // with another Mbed TLS or libdatachannel can use it.
-    val xcframework = XCFramework("P2PMediaLoader")
+    // What the library's layer in Swift is made of (swift/), with the public API of :core in it.
+    // Dynamic, so that an app with another Mbed TLS or libdatachannel can use it.
+    val xcframework = XCFramework("P2PMediaLoaderKotlin")
     targets.withType<KotlinNativeTarget>().configureEach {
         binaries.framework(listOf(NativeBuildType.RELEASE)) {
-            baseName = "P2PMediaLoader"
+            baseName = "P2PMediaLoaderKotlin"
             isStatic = false
             export(project(":core"))
             binaryOption("bundleId", "com.novage.p2pml")
@@ -171,38 +171,25 @@ if ("iosSimulatorArm64" in appleTargets) {
     }
 }
 
-// The API as Swift sees it, on a Mac.
+// The layer in Swift and its tests, on a Mac.
 if ("macosArm64" in appleTargets) {
     val framework = layout.buildDirectory.dir("bin/macosArm64/releaseFramework")
-    val program = layout.buildDirectory.file("swiftTest/ApiTest")
-    val sources = layout.projectDirectory.dir("src/swiftTest")
+    val output = layout.buildDirectory.dir("swift")
+    val swift = rootProject.layout.projectDirectory.dir("swift")
     val swiftTest =
         tasks.register<Exec>("swiftTest") {
-            description = "Compiles a program in Swift with the framework, and runs it."
+            description = "Compiles the layer in Swift with its tests, and runs them."
             group = "verification"
             dependsOn("linkReleaseFrameworkMacosArm64")
             inputs.dir(framework)
-            inputs.dir(sources)
-            outputs.file(program)
-            val folder = framework.get().asFile.path
-            val output = program.get().asFile.path
+            inputs.dir(swift)
+            outputs.dir(output)
             commandLine(
                 "sh",
-                "-c",
-                // The types of other libraries come with a declaration that has no
-                // @InternalP2pmlApi.
-                "! grep -m 1 -E 'Ktor|Kotlinx' \"\$1\"/*.framework/Headers/*.h && " +
-                    // The mode of a new app in Xcode. The app ends when a closure of the main
-                    // actor runs on another thread.
-                    "swiftc -swift-version 6 -default-isolation MainActor " +
-                    "-warnings-as-errors -parse-as-library " +
-                    "-target arm64-apple-macos${libs.versions.macos.min.get()} " +
-                    "-F \"\$1\" -framework P2PMediaLoader " +
-                    "-Xlinker -rpath -Xlinker \"\$1\" -o \"\$2\" \"\$3\"/*.swift && \"\$2\"",
-                "swiftTest",
-                folder,
-                output,
-                sources.asFile.path,
+                swift.file("test.sh").asFile.path,
+                framework.get().asFile.path,
+                output.get().asFile.path,
+                libs.versions.macos.min.get(),
             )
         }
     tasks.named("check") { dependsOn(swiftTest) }

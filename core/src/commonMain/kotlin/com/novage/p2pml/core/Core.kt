@@ -293,8 +293,7 @@ internal constructor(
      * [byteRange] when the segment is a part of a file.
      *
      * The core has one load for each [StreamType] at a time: a new load stops the open one of its
-     * type. In Kotlin, a cancel of the coroutine stops the load. In Swift, use
-     * [abortSegmentLoading].
+     * type. A cancel of the coroutine stops the load.
      *
      * @throws CoreRequestError when the load fails or stops. After a failure, load the segment
      *   without the core.

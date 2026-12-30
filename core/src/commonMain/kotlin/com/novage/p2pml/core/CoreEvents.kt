@@ -11,8 +11,6 @@ import kotlinx.serialization.json.JsonObject
  *     if (chunk.downloadSource == DownloadSource.P2P) p2pBytes += chunk.bytesLength
  * }
  * ```
- *
- * In Swift, use [CoreEvent] with `EventListener`: the event is `CoreEventOnChunkDownloaded.shared`.
  */
 public sealed class CoreEvent<T>(internal val name: String, private val parse: (JsonObject) -> T) {
     /** The details of the event from the bridge's [json]. */

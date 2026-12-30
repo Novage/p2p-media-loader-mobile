@@ -10,14 +10,8 @@ import kotlinx.cinterop.usePinned
 import platform.Foundation.NSData
 import platform.Foundation.create
 
-// Swift has these in place of the Kotlin arrays, which it can only read one byte at a time.
-
 /** The bytes of the whole segment. Each read makes a copy, so read it once. */
-@ObjCName("data")
-public val SegmentResponse.nsData: NSData
-    get() = data.toNSData()
-
-/** The bytes of the whole segment. Each read makes a copy, so read it once. */
+// In place of the Kotlin array, which Swift can only read one byte at a time.
 @ObjCName("data")
 public val P2PSegmentContext.nsData: NSData
     get() = data.toNSData()

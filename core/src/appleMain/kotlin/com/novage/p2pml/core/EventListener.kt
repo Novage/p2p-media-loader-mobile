@@ -1,20 +1,8 @@
 package com.novage.p2pml.core
 
 /**
- * A listener of one event, for Swift:
- * ```swift
- * let listener = EventListener(event: CoreEventOnChunkDownloaded.shared) { @Sendable chunk in
- *     print(chunk.downloadSource, chunk.bytesLength)
- * }
- * engine.addEventListener(listener: listener)
- * ```
- *
- * The library calls the function on a thread of its own, one event at a time. **In Swift 6, write
- * `@Sendable`:** without it, the function can belong to the main actor, and the app ends at the
- * first event. To change the UI, start a `Task { @MainActor in ... }` in it.
- *
- * Until the engine closes, it holds the function and everything that the function uses. Write
- * `[weak self]` when the function uses the owner of the engine.
+ * A listener of one event, for the layer in Swift: generic functions and interfaces lose their type
+ * on the way to Swift, and generic classes keep it.
  */
 public class EventListener<T : Any>(
     private val event: CoreEvent<T>,

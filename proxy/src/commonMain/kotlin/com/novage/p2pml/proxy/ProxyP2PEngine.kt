@@ -34,8 +34,7 @@ constructor(
 )
 
 /**
- * Connects the engine to the player of the app. For AVPlayer, use the ready `AVPlayerAdapter`. For
- * another player, write one:
+ * Connects the engine to the player of the app:
  * ```kotlin
  * class MyPlayerAdapter(private val player: MyPlayer) : PlayerAdapter {
  *     override fun playbackState() =
@@ -110,14 +109,6 @@ internal constructor(
  * stream.close()
  * // At the end of the engine.
  * engine.close()
- * ```
- *
- * In Swift, with AVPlayer:
- * ```swift
- * let engine = try ProxyP2PEngine(config: ProxyP2PEngineConfig(core: CoreConfig()))
- * let stream = try engine.openStream(
- *     manifestUrl: manifestUrl, adapter: AVPlayerAdapter(player: player))
- * player.replaceCurrentItem(with: AVPlayerItem(url: URL(string: stream.localUrl)!))
  * ```
  *
  * An engine has one open stream at a time. Use one engine for all contents of a player, one after

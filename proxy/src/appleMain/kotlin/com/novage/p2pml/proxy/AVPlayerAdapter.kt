@@ -31,12 +31,7 @@ import platform.CoreMedia.CMTimeMakeWithSeconds
 import platform.Foundation.NSValue
 
 /**
- * Connects a [ProxyP2PEngine] to an `AVPlayer`:
- * ```swift
- * let adapter = AVPlayerAdapter(player: player)
- * let stream = try engine.openStream(manifestUrl: manifestUrl, adapter: adapter)
- * player.replaceCurrentItem(with: AVPlayerItem(url: URL(string: stream.localUrl)!))
- * ```
+ * Connects a [ProxyP2PEngine] to an `AVPlayer`.
  *
  * One adapter can serve all streams of its player. Use it on the main thread.
  *
