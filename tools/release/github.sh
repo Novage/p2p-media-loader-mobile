@@ -38,12 +38,9 @@ if [[ "$version" != *-* ]]; then
 fi
 
 # Public only when all the files are there.
-if ! draft="$(gh release view "$tag" --json isDraft -q .isDraft 2>&1)"; then
-  # Not after another error: it would make a second release.
-  if [ "$draft" != "release not found" ]; then
-    echo "$draft" >&2
-    exit 1
-  fi
+draft="$(gh release list --limit 1000 --json tagName,isDraft \
+  -q ".[] | select(.tagName == \"$tag\") | .isDraft")"
+if [ -z "$draft" ]; then
   tools/release/notes.sh |
     gh release create "$tag" --verify-tag --draft --title "$version" --notes-file -
 fi
