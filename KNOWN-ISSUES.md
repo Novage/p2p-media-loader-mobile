@@ -6,22 +6,9 @@ that describes the behaviour, not here.
 
 ## Open
 
-- **The library's Kotlin metadata is for Kotlin 2.4.** The build sets no
-  `apiVersion` or `languageVersion`, so a published build could not be used
-  by an app that compiles with Kotlin 2.2 or older (a Kotlin compiler reads
-  metadata one version ahead). The oldest Kotlin the library supports is
-  decided when publishing is set up, and these two options follow from it.
-- **The licence notices an app must ship are not set up.** The library
-  includes QuickJS (MIT), Ada (MIT) and the web core's bundle:
-  p2p-media-loader-core (Apache-2.0) with the packages bundled into it,
-  m3u8-parser (Apache-2.0), @videojs/vhs-utils, global, debug and ms (MIT).
-  When `libp2pml.so` links the WebRTC library, it adds libdatachannel and
-  libjuice (MPL-2.0, which also needs the app to say where their source is),
-  usrsctp (BSD-3-Clause), plog (MIT) and Mbed TLS (Apache-2.0). Their notices
-  must reach the app's users. How the library gives its notices to apps (a
-  file in the AAR, the documentation) is decided when publishing is set up.
-  The downloaded sources have their licence files, except Ada's archive
-  (`singleheader.zip`): its MIT text is in its repository.
+- **The Swift package has no licence notices.** The framework includes the same code of others
+  as `libp2pml.so`, with the same licences. An Android app gets their text as an asset
+  (specs/api.md); the Swift package does not have this file yet.
 - **A fresh build needs bellard.org.** The build downloads QuickJS from
   bellard.org, its only source (`native/cmake/deps.cmake`), as it downloads
   the other native sources from GitHub. When that server is down, a new

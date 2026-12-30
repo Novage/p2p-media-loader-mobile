@@ -78,6 +78,11 @@ fetch(quickjs
 fetch(ada
   https://github.com/ada-url/ada/releases/download/v4.0.0/singleheader.zip
   d7fa5aea7b3805c91111231d1aaaeefc39ae20562a9f599e13c22471ee576b9f)
+# Its archive has no licence file: the one of the same tag, for licenses.txt (native/build.gradle.kts).
+# CMake does not download a file again that has this hash.
+file(DOWNLOAD https://raw.githubusercontent.com/ada-url/ada/v4.0.0/LICENSE-MIT "${DEPS_DIR}/ada/LICENSE"
+  EXPECTED_HASH SHA256=af0d7d2cef91fc243cf4ad98570b03d1f26f5e0227cad0f5f4a7376e2feb3160
+  TLS_VERIFY ON INACTIVITY_TIMEOUT 60)
 
 # libdatachannel at a release tag. Its submodules, which its archive lacks,
 # go where its CMakeLists.txt finds them, at the commits that the tag pins.

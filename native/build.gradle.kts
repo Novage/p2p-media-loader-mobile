@@ -1,6 +1,7 @@
 import com.vanniktech.maven.publish.AndroidSingleVariantLibrary
 import com.vanniktech.maven.publish.JavadocJar
 import com.vanniktech.maven.publish.SourcesJar
+import groovy.json.JsonSlurper
 import javax.inject.Inject
 
 plugins {
@@ -214,6 +215,99 @@ val fetchNativeDeps =
         executable = sdkCmakeBin.get().file("cmake").asFile.path
         args("-DDEPS_DIR=${depsDir.asFile.path}", "-P", script.asFile.path)
     }
+
+/**
+ * Writes one text file with the licences of the code of others in libp2pml.so. It finds the parts
+ * itself: the sources of cmake/deps.cmake, the npm packages of package.json, and the packages that
+ * the source map of the web core's bundle names.
+ */
+abstract class Licenses : DefaultTask() {
+    @get:InputFile
+    @get:PathSensitive(PathSensitivity.NONE)
+    abstract val depsScript: RegularFileProperty
+
+    @get:InputFile
+    @get:PathSensitive(PathSensitivity.NONE)
+    abstract val packageLock: RegularFileProperty
+
+    // Not inputs: the hashes in the two files above fix their content.
+    @get:Internal abstract val depsDir: DirectoryProperty
+
+    @get:Internal abstract val nodeModules: DirectoryProperty
+
+    @get:OutputDirectory abstract val assets: DirectoryProperty
+
+    @TaskAction
+    fun write() {
+        val sources =
+            Regex("""\nfetch\((\S+)\s+(https:\S+)""")
+                .findAll(depsScript.get().asFile.readText())
+                .map {
+                    Triple(
+                        it.groupValues[1].substringAfterLast('/'),
+                        it.groupValues[2],
+                        depsDir.get().dir(it.groupValues[1]).asFile,
+                    )
+                }
+        val lock = JsonSlurper().parse(packageLock.get().asFile) as Map<*, *>
+        val installed = lock["packages"] as Map<*, *>
+        val ours =
+            ((installed[""] as Map<*, *>)["dependencies"] as Map<*, *>).keys.map { name ->
+                "$name" to "${(installed["node_modules/$name"] as Map<*, *>)["version"]}"
+            }
+        // Such as ../node_modules/.pnpm/@videojs+vhs-utils@4.1.3/node_modules/@videojs/vhs-utils/…
+        val bundled =
+            Regex("""/\.pnpm/[^/"]+@([^/"@_(]+)[^/"]*/node_modules/((?:@[^/"]+/)?[^/"]+)/""")
+                .findAll(
+                    nodeModules
+                        .file("p2p-media-loader-core/dist/p2p-media-loader-core.es.js.map")
+                        .get()
+                        .asFile
+                        .readText()
+                )
+                .map { it.groupValues[2] to it.groupValues[1] }
+                .toSortedSet(compareBy { it.first })
+        check(bundled.isNotEmpty()) { "The source map of the web core names no package." }
+        val packages =
+            (ours + bundled).map { (name, version) ->
+                Triple(
+                    name,
+                    "https://www.npmjs.com/package/$name/v/$version",
+                    nodeModules.get().dir(name).asFile,
+                )
+            }
+        val text = buildString {
+            append("P2P Media Loader Native includes the software below. ")
+            append("The source of each part is at its address. ")
+            append("It uses mbedtls under the Apache License 2.0.\n")
+            for ((name, address, folder) in sources + packages) {
+                val license =
+                    folder.listFiles().orEmpty().singleOrNull {
+                        it.name.lowercase().substringBefore('.') == "license"
+                    } ?: error("$name has no licence file, or more than one: $folder")
+                append("\n${"=".repeat(80)}\n$name\n$address\n\n")
+                append("${license.readText().trim('\n')}\n")
+            }
+        }
+        assets.file("p2p-media-loader/licenses.txt").get().asFile.run {
+            parentFile.mkdirs()
+            writeText(text)
+        }
+    }
+}
+
+val licenses =
+    tasks.register<Licenses>("licenses") {
+        dependsOn(npmCi, fetchNativeDeps)
+        depsScript = layout.projectDirectory.file("cmake/deps.cmake")
+        packageLock = layout.projectDirectory.file("package-lock.json")
+        this.depsDir = layout.projectDirectory.dir(".deps")
+        nodeModules = layout.projectDirectory.dir("node_modules")
+    }
+
+androidComponents.onVariants { variant ->
+    variant.sources.assets?.addGeneratedSourceDirectory(licenses, Licenses::assets)
+}
 
 // The CMake tasks of the Android build run after preBuild, for each variant and ABI.
 tasks.named("preBuild") { dependsOn(npmCi, fetchNativeDeps) }
