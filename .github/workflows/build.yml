@@ -15,6 +15,11 @@ on:
     branches: [next]
   workflow_dispatch:
   workflow_call:
+    inputs:
+      retention_days:
+        description: How many days the run keeps the files.
+        type: number
+        default: 7
 
 permissions:
   contents: read
@@ -33,8 +38,8 @@ jobs:
     runs-on: ${{ matrix.os }}
     timeout-minutes: 45
     env:
-      # A release can run again for 30 days, with these files.
-      DAYS: ${{ github.workflow == 'Release' && 30 || 7 }}
+      # Only a call has the input.
+      DAYS: ${{ inputs.retention_days || 7 }}
     steps:
       - uses: actions/checkout@v7
 

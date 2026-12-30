@@ -1,13 +1,13 @@
 #!/bin/bash
 # Puts the API reference of this version on the branch gh-pages, which keeps the one of each minor
 # version. GitHub Pages shows this branch.
-#   docs.sh <folder of the reference>
+#   docs.sh <folder of the site, with the reference in docs/vX.Y>
 # It can run again after a failure.
 set -euo pipefail
 
 cd "$(dirname "$0")/../.."
 folder="docs/v$(tools/release/version.sh minor)"
-reference="$(cd "$1" && pwd)"
+reference="$(cd "$1/$folder" && pwd)"
 site="$PWD/build/gh-pages"
 
 git worktree remove --force "$site" 2> /dev/null || true

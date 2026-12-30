@@ -239,7 +239,8 @@ tools/release/swift-package.sh
 tools/consumer-app-ios/build.sh
 ```
 
-CI does the same for a pull request, and keeps the zip file with the run on GitHub for 7 days.
+CI does the same for a pull request and for a release. It keeps the zip file with the run on GitHub: for
+7 days, or for 30 days after a release.
 
 ### The Maven files
 

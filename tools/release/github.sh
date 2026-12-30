@@ -26,14 +26,15 @@ else
   git push --quiet origin "$commit:refs/tags/$tag"
 fi
 
-# With no hyphen, it is not a beta. A patch of an old version is not the latest.
-kind=(--prerelease --latest=false)
+# A hyphen makes it a beta. A patch of an old version is not the latest.
+prerelease=true latest=false
 if [[ "$version" != *-* ]]; then
+  prerelease=false
   highest="$({
     echo "$tag"
     gh release list --exclude-drafts --exclude-pre-releases --limit 1000 --json tagName -q '.[].tagName'
   } | sort -V | tail -1)"
-  kind=(--prerelease=false --latest="$([ "$highest" = "$tag" ] && echo true || echo false)")
+  if [ "$highest" = "$tag" ]; then latest=true; fi
 fi
 
 # Public only when all the files are there.
@@ -44,7 +45,7 @@ if [ "$draft" = none ]; then
 fi
 if [ "$draft" != false ]; then
   gh release upload "$tag" --clobber "$@"
-  gh release edit "$tag" --draft=false "${kind[@]}"
+  gh release edit "$tag" --draft=false --prerelease="$prerelease" --latest="$latest"
 fi
 
 # As an app gets it.

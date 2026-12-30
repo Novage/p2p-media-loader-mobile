@@ -1,7 +1,8 @@
 #!/bin/bash
 # Publishes the library to Maven Central, and waits until it is published. It can run again after a
 # failure: it uploads nothing when the version is there already or on its way.
-# It takes the token and the signing key from the environment, as Gradle does.
+# It takes the token and the signing key from the environment, as Gradle does. The CENTRAL_ variables
+# are for a test with a false server.
 set -euo pipefail
 
 cd "$(dirname "$0")/../.."
