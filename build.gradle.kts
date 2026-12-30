@@ -67,8 +67,9 @@ subprojects {
     }
 }
 
-// The API reference for the people who use the library, in build/dokka/html: ./gradlew
-// dokkaGenerateHtml. It fails on a public declaration with no comment and on a wrong link.
+// The API reference in Kotlin for the people who use the library, in build/dokka/html: ./gradlew
+// dokkaGenerateHtml. It fails on a public declaration with no comment and on a wrong link. The one
+// in Swift is :proxy:swiftReference.
 dokka {
     moduleName = "P2P Media Loader Native"
     // The first page. Its links to GitHub name the tag of the release.
@@ -89,6 +90,8 @@ subprojects {
             dokkaPublications.configureEach { failOnWarning = true }
             dokkaSourceSets.configureEach {
                 reportUndocumented = true
+                // An app on an Apple platform uses the layer in Swift, which has its own reference.
+                suppress = name !in setOf("commonMain", "androidMain", "release")
                 perPackageOption {
                     matchingRegex = """com\.novage\.p2pml\.(internal|engine)(\..*)?"""
                     suppress = true

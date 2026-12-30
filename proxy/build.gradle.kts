@@ -193,4 +193,25 @@ if ("macosArm64" in appleTargets) {
             )
         }
     tasks.named("check") { dependsOn(swiftTest) }
+
+    // The API reference in Swift, with Xcode's DocC: ./gradlew :proxy:swiftReference. Its links
+    // work under -PswiftReferencePath only, which is the root of the server by default.
+    val site = layout.buildDirectory.dir("swiftReference")
+    tasks.register<Exec>("swiftReference") {
+        description = "Makes the API reference of the layer in Swift, in build/swiftReference."
+        group = "documentation"
+        inputs.files(swiftTest)
+        val catalog = swift.dir("Sources/P2PMediaLoader/P2PMediaLoader.docc")
+        inputs.dir(catalog)
+        outputs.dir(site)
+        commandLine(
+            listOf("xcrun", "docc", "convert", catalog.asFile.path) +
+                listOf("--additional-symbol-graph-dir", output.get().asFile.path) +
+                listOf("--fallback-display-name", "P2PMediaLoader") +
+                listOf("--fallback-bundle-identifier", "com.novage.p2pml") +
+                listOf("--transform-for-static-hosting", "--warnings-as-errors") +
+                listOf("--hosting-base-path", "${findProperty("swiftReferencePath") ?: "/"}") +
+                listOf("--output-path", site.get().asFile.path)
+        )
+    }
 }
