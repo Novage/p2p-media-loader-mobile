@@ -15,6 +15,10 @@ set(CMAKE_C_EXTENSIONS ON)
 # parts of QuickJS the engine does not use.
 set(CMAKE_C_VISIBILITY_PRESET hidden)
 
+# No folder of the computer that builds is in the published library, from __FILE__ for example. The
+# debug information keeps its paths, for a debugger.
+add_compile_options(-fmacro-prefix-map=${CMAKE_CURRENT_SOURCE_DIR}/=)
+
 option(P2PML_HOST "Build for the host: the JNI library for JVM tests and the C tests" OFF)
 option(P2PML_APPLE "Build only the static library for Kotlin/Native on Apple platforms" OFF)
 option(P2PML_RTC_TEST "Build rtc_test also for Android, to run it on a device" OFF)

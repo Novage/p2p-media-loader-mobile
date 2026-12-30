@@ -1,6 +1,3 @@
-import com.vanniktech.maven.publish.JavadocJar
-import com.vanniktech.maven.publish.KotlinMultiplatform
-import com.vanniktech.maven.publish.SourcesJar
 import java.io.ByteArrayOutputStream
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 import org.jetbrains.kotlin.gradle.dsl.KotlinVersion
@@ -232,11 +229,4 @@ mavenPublishing {
         description =
             "P2P delivery of HLS streams for a player that plays a URL, through a local server."
     }
-    // No javadoc: the API reference is a site.
-    configure(
-        KotlinMultiplatform(
-            javadocJar = JavadocJar.Empty(),
-            sourcesJar = SourcesJar.Sources(),
-        )
-    )
 }

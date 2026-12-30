@@ -1,9 +1,10 @@
 # On Linux, the full build, as AGENTS.md asks before each commit: the code
 # checks, the Android libraries, the C tests (ASan, UBSan) and the JVM host
-# tests, and an app that uses the library's Maven files. On a Mac, what needs Xcode: the tests on macOS and in the iOS
-# simulator, and the compilation for the iPhone and the Apple TV. A push does not run the Mac
-# job: GitHub often has no free Mac, and the run then fails. The device test
-# needs a phone and does not run here.
+# tests, and an app that uses the library's Maven files. On a Mac, what needs
+# Xcode: the tests on macOS and in the iOS simulator, and the compilation for
+# the iPhone and the Apple TV. A push does not run the Mac job: GitHub often has
+# no free Mac, and the run then fails. The device test needs a phone and does not
+# run here.
 name: Build
 
 on:

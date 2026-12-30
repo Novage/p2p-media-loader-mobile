@@ -1,6 +1,3 @@
-import com.vanniktech.maven.publish.AndroidSingleVariantLibrary
-import com.vanniktech.maven.publish.JavadocJar
-import com.vanniktech.maven.publish.SourcesJar
 import groovy.json.JsonSlurper
 import javax.inject.Inject
 
@@ -231,11 +228,25 @@ abstract class Licenses : DefaultTask() {
     abstract val packageLock: RegularFileProperty
 
     // Not inputs: the hashes in the two files above fix their content.
-    @get:Internal abstract val depsDir: DirectoryProperty
+    @get:Internal abstract val deps: DirectoryProperty
 
     @get:Internal abstract val nodeModules: DirectoryProperty
 
     @get:OutputDirectory abstract val assets: DirectoryProperty
+
+    private fun noticesIn(sources: File): List<String> {
+        val comment = Regex("""/\*.*?\*/""", RegexOption.DOT_MATCHES_ALL)
+        return sources
+            .walkTopDown()
+            .filter { it.extension == "c" || it.extension == "h" }
+            .sorted()
+            .flatMap { file -> comment.findAll(file.readText()).map { it.value } }
+            .filter { "Copyright" in it }
+            .distinct()
+            .toList()
+    }
+
+    private class Part(val name: String, val address: String, val folder: File)
 
     @TaskAction
     fun write() {
@@ -243,11 +254,8 @@ abstract class Licenses : DefaultTask() {
             Regex("""\nfetch\((\S+)\s+(https:\S+)""")
                 .findAll(depsScript.get().asFile.readText())
                 .map {
-                    Triple(
-                        it.groupValues[1].substringAfterLast('/'),
-                        it.groupValues[2],
-                        depsDir.get().dir(it.groupValues[1]).asFile,
-                    )
+                    val (folder, address) = it.destructured
+                    Part(folder.substringAfterLast('/'), address, deps.get().dir(folder).asFile)
                 }
         val lock = JsonSlurper().parse(packageLock.get().asFile) as Map<*, *>
         val installed = lock["packages"] as Map<*, *>
@@ -257,7 +265,7 @@ abstract class Licenses : DefaultTask() {
             }
         // Such as ../node_modules/.pnpm/@videojs+vhs-utils@4.1.3/node_modules/@videojs/vhs-utils/…
         val bundled =
-            Regex("""/\.pnpm/[^/"]+@([^/"@_(]+)[^/"]*/node_modules/((?:@[^/"]+/)?[^/"]+)/""")
+            Regex("""/\.pnpm/@?[^/"@]+@([^/"_(]+)[^/"]*/node_modules/((?:@[^/"]+/)?[^/"]+)/""")
                 .findAll(
                     nodeModules
                         .file("p2p-media-loader-core/dist/p2p-media-loader-core.es.js.map")
@@ -270,7 +278,7 @@ abstract class Licenses : DefaultTask() {
         check(bundled.isNotEmpty()) { "The source map of the web core names no package." }
         val packages =
             (ours + bundled).map { (name, version) ->
-                Triple(
+                Part(
                     name,
                     "https://www.npmjs.com/package/$name/v/$version",
                     nodeModules.get().dir(name).asFile,
@@ -280,13 +288,18 @@ abstract class Licenses : DefaultTask() {
             append("P2P Media Loader Native includes the software below. ")
             append("The source of each part is at its address. ")
             append("It uses mbedtls under the Apache License 2.0.\n")
-            for ((name, address, folder) in sources + packages) {
+            for (part in sources + packages) {
                 val license =
-                    folder.listFiles().orEmpty().singleOrNull {
+                    part.folder.listFiles().orEmpty().singleOrNull {
                         it.name.lowercase().substringBefore('.') == "license"
-                    } ?: error("$name has no licence file, or more than one: $folder")
-                append("\n${"=".repeat(80)}\n$name\n$address\n\n")
+                    } ?: error("${part.name} has no licence file, or more than one: ${part.folder}")
+                append("\n${"=".repeat(80)}\n${part.name}\n${part.address}\n\n")
                 append("${license.readText().trim('\n')}\n")
+                // Its licence file names only two of its owners, and the licence asks for the
+                // notices of all: they are in its sources.
+                if (part.name == "usrsctp") {
+                    noticesIn(part.folder.resolve("usrsctplib")).forEach { append("\n$it\n") }
+                }
             }
         }
         assets.file("p2p-media-loader/licenses.txt").get().asFile.run {
@@ -301,7 +314,7 @@ val licenses =
         dependsOn(npmCi, fetchNativeDeps)
         depsScript = layout.projectDirectory.file("cmake/deps.cmake")
         packageLock = layout.projectDirectory.file("package-lock.json")
-        this.depsDir = layout.projectDirectory.dir(".deps")
+        deps = depsDir
         nodeModules = layout.projectDirectory.dir("node_modules")
     }
 
@@ -376,12 +389,4 @@ mavenPublishing {
         name = "P2P Media Loader Core Native"
         description = "The native code of p2p-media-loader-core. An app does not add it."
     }
-    // No javadoc: the API reference is a site.
-    configure(
-        AndroidSingleVariantLibrary(
-            javadocJar = JavadocJar.Empty(),
-            sourcesJar = SourcesJar.Sources(),
-            variant = "release",
-        )
-    )
 }

@@ -1,4 +1,8 @@
+import com.vanniktech.maven.publish.AndroidSingleVariantLibrary
+import com.vanniktech.maven.publish.JavadocJar
+import com.vanniktech.maven.publish.KotlinMultiplatform
 import com.vanniktech.maven.publish.MavenPublishBaseExtension
+import com.vanniktech.maven.publish.SourcesJar
 import java.util.Properties
 import org.jetbrains.dokka.gradle.DokkaExtension
 
@@ -112,6 +116,15 @@ subprojects {
             publishToMavenCentral()
             // Maven Central refuses an upload with no signature. A trial has no key.
             if (providers.gradleProperty("signingInMemoryKey").isPresent) signAllPublications()
+            // No javadoc: the API reference is a site.
+            plugins.withId("org.jetbrains.kotlin.multiplatform") {
+                configure(KotlinMultiplatform(JavadocJar.Empty(), SourcesJar.Sources()))
+            }
+            plugins.withId("com.android.library") {
+                configure(
+                    AndroidSingleVariantLibrary(JavadocJar.Empty(), SourcesJar.Sources(), "release")
+                )
+            }
             pom {
                 url = "https://github.com/Novage/p2p-media-loader-native"
                 licenses {

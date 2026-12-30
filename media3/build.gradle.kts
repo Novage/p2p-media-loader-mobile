@@ -1,6 +1,3 @@
-import com.vanniktech.maven.publish.AndroidSingleVariantLibrary
-import com.vanniktech.maven.publish.JavadocJar
-import com.vanniktech.maven.publish.SourcesJar
 import org.jetbrains.dokka.gradle.engine.parameters.KotlinPlatform
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 import org.jetbrains.kotlin.gradle.dsl.KotlinVersion
@@ -99,12 +96,4 @@ mavenPublishing {
         name = "P2P Media Loader Media3"
         description = "P2P delivery of HLS and DASH streams for Media3 and ExoPlayer."
     }
-    // No javadoc: the API reference is a site.
-    configure(
-        AndroidSingleVariantLibrary(
-            javadocJar = JavadocJar.Empty(),
-            sourcesJar = SourcesJar.Sources(),
-            variant = "release",
-        )
-    )
 }
