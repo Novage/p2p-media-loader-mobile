@@ -29,6 +29,7 @@ removed from the folder. When it is rejected, it is deleted.
 | [javascriptcore-on-ios.md](proposals/javascriptcore-on-ios.md) | The engine's size and memory in iOS apps                    |
 | [local-server-dash.md](proposals/local-server-dash.md)         | An integrator with DASH streams and a URL player on Android |
 | [segment-disk-storage.md](proposals/segment-disk-storage.md)   | An integrator whose viewers watch long VOD streams          |
+| [swift-export.md](proposals/swift-export.md)                   | A library that can require iOS 18, tvOS 18 and macOS 15     |
 
 ## Keeping these current
 
