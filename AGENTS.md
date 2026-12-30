@@ -84,7 +84,7 @@ its own, tested with web peers in the same swarm.
     Linux for each push and pull request to `next`, and then builds
     `tools/consumer-app`, an app that uses the library's Maven files. For a pull request only, it
     also runs the tests on macOS and in the iOS simulator on a Mac, and compiles
-    the demos for both and the XCFramework: before a push, run these on a Mac
+    the demos for both, the XCFramework and `tools/consumer-app-ios`: before a push, run these on a Mac
     here. It does not run the device test or the `tools/node-peer` checks.
   - On a Mac without Xcode, put `tools/no-xcode` in `PATH` (CONTRIBUTING.md,
     "Build"), so that the build also tests the library on macOS. Without it,

@@ -61,8 +61,10 @@ Not Gradle modules:
   below). `samples/apple` is the code that both have.
 - `tools/node-peer`: runs the web core as a peer in Node. See its
   [README](tools/node-peer/README.md).
-- `tools/consumer-app`: an Android app that gets the library from Maven files ("The Maven
-  files" below).
+- `tools/consumer-app` and `tools/consumer-app-ios`: small apps that get the library as an app
+  does, from Maven files and as a Swift package ("The Maven files" and "The library for Swift"
+  below).
+- `tools/release`: the scripts of a release ("A release" below).
 - `tools/phone-measure`: measures the library's CPU, memory and thermal cost on a phone. See
   its [README](tools/phone-measure/README.md).
 
@@ -226,8 +228,18 @@ File > Add Package Dependencies > Add Local. For a change in `swift/`, you do no
 `./gradlew :proxy:swiftTest` compiles the code for macOS and tests it, and the demos compile it
 too.
 
-CI makes the framework too for a pull request, builds the package with it, and keeps it with the
-run on GitHub for 7 days.
+`tools/consumer-app-ios` is an iPhone app that plays the example of the README. It uses the package
+as a release has it, with the framework as a zip file:
+
+```bash
+tools/release/swift-package.sh
+```
+
+```bash
+tools/consumer-app-ios/build.sh
+```
+
+CI does the same for a pull request, and keeps the zip file with the run on GitHub for 7 days.
 
 ### The Maven files
 
@@ -254,12 +266,6 @@ the local server:
 adb shell am start -n com.novage.p2pml.consumer/.ProxyActivity
 ```
 
-### The version
-
-`VERSION_NAME` in `gradle.properties` is the version of the last release. Only the commit of a
-release changes it, together with the version in `README.md`, in the guides and in the first pages of
-the two API references. `./gradlew checkDocumentVersions`, a part of `build`, compares them.
-
 ### The API reference
 
 Two sites, from the comments in the code. The one for Android, in Kotlin, in
@@ -283,3 +289,68 @@ python3 -m http.server --bind 127.0.0.1 -d proxy/build/swiftReference 8000
 
 Both fail when a public declaration has no comment, and when a comment has a wrong link. For
 Swift, `:proxy:swiftTest` finds the missing comment.
+
+## A release
+
+`VERSION_NAME` in `gradle.properties` is the version of the last release. Only the commit of a
+release changes it, together with the version in `README.md`, in the guides and in the first pages of
+the two API references. `./gradlew checkDocumentVersions`, a part of `build`, compares them, and looks
+for the section of the version in `CHANGELOG.md`.
+
+1. Set the version, such as `1.2.0` or `1.2.0-beta.1`. A hyphen makes it a beta.
+
+   ```bash
+   tools/release/set-version.sh 1.2.0
+   ```
+
+2. Write the section `## 1.2.0` in `CHANGELOG.md`. It becomes the text of the release on GitHub, so its
+   links need the whole address. For a version that is no beta, let the README say "Up to Next Major
+   Version" in place of "Exact Version".
+3. Run the tests on devices ([AGENTS.md](AGENTS.md)), and push the commit.
+4. On GitHub, open Actions > Release > "Run workflow", select the branch, and start it. **This is the
+   last decision:** the run publishes the library when all tests pass.
+
+The run builds and tests everything first. It then publishes to Maven Central, makes the tag `v1.2.0`
+and the release with the framework for Swift, and puts the API reference on GitHub Pages. The files on
+Maven Central can take 30 minutes until an app can load them.
+
+**A version is for ever.** Nobody can change or delete it on Maven Central, and Swift's package manager
+remembers the commit of a tag. Correct a mistake with a new version.
+
+**"Build only"** in the same dialog publishes nothing. Use it to look at the files, which stay with the
+run for 30 days. For the API reference, unpack `reference-Linux.tar.gz` and `reference-macOS.tar.gz` in
+one folder, start a web server there, and open `/p2p-media-loader-native/docs/v1.2/`.
+
+**When a job fails,** read its log, and select "Re-run failed jobs". Each job continues where it
+stopped: a library that is on Maven Central already is not uploaded again. This also helps when GitHub
+had no free Mac. When the code needs a change, the version decides:
+
+- Nothing is published yet: correct the code, push it, and start a new run.
+- The library is on Maven Central: use a new version.
+
+### A patch of an old version
+
+The branch of the next version can be far ahead. For `1.1.3` after `1.2.0`, make a branch from the tag:
+
+```bash
+git switch --create 1.1.x v1.1.2
+```
+
+Correct the defect there, do the same steps, and select this branch when you start the run. `1.2.0`
+stays the latest version on GitHub and the first one in the API reference. Add the section of
+`CHANGELOG.md` and the correction to `main` too.
+
+### The keys of a release
+
+The workflow reads four secrets of the repository (Settings > Secrets and variables > Actions):
+
+| Secret                   | What it is                                                                 |
+| ------------------------ | -------------------------------------------------------------------------- |
+| `MAVEN_CENTRAL_USERNAME` | The name in a user token of <https://central.sonatype.com/usertoken>       |
+| `MAVEN_CENTRAL_PASSWORD` | The password in this token                                                 |
+| `SIGNING_KEY`            | The private GPG key, as `gpg --armor --export-secret-keys <key ID>` prints |
+| `SIGNING_KEY_PASSWORD`   | The password of this key                                                   |
+
+Maven Central checks the signature with the public key, which must be on a key server:
+`gpg --keyserver keyserver.ubuntu.com --send-keys <key ID>`. The account of the token must own the
+namespace `ua.com.novage`.
