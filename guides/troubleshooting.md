@@ -13,7 +13,8 @@ Do these checks in this order.
    `OnStreamAdded` on both devices. It has the version of the protocol (`v3`), the name of the content and
    the name of the stream. When the names of the content differ, set `swarmId`:
    [Who shares with whom](settings.md#who-shares-with-whom).
-4. **Does the tracker answer?** Listen to `OnTrackerError`. Both devices need one tracker in
+4. **Does the tracker answer?** Listen to `OnTrackerError` (in Swift, the names of the events have
+   no `On`: `.trackerError`). Both devices need one tracker in
    common.
 5. **Do peers connect?** Listen to `OnPeerConnect` and `OnPeerConnectError`. Some networks
    do not let two devices connect, such as mobile networks and offices. Try both devices on
@@ -30,7 +31,7 @@ Do these checks in this order.
 
 With Media3, check also that `bindPlayer` was called when your app builds the player.
 
-With the local server, check that `localUrl` starts with `http://127.0.0.1` or
+With the local server, check that `localUrl` (`localURL` in Swift) starts with `http://127.0.0.1` or
 `http://p2p:`. When it is your own URL, the library cannot run its server on this device, for example
 because of a proxy in the network settings.
 
@@ -51,7 +52,8 @@ A seek went past the end of `seekableTimeRanges`:
 
 ## `openStream` throws
 
-Call it on the main thread. On Android, a thread with a `Looper` works too.
+This is for Android: call it on the main thread, or on another thread with a `Looper`. In Swift,
+it does not throw.
 
 ## The log
 

@@ -120,7 +120,7 @@ More: [AVPlayer](guides/avplayer.md).
 
 Play one stream on two devices, or in your app and in the
 [web demo](https://novage.com.ua/p2p-media-loader/demo.html). Both must play the
-same video quality. The event `OnChunkDownloaded` says where each part of the video came
+same video quality. The event `OnChunkDownloaded` (`.chunkDownloaded` in Swift) says where each part of the video came
 from: [Settings and events](guides/settings.md). When nothing comes from peers, read
 [No P2P](guides/troubleshooting.md).
 

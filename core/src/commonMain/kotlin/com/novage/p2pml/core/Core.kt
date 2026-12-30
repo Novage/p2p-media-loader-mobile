@@ -44,7 +44,7 @@ public enum class StreamType {
 /** A segment that [Core.loadSegment] loaded. */
 public class SegmentResponse(
     /** The whole segment. */
-    // Swift has a `Data`.
+    // The layer in Swift does not have `Core`.
     @property:HiddenFromObjC public val data: ByteArray,
     /**
      * The bandwidth that the core measured, in bits per second. Use it for the choice of the

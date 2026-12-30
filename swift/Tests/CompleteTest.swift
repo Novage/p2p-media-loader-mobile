@@ -45,10 +45,10 @@ func nothingIsForgotten() throws {
     for name in kotlin where !hiddenMembers.contains(name) {
         let type = String(name.prefix { $0 != "." })
         if hiddenClasses.contains(type) { continue }
-        let member = name.dropFirst(type.count)
-        let own = otherNames[name] ?? (otherNames[type] ?? type) + member
+        let ownType = otherNames[type] ?? type
         // A function of the app is a type of its own, with no members.
-        if swift[own.prefix { $0 != "." }.description] == "swift.typealias" { continue }
+        if swift[ownType] == "swift.typealias" { continue }
+        let own = otherNames[name] ?? ownType + name.dropFirst(type.count)
         check(swift[own] != nil, "the layer in Swift has \(own)")
     }
 }

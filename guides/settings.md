@@ -64,8 +64,9 @@ config.swarmIdFunction = { content in
 ```
 
 When the query says which video it is, read this value, and no other, from `requestedUrl`:
-`manifestUrl` has no query. Keep `manifestUrl` in the name: then a URL without this value, or
-with another path, does not get the name of another video.
+`manifestUrl` has no query. An ID with letters, digits, `-` and `_` is the same text on each
+platform; other characters can differ. Keep `manifestUrl` in the name: then a URL without this
+value, or with another path, does not get the name of another video.
 
 ```kotlin
 val config = CoreConfig().apply {
@@ -114,17 +115,19 @@ val config = CoreConfig().apply { httpRequestSetup = TokenSetup(tokens) }
 var config = CoreConfig()
 config.httpRequestSetup = { request in
     // A redirect can lead to another host: do not give it the token.
-    guard request.segmentURL.host == "cdn.example.com" else { return nil }
+    let url = request.segmentURL
+    guard url.absoluteString.hasPrefix("https://cdn.example.com/") else { return nil }
     let token = try await tokens.current()
-    return HttpRequest(url: request.segmentURL, headers: ["Authorization": "Bearer \(token)"])
+    return HttpRequest(url: url, headers: ["Authorization": "Bearer \(token)"])
 }
 ```
 
 - **Put a secret only in `Authorization` or `Cookie`** when your server can redirect to another
   host. After a redirect of a segment, the library does not call the function again. It removes
   these two headers, and sends all others to the new host.
-- **Let it end.** In Kotlin, set a timeout. In Swift, the library cancels the function after 30
-  seconds, and the request fails.
+- **Let it end soon.** The request of a segment fails after `httpFirstByteTimeoutMs` (10 seconds),
+  also when the function still runs, and the library then calls the function again. In Kotlin,
+  set a timeout in the function. In Swift, the library cancels it after 30 seconds.
 - **Give the library one function,** which reads the token that changes. Do not make a new
   one for each token: each one stays in memory until the engine closes.
 - **With Media3,** it applies to the segments that have P2P. Your `upstream` has the

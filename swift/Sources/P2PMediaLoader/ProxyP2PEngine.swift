@@ -160,7 +160,8 @@ public final class ProxyP2PEngine: @unchecked Sendable {
     }
 
     /// Ends the open stream and the engine, and frees its threads and memory. Stop the player
-    /// first. The engine cannot be used again.
+    /// first. The engine cannot be used again. An async function of the settings that runs goes on
+    /// until its end or its limit.
     ///
     /// After a call on the main actor, no event comes any more.
     public func close() {
@@ -233,11 +234,10 @@ private final class Handler<Details>: @unchecked Sendable {
 
     func drop() {
         // The app's objects can end here, and call the library: not under the lock.
-        let dropped = lock.withLock {
+        _ = lock.withLock {
             defer { current = nil }
             return current
         }
-        _ = dropped
     }
 }
 
@@ -263,8 +263,8 @@ private final class Listeners: @unchecked Sendable {
         let open = lock.withLock {
             defer { listeners = [:] }
             isClosed = true
-            return listeners.values.map { $0 }
+            return listeners
         }
-        for listener in open { listener.cancel() }
+        for listener in open.values { listener.cancel() }
     }
 }

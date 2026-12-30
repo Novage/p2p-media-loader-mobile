@@ -482,10 +482,10 @@ player.replaceCurrentItem(with: AVPlayerItem(url: stream.localURL))
 **Why a layer.** Kotlin gives its API to Swift through an Objective-C header, and some of it is lost
 on the way: default arguments, plain optional numbers (`KotlinInt(int: 10)`), and an app in Swift 6
 crashes at its first event when the listener lacks `@Sendable`. Kotlin's
-[Swift export](https://kotlinlang.org/docs/native-swift-export.html) (December 2026) needs iOS 18,
-tvOS 18 and macOS 15. It has no default arguments either, and an event's details lose their type,
-because it drops the parameters of generic classes. It could go under the layer one day, with no
-change for the apps.
+[Swift export](https://kotlinlang.org/docs/native-swift-export.html) needs iOS 18, tvOS 18
+and macOS 15. It has no default arguments either, and an event's details lose their type, because it
+drops the parameters of generic classes. The app does not see what is under the layer, so a change
+there is not a change for the app.
 
 The names and the meanings are the ones of Kotlin. The differences:
 
@@ -507,7 +507,9 @@ The names and the meanings are the ones of Kotlin. The differences:
   moment, and with it what it holds of the app.
 - **`httpRequestSetup` and `validateP2PSegment` are `async throws`.** Kotlin's functions are blocking
   ones, on threads that are there to wait. The layer starts a task and waits for it on such a thread,
-  30 seconds at most. Then it cancels the task, and the request or the segment fails. A Swift class
+  30 seconds at most. Then it cancels the task, and the request or the segment fails. The core's
+  own timeout of a segment (`httpFirstByteTimeoutMs`) counts from before the function, so it can end
+  the request first; nothing cancels the function then, as in Kotlin. A Swift class
   cannot throw through a protocol of Kotlin, so the error goes to Kotlin as a text
   (`SwiftFunctions.kt`).
 - **`swarmIdFunction`, `streamIdBuilder` and `segmentFilter` are plain functions,** because the

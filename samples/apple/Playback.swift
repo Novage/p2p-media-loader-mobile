@@ -42,7 +42,9 @@ final class Playback: ObservableObject {
     init() {
         airPlayObserver = player.observe(\.isExternalPlaybackActive) { [weak self] player, _ in
             let isActive = player.isExternalPlaybackActive
-            Task { @MainActor in self?.note("AirPlay video \(isActive ? "on" : "off")") }
+            Task { @MainActor [weak self] in
+                self?.note("AirPlay video \(isActive ? "on" : "off")")
+            }
         }
     }
 
@@ -149,7 +151,7 @@ extension Playback {
             // It can name the local URL, whose secret stays out of the log.
             let error = (item.error.map { "\($0)" } ?? "").replacingOccurrences(
                 of: "p2p:\\w+@", with: "", options: .regularExpression)
-            Task { @MainActor in self?.note("the player failed: \(error)") }
+            Task { @MainActor [weak self] in self?.note("the player failed: \(error)") }
         }
     }
 
@@ -178,7 +180,7 @@ extension Playback {
         let now = item.currentTime().seconds
         return item.loadedTimeRanges.map(\.timeRangeValue)
             .filter { $0.start.seconds <= now + 0.1 }
-            .map { $0.end.seconds - now }.max() ?? 0
+            .map { $0.end.seconds - now }.reduce(0, max)
     }
 
     private func note(_ event: String) {

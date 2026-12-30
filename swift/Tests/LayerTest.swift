@@ -23,6 +23,7 @@ nonisolated func check(_ condition: Bool, _ what: String, line: Int = #line) {
 struct LayerTest {
     static func main() async throws {
         try nothingIsForgotten()
+        eachValueArrives()
         try await eachSettingArrives()
         try wrongSettings()
         asyncFunctions()
@@ -39,7 +40,7 @@ struct LayerTest {
     static func eachSettingArrives() async throws {
         var config = CoreConfig()
         config.isP2PUploadDisabled = true
-        config.isP2PDisabled = true
+        config.isP2PDisabled = false
         config.urgentBufferThreshold = 1.5
         config.httpDownloadTimeWindow = 2.5
         config.httpDownloadInitialTimeoutMs = 3
@@ -72,6 +73,12 @@ struct LayerTest {
         var audio = StreamConfig()
         audio.p2pMaxPeers = 23
         config.secondaryStream = audio
+
+        // One table of the layer writes a setting and reads it: so also without it.
+        let kotlin = config.kotlin
+        compareValues(
+            config.stream.dynamic, kotlin, "config", except: "httpRequestSetup",
+            "validateP2PSegment")
 
         let engine = try ProxyP2PEngine(config: config)
         defer { engine.close() }
@@ -131,6 +138,20 @@ struct LayerTest {
         check(error.text.contains("0.1 seconds"), error.text)
         check(cancelled.wait(timeout: .now() + 5) == .success, "its task is cancelled")
 
+        // The error of a request of the app names its URL, which can have a secret.
+        let url = URL(string: "http://127.0.0.1:1/?secret")!
+        let noServer = answer { try await URLSession.shared.data(from: url).0 }
+        if case .failure(let error) = noServer {
+            check(!error.text.isEmpty && !error.text.contains("secret"), error.text)
+        } else {
+            check(false, "no server is there")
+        }
+        enum OfTheApp: Error { case noToken(Int) }
+        enum WithNoDescription: LocalizedError { case noToken(Int) }
+        for error in [OfTheApp.noToken(3), WithNoDescription.noToken(3)] as [any Error] {
+            check(FunctionError(error).text == "noToken(3)", FunctionError(error).text)
+        }
+
         // As the library calls them.
         var config = StreamConfig()
         config.validateP2PSegment = { $0.data == Data([255, 0]) }
@@ -166,6 +187,13 @@ struct LayerTest {
         check(requestedURL(text) { HttpRequest(url: $0.segmentURL) } == text, "the same URL")
         check(requestedURL(text) { _ in HttpRequest(url: other!) } == other?.absoluteString, "b")
         check(requestedURL(text) { _ in nil } == nil, "no request of the app")
+        // The app adds its token to the query.
+        let withToken = requestedURL("https://b\u{fc}cher.example/a%20[b]") {
+            var parts = URLComponents(url: $0.segmentURL, resolvingAgainstBaseURL: true)
+            parts?.queryItems = [URLQueryItem(name: "t", value: "1")]
+            return parts?.url.map { HttpRequest(url: $0) }
+        }
+        check(withToken == "https://xn--bcher-kva.example/a%20%5Bb%5D?t=1", withToken ?? "nil")
     }
 
     private static func requestedURL(
@@ -180,8 +208,7 @@ struct LayerTest {
 
     static func functionsAndEvents(_ origin: Origin) async throws {
         let filtered = Log()
-        var config = CoreConfig()
-        config.announceTrackers = []
+        var config = noTracker
         config.swarmIdFunction = { "swarm of \($0.manifestUrl.suffix(11))" }
         config.streamIdBuilder = { $0.index.map { "stream \($0)" } }
         config.segmentFilter = { segment in
@@ -253,8 +280,7 @@ struct LayerTest {
 
     static func anErrorOfAFunction(_ origin: Origin) async throws {
         struct NoToken: Error {}
-        var config = CoreConfig()
-        config.announceTrackers = []
+        var config = noTracker
         config.httpRequestSetup = { _ in throw NoToken() }
         config.streamIdBuilder = { _ in "" }
         let engine = try ProxyP2PEngine(config: config)

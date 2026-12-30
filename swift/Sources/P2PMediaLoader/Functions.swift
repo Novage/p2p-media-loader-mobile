@@ -5,15 +5,15 @@ import Foundation
 /// plays more than one content, such as a playlist:
 /// ```swift
 /// config.swarmIdFunction = { content in
-///     // The same text for each viewer of the content, such as the path of its URL.
-///     URL(string: content.manifestUrl)?.path ?? content.manifestUrl
+///     // https://example.com/videos/1.m3u8 -> videos/1.m3u8
+///     content.manifestUrl.split(separator: "/").dropFirst(2).joined(separator: "/")
 /// }
 /// ```
 ///
-/// The name must be the same text for each viewer of the content, and another one for each other
-/// content. The library calls the function once for each content that the player starts. If it
-/// gives an empty text, the content plays without P2P, and ``CoreEvent/streamRegistrationError``
-/// says why.
+/// The name must be the same text for each viewer of the content, also on Android and on your web
+/// page, and another one for each other content. The library calls the function once for each content
+/// that the player starts. If it gives an empty text, the content plays without P2P, and
+/// ``CoreEvent/streamRegistrationError`` says why.
 ///
 /// **The function must be fast, and must not wait for the library.** It runs on the thread of the
 /// core, which stops until the function returns. If the function waits for a call such as
@@ -49,15 +49,16 @@ public typealias SegmentFilter = @Sendable (SegmentFilterContext) -> Bool
 /// such as for a token:
 /// ```swift
 /// config.httpRequestSetup = { request in
-///     guard request.segmentURL.host == "cdn.example.com" else { return nil }
+///     let url = request.segmentURL
+///     guard url.absoluteString.hasPrefix("https://cdn.example.com/") else { return nil }
 ///     let token = try await tokens.current()
-///     return HttpRequest(
-///         url: request.segmentURL, headers: ["Authorization": "Bearer \(token)"])
+///     return HttpRequest(url: url, headers: ["Authorization": "Bearer \(token)"])
 /// }
 /// ```
 ///
 /// With `nil`, the library makes its own request. When the function throws, the request fails as
-/// with an HTTP error.
+/// with an HTTP error. The text of your error comes in the events, such as
+/// ``CoreEvent/segmentError``, and in the log of the device: do not put a secret in it.
 ///
 /// **Look at the host before you give a token,** as the example does. A playlist or a redirect can
 /// lead to another host, and the token would go there.
@@ -66,8 +67,10 @@ public typealias SegmentFilter = @Sendable (SegmentFilterContext) -> Bool
 /// and all other requests of the player. Set it on ``CoreConfig`` itself for this: a function in
 /// ``CoreConfig/mainStream`` or ``CoreConfig/secondaryStream`` gets the segments only.
 ///
-/// It can run more than once at the same time. It can wait, such as for a new token. After 30
-/// seconds, the library cancels its task, and the request fails.
+/// It can run more than once at the same time. It can wait, such as for a new token, but not long:
+/// the request of a segment fails after ``DynamicStreamConfig/httpFirstByteTimeoutMs``, also when
+/// the function still runs, and the library then calls the function again. After 30 seconds, the
+/// library cancels the function's task, and the request fails.
 ///
 /// Give the library one function, which reads the values that change. Each new one, of
 /// ``ProxyP2PEngine/applyDynamicConfig(_:)``, stays in memory until the engine closes.
@@ -218,7 +221,8 @@ public struct HlsSegmentMarkers: Sendable, Hashable {
 /// What an ``HttpRequestSetup`` knows about the request.
 public struct HttpRequestSetupContext: Sendable, Hashable {
     /// The URL of the segment. It can also be the URL of a playlist, a key or another file: see
-    /// ``HttpRequestSetup``.
+    /// ``HttpRequestSetup``. A host with letters that are not ASCII has its `xn--` name from
+    /// iOS 17, tvOS 17 and macOS 14 on.
     public let segmentURL: URL
     /// The bytes of the segment in the file; `nil` when the segment is the whole file.
     public let segmentByteRange: ByteRange?

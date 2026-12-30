@@ -56,4 +56,4 @@ only viewers with this quality share with it.
 ## Chromecast
 
 A Chromecast loads the stream itself and cannot reach the server in your app. Give it the
-public URL of the stream, and not `localUrl`. It plays without P2P.
+public URL of the stream, and not the local URL. It plays without P2P.

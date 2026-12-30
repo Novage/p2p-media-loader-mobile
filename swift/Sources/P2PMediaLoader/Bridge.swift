@@ -96,7 +96,8 @@ extension DynamicStreamConfig {
         }
     }
 
-    mutating func read(_ config: P2PMediaLoaderKotlin.DynamicStreamConfig) {
+    /// Without the functions.
+    init(_ config: P2PMediaLoaderKotlin.DynamicStreamConfig) {
         for (own, kotlin) in booleans { self[keyPath: own] = config[keyPath: kotlin]?.boolValue }
         for (own, kotlin) in ints { self[keyPath: own] = config[keyPath: kotlin]?.intValue }
         for (own, kotlin) in longs { self[keyPath: own] = config[keyPath: kotlin]?.intValue }
@@ -128,7 +129,7 @@ extension StreamConfig {
 
     /// Without the functions.
     init(_ config: P2PMediaLoaderKotlin.StreamConfig) {
-        dynamic.read(config)
+        dynamic = DynamicStreamConfig(config)
         announceTrackers = config.announceTrackers
         swarmId = config.swarmId
     }
@@ -200,8 +201,7 @@ func answer<Value: Sendable>(
         do {
             answer.result = .success(try await function())
         } catch {
-            let text = (error as? any LocalizedError)?.errorDescription
-            answer.result = .failure(FunctionError(text: text ?? String(describing: error)))
+            answer.result = .failure(FunctionError(error))
         }
         answer.isThere.signal()
     }
@@ -215,6 +215,19 @@ func answer<Value: Sendable>(
 
 struct FunctionError: Error {
     let text: String
+
+    init(text: String) {
+        self.text = text
+    }
+
+    /// The text goes to the events and to the log. The `userInfo` of a system's error stays out of
+    /// it: the one of a `URLSession` has the URL of the app's request, maybe with a secret.
+    init(_ error: any Error) {
+        let isOfSystem = !(error as NSError).userInfo.isEmpty
+        text =
+            (error as? any LocalizedError)?.errorDescription
+            ?? (isOfSystem ? error.localizedDescription : String(describing: error))
+    }
 }
 
 extension Result where Failure == FunctionError {
@@ -235,13 +248,18 @@ private final class Answer<Value: Sendable>: @unchecked Sendable {
 
 extension URL {
     /// Takes also a text with characters that a URL cannot have, such as `|`, as the players do.
-    /// `URL(string:)` does this from iOS 17 on.
     init?(anyText text: String) {
-        self.init(string: Self.encoded(text))
+        if #available(iOS 17, tvOS 17, macOS 14, *) {
+            // Foundation gives a host such as `bücher.example` its ASCII name. It would also encode
+            // a `|`, but then each `%` beside it too.
+            self.init(string: Self.encoded(text, withHost: false))
+        } else {
+            self.init(string: Self.encoded(text))
+        }
     }
 
     /// The text with `%XX` for each character that a URL cannot have.
-    static func encoded(_ text: String) -> String {
+    static func encoded(_ text: String, withHost: Bool = true) -> String {
         let bytes = Array(text.utf8)
         // `[` and `]` are of an IPv6 host only.
         let path = text.range(of: "://").map { start in
@@ -249,8 +267,8 @@ extension URL {
         }
         let pathStart = path.map { text.utf8.distance(from: text.startIndex, to: $0) } ?? 0
         let fragment = bytes.firstIndex(of: UInt8(ascii: "#"))
-        var result = ""
-        for (index, byte) in bytes.enumerated() {
+        var result = withHost ? "" : String(text[..<(path ?? text.startIndex)])
+        for (index, byte) in bytes.enumerated() where withHost || index >= pathStart {
             let character = UnicodeScalar(byte)
             let isAllowed =
                 switch character {

@@ -24,6 +24,12 @@ Xcode puts a new macOS app in the App Sandbox. Under "Signing & Capabilities" > 
 Sandbox", select "Incoming Connections (Server)" and "Outgoing Connections (Client)". Without
 the first one, the local server cannot start, and the stream plays without P2P.
 
+### A macOS app for Apple silicon only
+
+The library has no code for Macs with Intel. Set "Architectures" (`ARCHS`) in the build settings
+of your app to `arm64`. Else a Release build fails with "Undefined symbols for architecture
+x86_64".
+
 ### Your own server
 
 When your own server uses `http`, allow its host too. `NSAllowsArbitraryLoadsForMedia` is

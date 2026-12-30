@@ -21,7 +21,7 @@ import kotlinx.serialization.json.jsonObject
  * ```kotlin
  * val config = CoreConfig().apply {
  *     swarmIdFunction = SwarmIdFunction { source ->
- *         // The same text for each viewer of the content, such as the path of its URL.
+ *         // https://example.com/videos/1.m3u8 -> videos/1.m3u8
  *         source.manifestUrl.substringAfter("example.com/")
  *     }
  * }
@@ -35,7 +35,7 @@ import kotlinx.serialization.json.jsonObject
 public fun interface SwarmIdFunction {
     /**
      * Gives the name of the content of [context]. It must be the same text for each viewer of the
-     * content, and another one for each other content.
+     * content, also on iOS and on your web page, and another one for each other content.
      *
      * The library calls it once for each content that the player starts. If it throws or gives an
      * empty text, the content plays without P2P, and [CoreEvent.OnStreamRegistrationError] says
@@ -217,7 +217,9 @@ public data class DashSegmentMarkers(
 public fun interface HttpRequestSetup {
     /**
      * Gives the request for the URL of [context], or null for the library's own request. When it
-     * throws, the request fails as with an HTTP error.
+     * throws, the request fails as with an HTTP error. The message of your exception comes in the
+     * events, such as [CoreEvent.OnSegmentError], and in the log of the device: do not put a secret
+     * in it.
      *
      * The library calls it before each request, on background threads. It can wait, such as for a
      * new token, but it must return: set a timeout. It can run on more than one thread at the same
