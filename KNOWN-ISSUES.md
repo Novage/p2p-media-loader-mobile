@@ -164,7 +164,7 @@ that describes the behaviour, not here.
   plays. AVPlayer also refuses an initialization segment whose URL has letters
   that are not ASCII, with or without this library.
 - **AVPlayer gives less P2P on a live stream that has just started.** The core's
-  delay grows with the playlist, but `AVPlayerAdapter` places the player once,
+  delay grows with the playlist, but the library places the player once,
   because each new place is a jump in the picture. A viewer who joins in the first
   minute stays near the live edge, with few segments left to peers. The
   buffer has one value for each item too: a viewer who joined such a stream early
@@ -172,7 +172,7 @@ that describes the behaviour, not here.
   playlist. A short network fault can then stop the picture, and most requests are
   urgent, so they go to HTTP.
 - **AVPlayer stops after a seek past the end of its `seekableTimeRanges`.** With the
-  live delay that `AVPlayerAdapter` sets, this range ends at that delay behind the live
+  live delay that the library sets, this range ends at that delay behind the live
   edge. A seek inside it plays at once. An app that calculates a position
   nearer to the edge itself, such as for a button that skips 10 s forward, gets a still
   picture until the edge is far enough away: 6 s for such a button, and up to about 50

@@ -97,13 +97,12 @@ final class StreamPlayer {
     private let engine: ProxyP2PEngine
 
     init() throws {
-        engine = try ProxyP2PEngine(config: ProxyP2PEngineConfig(core: CoreConfig()))
+        engine = try ProxyP2PEngine()
     }
 
-    func play(_ url: URL) throws {
-        let stream = try engine.openStream(
-            manifestUrl: url.absoluteString, adapter: AVPlayerAdapter(player: player))
-        player.replaceCurrentItem(with: AVPlayerItem(url: URL(string: stream.localUrl)!))
+    func play(_ url: URL) {
+        let stream = engine.openStream(url, player: player)
+        player.replaceCurrentItem(with: AVPlayerItem(url: stream.localURL))
         player.play()
     }
 
@@ -136,8 +135,8 @@ from: [Settings and events](guides/settings.md). When nothing comes from peers, 
 - [From the old Android library](guides/migration.md)
 
 Each class and each setting has a description in the code, which Android Studio and
-Xcode show. `./gradlew dokkaGenerateHtml` makes a site of them
-([CONTRIBUTING.md](CONTRIBUTING.md)).
+Xcode show. Two commands make a site of them, for Kotlin and for Swift:
+[CONTRIBUTING.md](CONTRIBUTING.md#the-api-reference).
 
 - [Known issues](KNOWN-ISSUES.md)
 - [Scope](specs/scope.md): what the library does and does not do

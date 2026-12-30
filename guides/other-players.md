@@ -63,29 +63,24 @@ class MyPlayerAdapter(private val player: MyPlayer) : PlayerAdapter {
 **Give the real buffer.** With `bufferAhead` 0, the library takes every segment as urgent
 and loads it over HTTP at once. The video plays, but there is almost no P2P.
 
-In Swift, the adapter needs both functions. Leave `setLiveDelay` empty when your player
-has no such settings:
+In Swift, the adapter belongs to the main actor. Leave out `setLiveDelay` when your player has
+no such settings:
 
 ```swift
-final class MyPlayerAdapter: PlayerAdapter {
-    private let player: MyPlayer
-
-    init(player: MyPlayer) {
-        self.player = player
-    }
+struct MyPlayerAdapter: PlayerAdapter {
+    let player: MyPlayer
 
     func playbackState() -> PlaybackState {
         PlaybackState(
             bufferAhead: player.bufferedSeconds, rate: player.isPlaying ? player.speed : 0)
     }
 
-    func setLiveDelay(delay: LiveDelay) {}
+    func setLiveDelay(_ delay: LiveDelay) {
+        player.setLiveOffset(delay.delay)
+        player.setMaxBuffer(delay.playerBuffer)
+    }
 }
 ```
-
-The library calls the adapter on the thread that opened the stream. If your player belongs to
-the main actor, and the main actor is not the default of your project, write
-`@MainActor final class MyPlayerAdapter: @preconcurrency PlayerAdapter`.
 
 ## 3. Open the stream
 
@@ -95,12 +90,18 @@ val stream = engine.openStream(manifestUrl, MyPlayerAdapter(player))
 player.play(stream.localUrl)
 ```
 
+```swift
+let engine = try ProxyP2PEngine()
+let stream = engine.openStream(url, adapter: MyPlayerAdapter(player: player))
+player.play(stream.localURL)
+```
+
 - Call `openStream` on the main thread. On Android, another thread with a `Looper` works
   too.
 - An engine has one open stream. The next `openStream` closes the one before it.
 - At the end, stop the player first, and then call `engine.close()`.
-- When P2P is not possible, `localUrl` is the URL that you gave, and the stream plays
-  without P2P.
+- When P2P is not possible, `localUrl` (`localURL` in Swift) is the URL that you gave, and the
+  stream plays without P2P.
 
 ## 4. Tokens and events
 

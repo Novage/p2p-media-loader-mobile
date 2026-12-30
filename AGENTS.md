@@ -90,8 +90,9 @@ its own, tested with web peers in the same swarm.
     the build is for Android only, and does not see common code that uses
     Android or Java. iOS is then compiled only by the CI of a pull request: say
     so in the report.
-  - For a change to the public API of `:core` or `:proxy`: look at it as Swift
-    sees it (specs/api.md, "In Swift"), add it to `proxy/src/swiftTest`, and run
+  - For a change to the public API of `:core` or `:proxy`: make it in the layer in
+    Swift too (`swift/`; specs/api.md, "In Swift"), with its comment and its test, and
+    run `./gradlew :proxy:swiftTest :proxy:swiftReference`,
     `samples/macos/run.sh --build-only` and `samples/ios/run.sh --build-only`.
   - For a change to the public API of any module: write its comment for an app developer, who
     does not know the web library or the specs. Run `./gradlew dokkaGenerateHtml`, which fails
@@ -112,6 +113,7 @@ its own, tested with web peers in the same swarm.
   - Prettier on the changed files, with the version `tools/node-peer` pins
     (after `npm ci` there):
     `tools/node-peer/node_modules/.bin/prettier --check --ignore-unknown <files>`.
+    Not on the `.docc` files of `swift/`: it breaks the links of DocC.
 - **Kotlin goes in `commonMain`.** The library is for Android and for
   Apple platforms. A platform source set holds only what needs the platform, such as JNI, the
   logs or the HTTP engine; a plan names each such file and its reason. What

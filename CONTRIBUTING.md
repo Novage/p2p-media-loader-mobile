@@ -36,7 +36,7 @@ settings.
 simulator. The build then also makes the library for iOS, tvOS and macOS, and tests it
 on macOS and in the iOS simulator. It leaves out tvOS when Xcode has no SDK for it. The
 first such build downloads the Kotlin/Native compiler, about 1.6 GB on the disk, in
-`~/.konan`. The build tests the API in Swift too, with Swift 6.2 or later (Xcode 26 and
+`~/.konan`. The build tests the layer in Swift too, with Swift 6.2 or later (Xcode 26 and
 its Command Line Tools).
 
 **Without Xcode,** the Command Line Tools are enough for macOS alone, with a stand-in
@@ -55,6 +55,8 @@ Android only, and CI makes the rest on a Mac for a pull request.
 
 Not Gradle modules:
 
+- `swift`: the library's API in Swift, over the framework of `proxy`, with its tests
+  (specs/api.md, "In Swift"). `Package.swift` makes it a package.
 - `samples/macos` and `samples/ios`: demo apps in Swift ("The macOS demo" and "The iOS demo"
   below). `samples/apple` is the code that both have.
 - `tools/node-peer`: runs the web core as a peer in Node. See its
@@ -203,25 +205,42 @@ in `local.properties`.
 
 ### The library for Swift
 
-This makes one XCFramework for iOS, tvOS, their simulators and macOS, in
-`proxy/build/XCFrameworks/release`:
+An app gets a Swift package: the code in `swift/Sources` and one XCFramework for iOS, tvOS,
+their simulators and macOS. This makes the framework, in `proxy/build/XCFrameworks/release`,
+where `Package.swift` expects it:
 
 ```bash
-./gradlew :proxy:assembleP2PMediaLoaderReleaseXCFramework
+./gradlew :proxy:assembleP2PMediaLoaderKotlinReleaseXCFramework
 ```
 
-CI makes it too for a pull request, and keeps it with the run on GitHub for 7
-days.
+Then an app on this Mac can use the package: in Xcode, add the folder of this repository with
+File > Add Package Dependencies > Add Local. For a change in `swift/`, you do not need it:
+`./gradlew :proxy:swiftTest` compiles the code for macOS and tests it, and the demos compile it
+too.
+
+CI makes the framework too for a pull request, builds the package with it, and keeps it with the
+run on GitHub for 7 days.
 
 ### The API reference
 
-This makes a site from the comments in the code, in `build/dokka/html`:
+Two sites, from the comments in the code. The one for Android, in Kotlin, in
+`build/dokka/html`:
 
 ```bash
 ./gradlew dokkaGenerateHtml
 ```
 
-It fails when a public declaration has no comment, and when a comment has a wrong link.
-The site has the API for Apple platforms only when the build has them. Swift sees the
-same classes and texts, with small differences ([specs/api.md](specs/api.md), "In
-Swift").
+The one for iOS, tvOS and macOS, in Swift, in `proxy/build/swiftReference`. It needs Xcode:
+
+```bash
+./gradlew :proxy:swiftReference
+```
+
+To read it, start a web server there and open `/documentation/p2pmedialoader/`:
+
+```bash
+python3 -m http.server --bind 127.0.0.1 -d proxy/build/swiftReference 8000
+```
+
+Both fail when a public declaration has no comment, and when a comment has a wrong link. For
+Swift, `:proxy:swiftTest` finds the missing comment.

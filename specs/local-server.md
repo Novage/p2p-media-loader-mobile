@@ -785,16 +785,16 @@ next stream when it starts to play it.
 
 ### On iOS
 
-The API is the same in Swift ([api.md](api.md), "In Swift"), and the server is common
-code.
+The server is common code. Swift has a layer over the API ([api.md](api.md), "In Swift"):
 
 ```swift
-let engine = try ProxyP2PEngine(config: ProxyP2PEngineConfig(core: CoreConfig()))
-let stream = try engine.openStream(manifestUrl: url, adapter: AVPlayerAdapter(player: player))
-player.replaceCurrentItem(with: AVPlayerItem(url: URL(string: stream.localUrl)!))
+let engine = try ProxyP2PEngine()
+let stream = engine.openStream(url, player: player)
+player.replaceCurrentItem(with: AVPlayerItem(url: stream.localURL))
 ```
 
-- **`AVPlayerAdapter` is part of the library,** for iOS, tvOS and macOS. It reads the
+- **The adapter for AVPlayer is part of the library,** for iOS, tvOS and macOS
+  (`AVPlayerAdapter`, which `openStream(_:player:)` uses). It reads the
   loaded time ranges and the rate, and sets the live delay on the player's item:
   `configuredTimeOffsetFromLive` and `preferredForwardBufferDuration`. An app with
   AVPlayer writes no adapter.
@@ -815,12 +815,6 @@ player.replaceCurrentItem(with: AVPlayerItem(url: URL(string: stream.localUrl)!)
     live. An item that is not live never gets them.
   - `maxLiveLatency` is not used: AVPlayer has nothing for it. After a pause that is
     longer than the playlist, it goes on at the oldest segment.
-- **An adapter of the app's own** is a class with both methods: Swift does not
-  see the empty `setLiveDelay` of the Kotlin interface, and cannot give a
-  closure for it.
-- **A public function that throws says so with `@Throws`.** Swift then gets an
-  error that it can catch. A Kotlin exception from a function without it ends
-  the app.
 - **The ports after the background.** iOS suspends an app in the background
   that plays no sound, and can close its listening sockets. The player still
   has the old local URLs. So when the app comes back

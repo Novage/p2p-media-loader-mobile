@@ -13,10 +13,10 @@ val engine = Media3P2PEngine(Media3P2PEngineConfig(config))
 ```
 
 ```swift
-let config = CoreConfig()
+var config = CoreConfig()
 config.announceTrackers = ["wss://tracker.example.com"]
 config.swarmId = "movie-42"
-let engine = try ProxyP2PEngine(config: ProxyP2PEngineConfig(core: config))
+let engine = try ProxyP2PEngine(config: config)
 ```
 
 ## Trackers
@@ -55,6 +55,14 @@ val config = CoreConfig().apply {
 }
 ```
 
+```swift
+var config = CoreConfig()
+// https://example.com/<token>/movies/42/master.m3u8 -> movies/42/master.m3u8
+config.swarmIdFunction = { content in
+    content.manifestUrl.split(separator: "/").dropFirst(3).joined(separator: "/")
+}
+```
+
 When the query says which video it is, read this value, and no other, from `requestedUrl`:
 `manifestUrl` has no query. Keep `manifestUrl` in the name: then a URL without this value, or
 with another path, does not get the name of another video.
@@ -69,12 +77,23 @@ val config = CoreConfig().apply {
 }
 ```
 
+```swift
+var config = CoreConfig()
+// https://example.com/live.m3u8?id=5&token=abc -> https://example.com/live.m3u8?id=5
+config.swarmIdFunction = { content in
+    let query = URLComponents(string: content.requestedUrl)?.queryItems
+    guard let id = query?.first(where: { $0.name == "id" })?.value else { return content.manifestUrl }
+    return "\(content.manifestUrl)?id=\(id)"
+}
+```
+
 The functions of the settings must be fast, and must not wait for the engine.
 
 ## Tokens and headers
 
 `httpRequestSetup` changes the requests that the library sends to your server. It runs
-before each request, on background threads:
+before each request, and it can wait, such as for a new token. In Kotlin, it runs on
+background threads. In Swift, it is an `async` function:
 
 ```kotlin
 class TokenSetup(private val tokens: TokenStore) : HttpRequestSetup {
@@ -92,31 +111,22 @@ val config = CoreConfig().apply { httpRequestSetup = TokenSetup(tokens) }
 ```
 
 ```swift
-nonisolated final class TokenSetup: HttpRequestSetup, @unchecked Sendable {
-    private let tokens: TokenStore
-
-    init(tokens: TokenStore) {
-        self.tokens = tokens
-    }
-
-    func setUp(context: HttpRequestSetupContext) -> HttpRequest? {
-        // A redirect can lead to another host: do not give it the token.
-        guard context.segmentUrl.hasPrefix("https://cdn.example.com/") else { return nil }
-        return HttpRequest(
-            url: context.segmentUrl, headers: ["Authorization": "Bearer \(tokens.current)"])
-    }
+var config = CoreConfig()
+config.httpRequestSetup = { request in
+    // A redirect can lead to another host: do not give it the token.
+    guard request.segmentURL.host == "cdn.example.com" else { return nil }
+    let token = try await tokens.current()
+    return HttpRequest(url: request.segmentURL, headers: ["Authorization": "Bearer \(token)"])
 }
 ```
 
 - **Put a secret only in `Authorization` or `Cookie`** when your server can redirect to another
   host. After a redirect of a segment, the library does not call the function again. It removes
   these two headers, and sends all others to the new host.
-- **In Swift, write `nonisolated`** at a class for the settings, such as an
-  `HttpRequestSetup`, a `SwarmIdFunction` or a `SegmentFilter`. The library calls it on threads
-  of its own. In a project whose default is the main actor, the app crashes at the first call
-  without it.
-- **Give the library one object,** which reads the token that changes. Do not make a new
-  object for each token: each one stays in memory until the engine closes.
+- **Let it end.** In Kotlin, set a timeout. In Swift, the library cancels the function after 30
+  seconds, and the request fails.
+- **Give the library one function,** which reads the token that changes. Do not make a new
+  one for each token: each one stays in memory until the engine closes.
 - **With Media3,** it applies to the segments that have P2P. Your `upstream` has the
   headers for the rest: [Media3](media3.md#tokens-headers-and-caches).
 - **With the local server** (AVPlayer and other players), it applies to playlists and
@@ -138,9 +148,9 @@ engine.applyDynamicConfig(DynamicMedia3P2PEngineConfig(changes))
 ```
 
 ```swift
-let changes = DynamicCoreConfig()
+var changes = DynamicCoreConfig()
 changes.isP2PUploadDisabled = true
-try engine.applyDynamicConfig(config: DynamicProxyP2PEngineConfig(core: changes))
+try engine.applyDynamicConfig(changes)
 ```
 
 `isP2PDisabled` switches off the download from peers too. Trackers and names of content
@@ -176,12 +186,32 @@ class P2PStatistics {
 }
 ```
 
-In Swift, an event is an object such as `CoreEventOnChunkDownloaded.shared`:
-[AVPlayer](avplayer.md#events).
-
 The listeners run on a background thread, one after another. Go to the main thread before
-you change the UI. The errors in the events are for your logs: the library handles them,
-and the playback goes on.
+you change the UI.
+
+In Swift, the name of an event has no `On`, and the function runs on the main actor:
+
+```swift
+@MainActor
+final class P2PStatistics {
+    private(set) var fromServer = 0
+    private(set) var fromPeers = 0
+    private(set) var toPeers = 0
+
+    func listen(to engine: ProxyP2PEngine) {
+        engine.on(.chunkDownloaded) { [weak self] chunk in
+            switch chunk.downloadSource {
+            case .http: self?.fromServer += chunk.bytesLength
+            case .p2p: self?.fromPeers += chunk.bytesLength
+            }
+        }
+        engine.on(.chunkUploaded) { [weak self] in self?.toPeers += $0.bytesLength }
+    }
+}
+```
+
+The errors in the events are for your logs: the library handles them, and the playback goes
+on.
 
 | Event                       | It comes when                                               |
 | --------------------------- | ----------------------------------------------------------- |

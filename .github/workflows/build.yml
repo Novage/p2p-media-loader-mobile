@@ -77,17 +77,23 @@ jobs:
           samples/macos/run.sh --build-only
           samples/ios/run.sh --build-only
 
-      # A tar file, because an artifact loses the links in the Mac's framework.
+      # The package, as an app gets it, and its reference. A tar file, because an artifact
+      # loses the links in the Mac's framework.
       - if: runner.os == 'macOS'
         run: |
-          ./gradlew :proxy:assembleP2PMediaLoaderReleaseXCFramework --console=plain
-          tar -czf P2PMediaLoader.xcframework.tar.gz \
-            -C proxy/build/XCFrameworks/release P2PMediaLoader.xcframework
+          ./gradlew :proxy:assembleP2PMediaLoaderKotlinReleaseXCFramework \
+            :proxy:swiftReference --console=plain
+          for platform in iOS tvOS macOS; do
+            xcodebuild -scheme P2PMediaLoader -destination "generic/platform=$platform" \
+              -derivedDataPath build/package -quiet build
+          done
+          tar -czf P2PMediaLoaderKotlin.xcframework.tar.gz \
+            -C proxy/build/XCFrameworks/release P2PMediaLoaderKotlin.xcframework
 
       - if: runner.os == 'macOS'
         uses: actions/upload-artifact@v7
         with:
-          path: P2PMediaLoader.xcframework.tar.gz
+          path: P2PMediaLoaderKotlin.xcframework.tar.gz
           archive: false
           retention-days: 7
           if-no-files-found: error

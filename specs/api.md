@@ -18,10 +18,10 @@ module's public package; its internal code can be in other packages, such as
 | `:media3`     | `ua.com.novage:p2p-media-loader-media3` | `com.novage.p2pml.media3` | The Media3 integration (Android) |
 | `:proxy`      | `ua.com.novage:p2p-media-loader-proxy`  | `com.novage.p2pml.proxy`  | A local server for URL players   |
 
-On Apple platforms, `:core` and `:proxy` are exported into one framework. Kotlin packages
-do not appear in Swift, so Swift sees the class names as they are while no
-two public classes of the modules have the same name; Kotlin/Native renames a
-class whose name clashes.
+On Apple platforms, `:core` and `:proxy` are exported into one framework, and an app gets a
+layer in Swift over it ("In Swift" below). Kotlin packages do not appear in the framework, so its
+class names are Kotlin's while no two public classes of the modules have the same name;
+Kotlin/Native renames a class whose name clashes.
 
 What `:core` shares with the other modules, and an app does not use, is in
 `com.novage.p2pml.internal`. It is public only because Kotlin's `internal`
@@ -172,7 +172,7 @@ The function setting `customSegmentStorageFactory` is not in the API
 ## Where Kotlin differs from JS
 
 - **Suspending calls:** each Kotlin call that gives a value is a `suspend`
-  function, which Swift sees as `async`: it suspends until the engine's
+  function: it suspends until the engine's
   thread answers, also where JS answers at once (`getConfig`, `getStreams`,
   `getStream`, `hasSegment`, `isSegmentLoadable`). It holds no thread, so it
   can be called from the main thread. `loadSegment` throws `CoreRequestError`
@@ -464,63 +464,68 @@ In both ways, the engine does this:
 
 ## In Swift
 
-`:core` and `:proxy` are one framework, `P2PMediaLoader`, for iOS, tvOS and macOS. It is a
-dynamic one, so that the Mbed TLS and libdatachannel in it do not clash with an
-app's own. The calls, names and meanings are the ones of Kotlin, with these
-differences:
+An app on iOS, tvOS or macOS gets a Swift package, `P2PMediaLoader`, with a layer of its own
+(`swift/Sources/P2PMediaLoader`) over the framework that Kotlin makes. The framework,
+`P2PMediaLoaderKotlin`, has `:core` and `:proxy`. It is a dynamic one, so that the Mbed TLS and
+libdatachannel in it do not clash with an app's own. The app does not see it: the layer imports it
+with `internal import`, so that the compiler refuses a type of Kotlin in the public API.
 
-- **Events:** Kotlin's generic functions and interfaces lose their type on the way
-  to Swift, and generic classes keep it. So Swift has a class, `EventListener`, in
-  place of `CoreEventListener`:
+```swift
+var config = CoreConfig()
+config.p2pMaxPeers = maxPeers
+let engine = try ProxyP2PEngine(config: config)
+engine.on(.chunkDownloaded) { chunk in print(chunk.downloadSource, chunk.bytesLength) }
+let stream = engine.openStream(url, player: player)
+player.replaceCurrentItem(with: AVPlayerItem(url: stream.localURL))
+```
 
-  ```swift
-  let listener = EventListener(event: CoreEventOnChunkDownloaded.shared) { @Sendable chunk in
-      print(chunk.downloadSource, chunk.bytesLength)
-  }
-  engine.addEventListener(listener: listener)
-  ```
+**Why a layer.** Kotlin gives its API to Swift through an Objective-C header, and some of it is lost
+on the way: default arguments, plain optional numbers (`KotlinInt(int: 10)`), and an app in Swift 6
+crashes at its first event when the listener lacks `@Sendable`. Kotlin's
+[Swift export](https://kotlinlang.org/docs/native-swift-export.html) (December 2026) needs iOS 18,
+tvOS 18 and macOS 15. It has no default arguments either, and an event's details lose their type,
+because it drops the parameters of generic classes. It could go under the layer one day, with no
+change for the apps.
 
-  The library calls the function on a thread of its own. **`@Sendable` is necessary in
-  Swift 6:** without it, a function that is written in a class of the main actor, such
-  as a view model, belongs to the main actor, and Swift ends the app at the first
-  event. The compiler does not warn. To change the UI, the function starts a
-  `Task { @MainActor in ... }`.
+The names and the meanings are the ones of Kotlin. The differences:
 
-  An event is `CoreEventOnChunkDownloaded.shared`, and not
-  `CoreEvent.OnChunkDownloaded`: Swift has no types in a generic class of
-  Objective-C.
+- **`Core` is not there.** The layer has all of `ProxyP2PEngine`: the settings, the events, the
+  functions of the settings and the player adapter. A setting or a field that has no meaning there is
+  left out: what is only for DASH, and `trackerClientVersionPrefix` of a change.
+- **`Stream` is `P2PStream`,** because Foundation has a `Stream`. A URL that somebody loads is a
+  `URL`, with Swift's spelling: `localURL`, `segmentURL`. A URL that only names something stays a
+  text with Kotlin's name, such as `manifestUrl` of `swarmIdFunction`.
+- **The settings and the details of the events are structs.** `CoreConfig`, `StreamConfig` and
+  `DynamicCoreConfig` contain the settings that Kotlin's classes inherit, and pass them on with
+  `@dynamicMemberLookup`. So each setting is declared once. A number above Kotlin's 32 bits becomes
+  the largest one.
+- **An event is a member of `CoreEvent`,** `.chunkDownloaded` for `OnChunkDownloaded`, whose type
+  gives the type of the details. The details become Swift values on the library's thread and go to the
+  main queue, which keeps their order. The function runs on the main actor.
+- **After `cancel()` of a listener or `close()` on the main actor, no event comes any more,** also
+  not one that is on its way: in Kotlin, it can still come. The listener's function goes at that
+  moment, and with it what it holds of the app.
+- **`httpRequestSetup` and `validateP2PSegment` are `async throws`.** Kotlin's functions are blocking
+  ones, on threads that are there to wait. The layer starts a task and waits for it on such a thread,
+  30 seconds at most. Then it cancels the task, and the request or the segment fails. A Swift class
+  cannot throw through a protocol of Kotlin, so the error goes to Kotlin as a text
+  (`SwiftFunctions.kt`).
+- **`swarmIdFunction`, `streamIdBuilder` and `segmentFilter` are plain functions,** because the
+  core's thread waits for them. They cannot throw.
+- **`openStream` and the player adapter belong to the main actor.** So `openStream` cannot be on a
+  wrong thread, and does not throw. The initializer and `applyDynamicConfig` throw a `ConfigError`.
+- **`getConfig()` gives no functions:** they are `nil`.
+- **An engine closes itself when the app drops it.** So an app keeps it while the player plays. An
+  engine that a listener or a function holds is not dropped: the app writes `[weak self]`, or calls
+  `close()`.
+- **A URL with characters that Foundation refuses** on iOS 15 and 16, such as `|`, comes to
+  `httpRequestSetup` with their `%XX`. When the app gives the same URL back, the library requests
+  the original text.
 
-- **Errors:** each call that can throw declares its exceptions (`@Throws`), which
-  Swift gets as an `Error`: one that is not declared ends the app. The exception is
-  in it: `(error as NSError).userInfo["KotlinException"] as? CoreRequestError`.
-- **The bytes of a segment** are a `Data`. Each read of the property makes a copy, so
-  read it once.
-- **Suspending functions** are `async`. A cancel of the Swift `Task` does not reach
-  them: to stop a load, call `abortSegmentLoading`. The ones that answer yes or no give
-  an object: read its `boolValue`.
-- **No defaults:** Swift gives each argument, such as `byteRange: nil`.
-- **The functions in the settings** are protocols, which a class of the app
-  implements. They cannot throw. The core calls them on threads of its own, so the class
-  must not belong to the main actor, also not with `@preconcurrency`: Swift 6 ends the
-  app at the first call. In a project whose default is the main actor, the class is
-  `nonisolated`.
-- **A player adapter** is called on the thread that opened the stream, so its class can
-  belong to the main actor. Where that is not the project's default, Swift 6 wants
-  `class Adapter: @preconcurrency PlayerAdapter`.
-- **Settings** take plain values (`config.p2pMaxPeers = 10`), and an object for a
-  variable: `KotlinInt(int: Int32(count))`, `KotlinLong(longLong: Int64(ms))`,
-  `KotlinDouble(double: seconds)`, `KotlinBoolean(bool: isOff)`. A setting
-  that Swift reads is an object too: compare it (`== 10`), or read its `intValue`.
-- **The end:** call `close()`, and not only in a `deinit`. Until then, the engine holds
-  its listeners, functions and player adapter. If one of them holds the owner of the
-  engine, the owner has no `deinit`: write `[weak self]`. A listener that its owner
-  keeps in a property needs it in each case: `close()` does not end that cycle.
-- **`Stream`** is also a class of Foundation: write `P2PMediaLoader.Stream`.
-- **Swift's check of concurrency** does not know that these classes are safe on each
-  thread. An app writes `@preconcurrency import P2PMediaLoader`.
-
-`:proxy:swiftTest` compiles and runs a program in Swift with this API on a Mac, as a
-part of `check`, in Swift 6 with the main actor as the default.
+`:proxy:swiftTest` compiles the layer and its tests (`swift/Tests`) on a Mac and runs them, as a part
+of `check`, in Swift 6 with the main actor as the default, as in a new app of Xcode. One test compares
+the layer with Kotlin's API: a class, a field, a setting or an event that is new in Kotlin fails it,
+until the layer has it too or the test names it as left out.
 
 ## Without the native code
 

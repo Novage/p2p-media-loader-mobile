@@ -8,9 +8,7 @@ The [main page](../README.md) has the installation and a complete example. The n
 
 - **`ProxyP2PEngine`** has the settings, the events and the peers. Make one for each
   player, and use it for all the streams of that player.
-- **`ProxyStream`** is one open stream. Its `localUrl` is what AVPlayer plays.
-- **`AVPlayerAdapter`** tells the library how much AVPlayer has buffered, and places
-  AVPlayer in a live stream.
+- **`ProxyStream`** is one open stream. Its `localURL` is what AVPlayer plays.
 
 ## Info.plist
 
@@ -34,12 +32,13 @@ not enough, because the library loads the stream, and not AVPlayer.
 ## Open, change and close a stream
 
 ```swift
-let stream = try engine.openStream(
-    manifestUrl: url.absoluteString, adapter: AVPlayerAdapter(player: player))
-player.replaceCurrentItem(with: AVPlayerItem(url: URL(string: stream.localUrl)!))
+let stream = engine.openStream(url, player: player)
+player.replaceCurrentItem(with: AVPlayerItem(url: stream.localURL))
 ```
 
-- **Call it on the main thread.** On another thread, it throws an error.
+- **Keep the engine while the player plays,** such as in a property. An engine that the app
+  drops closes itself, and the playback stops.
+- **`openStream` belongs to the main actor,** as AVPlayer does.
 - **For the next stream,** call `openStream` again and give the new local URL to the
   player. The stream before it closes.
 - **At the end,** stop the player first, and then call `engine.close()`. A closed engine
@@ -47,52 +46,47 @@ player.replaceCurrentItem(with: AVPlayerItem(url: URL(string: stream.localUrl)!)
 - **Do not keep the local URL and do not log it.** It is another one each time, and it
   contains a secret that keeps other apps out. An error of AVPlayer can have this URL in
   its text.
-- **When P2P is not possible,** `localUrl` is the URL that you gave. The stream then plays
+- **When P2P is not possible,** `localURL` is the URL that you gave. The stream then plays
   without P2P. For a stream that needs a token, read [Tokens and headers](#tokens-and-headers).
 
 ## Settings
 
-A setting that you do not set is `nil`, and the library uses its default. A number or a
-`Bool` that is not a literal needs a Kotlin type:
+A setting that you do not set is `nil`, and the library uses its default:
 
 ```swift
-let config = CoreConfig()
+var config = CoreConfig()
 config.announceTrackers = ["wss://tracker.example.com"]
 config.p2pMaxPeers = 30
-config.isP2PUploadDisabled = KotlinBoolean(bool: isOnCellular)
-let engine = try ProxyP2PEngine(config: ProxyP2PEngineConfig(core: config))
+config.isP2PUploadDisabled = isOnCellular
+let engine = try ProxyP2PEngine(config: config)
 ```
+
+The engine throws a `ConfigError` for a wrong setting, such as a number that is not finite.
 
 [Settings and events](settings.md) has the settings that most apps need.
 
 ## Events
 
 ```swift
-let listener = EventListener(event: CoreEventOnChunkDownloaded.shared) {
-    @Sendable [weak self] chunk in
-    let isFromPeer = chunk.downloadSource == .p2p
-    let bytes = chunk.bytesLength
-    Task { @MainActor [weak self] in self?.count(bytes, isFromPeer: isFromPeer) }
+engine.on(.chunkDownloaded) { [weak self] chunk in
+    self?.count(chunk.bytesLength, isFromPeer: chunk.downloadSource == .p2p)
 }
-engine.addEventListener(listener: listener)
 ```
 
-- **Write `@Sendable` in Swift 6.** The library calls the function on a thread of its own.
-  Without `@Sendable`, the function can belong to the main actor, and the app crashes at
-  the first event.
+- **The function runs on the main actor,** so it can change the UI. Some events come often:
+  do little work for each one.
 - **Write `[weak self]`** when `self` owns the engine. The engine holds the function until
-  `close()`.
-- If the compiler reports that a type of the library is not `Sendable`, write
-  `@preconcurrency import P2PMediaLoader`.
+  `close()`, and an engine that is held does not close itself.
+- **To stop one function,** keep what `on` returns, and call its `cancel()`.
 
 ## Live streams
 
-`AVPlayerAdapter` places the player some segments behind the live edge, so that peers have
+The library places the player some segments behind the live edge, so that peers have
 time to share the new segments. It sets `configuredTimeOffsetFromLive` and
 `preferredForwardBufferDuration` of the item. A value that your app sets before stays.
 
 **A seek must stay inside `seekableTimeRanges` of the item.** AVPlayer ends this range at
-the place that the adapter sets, and not at the live edge. After a seek past the end of the
+the place that the library sets, and not at the live edge. After a seek past the end of the
 range, the picture stands still. A button that skips forward needs this limit:
 
 ```swift
@@ -111,14 +105,13 @@ header or a cookie of AVPlayer to your server. A key or subtitles with an absolu
 go through the library: if they need a token, use a relative URL or a signed URL.
 
 **This does not work when P2P is not possible,** such as in a network with a proxy that takes
-also the requests to `127.0.0.1`. Then `localUrl` is your own URL, and AVPlayer loads the
+also the requests to `127.0.0.1`. Then `localURL` is your own URL, and AVPlayer loads the
 stream itself. For this case, use a signed URL, or compare the two and give the headers to
 AVPlayer:
 
 ```swift
-let stream = try engine.openStream(
-    manifestUrl: manifestUrl, adapter: AVPlayerAdapter(player: player))
-if stream.localUrl == manifestUrl {
+let stream = engine.openStream(url, player: player)
+if stream.localURL == url {
     // The server of the library does not run: AVPlayer needs the token itself.
 }
 ```
