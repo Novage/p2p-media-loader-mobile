@@ -192,7 +192,7 @@ abstract class CheckDocumentVersions : DefaultTask() {
             Regex(
                 """ua\.com\.novage:p2p-media-loader-[a-z0-9-]+:([^"]+)|""" +
                     """p2p-media-loader-native/(?:blob|tree)/v([^/#)]+)|""" +
-                    """"Exact\s+Version"[^`]*`([^`]+)`"""
+                    """Version"[^`]*`([^`]+)`"""
             )
         // The API reference has a folder for each minor version.
         val folders = Regex("""p2p-media-loader-native/docs/v([^/#)]+)""")

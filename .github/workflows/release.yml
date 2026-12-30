@@ -1,0 +1,113 @@
+# Publishes the version of gradle.properties, from the branch that the person who starts it selects:
+# CONTRIBUTING.md, "A release". After a failure, "Re-run failed jobs" continues.
+name: Release
+
+on:
+  workflow_dispatch:
+    inputs:
+      build_only:
+        description: Build only. Publish nothing.
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+# One release at a time.
+concurrency:
+  group: release
+
+# Of the commit of the tag, and of the commits on gh-pages.
+env:
+  GIT_AUTHOR_NAME: github-actions[bot]
+  GIT_AUTHOR_EMAIL: 41898282+github-actions[bot]@users.noreply.github.com
+  GIT_COMMITTER_NAME: github-actions[bot]
+  GIT_COMMITTER_EMAIL: 41898282+github-actions[bot]@users.noreply.github.com
+
+jobs:
+  check:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+      # The branch of a normal commit has the version of the last release: only a release fails.
+      - env:
+          BUILD_ONLY: ${{ inputs.build_only }}
+        run: |
+          version="$(tools/release/version.sh)"
+          { echo "# $version"; tools/release/notes.sh; } | tee -a "$GITHUB_STEP_SUMMARY"
+          tag="$(git ls-remote origin "refs/tags/v$version")"
+          if [ -n "$tag" ] && [ "$BUILD_ONLY" = true ]; then
+            echo "::warning::$version is released already"
+          elif [ -n "$tag" ]; then
+            echo "::error::$version is released already: change the version first"
+            exit 1
+          fi
+
+  build:
+    needs: check
+    uses: ./.github/workflows/build.yml
+
+  # The only job that has the token and the key. It makes the files again, from the same commit: Gradle
+  # builds, signs and uploads in one step.
+  maven:
+    needs: build
+    if: ${{ !inputs.build_only }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 150
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/setup
+      - run: tools/release/maven-central.sh
+        env:
+          ORG_GRADLE_PROJECT_mavenCentralUsername: ${{ secrets.MAVEN_CENTRAL_USERNAME }}
+          ORG_GRADLE_PROJECT_mavenCentralPassword: ${{ secrets.MAVEN_CENTRAL_PASSWORD }}
+          ORG_GRADLE_PROJECT_signingInMemoryKey: ${{ secrets.SIGNING_KEY }}
+          ORG_GRADLE_PROJECT_signingInMemoryKeyPassword: ${{ secrets.SIGNING_KEY_PASSWORD }}
+
+  github:
+    needs: maven
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          path: build/release
+          pattern: "*.zip"
+          merge-multiple: true
+          skip-decompress: true
+      - run: >-
+          tools/release/github.sh build/release/P2PMediaLoaderKotlin.xcframework.zip
+          build/release/P2PMediaLoaderKotlin.xcframework.zip build/release/libp2pml-symbols.zip
+        env:
+          GH_TOKEN: ${{ github.token }}
+
+  docs:
+    needs: github
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          path: build/reference
+          pattern: reference-*
+          merge-multiple: true
+          skip-decompress: true
+      - run: |
+          for file in build/reference/*.tar.gz; do tar -xzf "$file" -C build/reference; done
+          tools/release/docs.sh \
+            "build/reference/p2p-media-loader-native/docs/v$(tools/release/version.sh minor)"
+
+  pages:
+    needs: docs
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    uses: ./.github/workflows/pages.yml

@@ -1,0 +1,40 @@
+name: Setup
+description: Installs what the build needs (CONTRIBUTING.md, "Build").
+
+inputs:
+  cache-read-only:
+    description: Whether Gradle's cache stays as it is.
+    default: "true"
+
+runs:
+  using: composite
+  steps:
+    # The lowest JDK that CONTRIBUTING.md names.
+    - uses: actions/setup-java@v6
+      with:
+        distribution: temurin
+        java-version: "17"
+
+    # The versions come from the catalog, so a new pin needs no change here.
+    - name: Install the NDK, CMake and the compile SDK
+      shell: bash
+      run: |
+        version() { sed -n "s/^$1 = \"\(.*\)\"$/\1/p" gradle/libs.versions.toml; }
+        # From API 37 on, a platform has a minor version: android-37.0.
+        "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install \
+          "ndk;$(version ndk)" "cmake;$(version cmake)" \
+          "platforms;android-$(version android-compileSdk).0"
+        # The version that `clang-format` in the catalog must name.
+        "$ANDROID_HOME/ndk/$(version ndk)/toolchains/llvm/prebuilt/"*/bin/clang-format --version
+
+    # npm installs the web core that the native build embeds
+    # (native/package.json); Node as tools/node-peer needs it.
+    - uses: actions/setup-node@v7
+      with:
+        node-version: "24"
+        cache: npm
+        cache-dependency-path: native/package-lock.json
+
+    - uses: gradle/actions/setup-gradle@v6
+      with:
+        cache-read-only: ${{ inputs.cache-read-only }}

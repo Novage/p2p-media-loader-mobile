@@ -4,7 +4,8 @@
 # Xcode: the tests on macOS and in the iOS simulator, and the compilation for
 # the iPhone and the Apple TV. A push does not run the Mac job: GitHub often has
 # no free Mac, and the run then fails. The device test needs a phone and does not
-# run here.
+# run here. A release calls this workflow too, and publishes the files that it
+# keeps with the run.
 name: Build
 
 on:
@@ -13,12 +14,14 @@ on:
   pull_request:
     branches: [next]
   workflow_dispatch:
+  workflow_call:
 
 permissions:
   contents: read
 
+# In a release, github.workflow is the release's name: a push does not cancel it.
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
+  group: ${{ github.workflow }}-build-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
@@ -28,36 +31,14 @@ jobs:
       matrix:
         os: ${{ fromJSON(github.event_name == 'push' && '["ubuntu-24.04"]' || '["ubuntu-24.04", "macos-26"]') }}
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 30
+    timeout-minutes: 45
+    env:
+      # A release can run again for 30 days, with these files.
+      DAYS: ${{ github.workflow == 'Release' && 30 || 7 }}
     steps:
       - uses: actions/checkout@v7
 
-      # The lowest JDK that CONTRIBUTING.md names.
-      - uses: actions/setup-java@v6
-        with:
-          distribution: temurin
-          java-version: "17"
-
-      # The versions come from the catalog, so a new pin needs no change here.
-      - name: Install the NDK, CMake and the compile SDK
-        run: |
-          version() { sed -n "s/^$1 = \"\(.*\)\"$/\1/p" gradle/libs.versions.toml; }
-          # From API 37 on, a platform has a minor version: android-37.0.
-          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install \
-            "ndk;$(version ndk)" "cmake;$(version cmake)" \
-            "platforms;android-$(version android-compileSdk).0"
-          # The version that `clang-format` in the catalog must name.
-          "$ANDROID_HOME/ndk/$(version ndk)/toolchains/llvm/prebuilt/"*/bin/clang-format --version
-
-      # npm installs the web core that the native build embeds
-      # (native/package.json); Node as tools/node-peer needs it.
-      - uses: actions/setup-node@v7
-        with:
-          node-version: "24"
-          cache: npm
-          cache-dependency-path: native/package-lock.json
-
-      - uses: gradle/actions/setup-gradle@v6
+      - uses: ./.github/actions/setup
         with:
           # Writes the cache on `next` too, which is not the default branch.
           cache-read-only: ${{ github.ref != 'refs/heads/next' }}
@@ -84,23 +65,70 @@ jobs:
           samples/macos/run.sh --build-only
           samples/ios/run.sh --build-only
 
-      # The package, as an app gets it, and its reference. A tar file, because an artifact
-      # loses the links in the Mac's framework.
+      # The package as a release has it (tools/release/swift-package.sh), and an app with it.
       - if: runner.os == 'macOS'
         run: |
-          ./gradlew :proxy:assembleP2PMediaLoaderKotlinReleaseXCFramework \
-            :proxy:swiftReference --console=plain
-          for platform in iOS tvOS macOS; do
+          ./gradlew :proxy:assembleP2PMediaLoaderKotlinReleaseXCFramework --console=plain
+          tools/release/swift-package.sh
+          tools/consumer-app-ios/build.sh
+          cd build/swift-package
+          for platform in tvOS macOS; do
             xcodebuild -scheme P2PMediaLoader -destination "generic/platform=$platform" \
-              -derivedDataPath build/package -quiet build
+              -derivedDataPath ../package -quiet build
           done
-          tar -czf P2PMediaLoaderKotlin.xcframework.tar.gz \
-            -C proxy/build/XCFrameworks/release P2PMediaLoaderKotlin.xcframework
+
+      # The API reference, in the folders that the site has. The one in Swift works only there. A tar
+      # file, because GitHub refuses the colons in the names of its files.
+      - run: |
+          site=p2p-media-loader-native/docs/v$(tools/release/version.sh minor)
+          mkdir -p "build/reference/$site"
+          if [ "$RUNNER_OS" = Linux ]; then
+            ./gradlew dokkaGenerateHtml --console=plain
+            cp -R build/dokka/html/. "build/reference/$site/"
+          else
+            ./gradlew :proxy:swiftReference "-PswiftReferencePath=/$site/swift" --console=plain
+            cp -R proxy/build/swiftReference "build/reference/$site/swift"
+          fi
+          tar -czf "build/reference-$RUNNER_OS.tar.gz" -C build/reference .
+
+      # `overwrite` is for a second attempt of the job.
+      - uses: actions/upload-artifact@v7
+        with:
+          path: build/reference-${{ runner.os }}.tar.gz
+          archive: false
+          retention-days: ${{ env.DAYS }}
+          if-no-files-found: error
+          overwrite: true
 
       - if: runner.os == 'macOS'
         uses: actions/upload-artifact@v7
         with:
-          path: P2PMediaLoaderKotlin.xcframework.tar.gz
+          path: build/swift-package/P2PMediaLoaderKotlin.xcframework.zip
           archive: false
-          retention-days: 7
+          retention-days: ${{ env.DAYS }}
           if-no-files-found: error
+          overwrite: true
+
+      - if: runner.os == 'Linux'
+        uses: actions/upload-artifact@v7
+        with:
+          name: maven
+          path: build/maven
+          retention-days: ${{ env.DAYS }}
+          if-no-files-found: error
+          overwrite: true
+
+      # With them, a crash in libp2pml.so has names and lines: ndk-stack reads them.
+      - if: runner.os == 'Linux'
+        run: |
+          cd native/build/intermediates/merged_native_libs/release/mergeReleaseNativeLibs/out/lib
+          zip -qr "$GITHUB_WORKSPACE/build/libp2pml-symbols.zip" .
+
+      - if: runner.os == 'Linux'
+        uses: actions/upload-artifact@v7
+        with:
+          path: build/libp2pml-symbols.zip
+          archive: false
+          retention-days: ${{ env.DAYS }}
+          if-no-files-found: error
+          overwrite: true
