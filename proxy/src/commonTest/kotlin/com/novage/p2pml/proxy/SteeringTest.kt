@@ -107,6 +107,19 @@ class SteeringTest {
     }
 
     @Test
+    fun aManifestThatIsTooDeepIsNoManifest() {
+        val deep = "[".repeat(100_000)
+        assertNull(given("""{"VERSION":1,"X":$deep"""))
+        // The parser takes these for lists in lists too.
+        assertNull(given("""{"VERSION":1,"X":${"[1]".repeat(100_000)}"""))
+        assertNull(given("""{"X":[1]${"1]".repeat(100_000)}$deep"""))
+        // The brackets in a string do not count, in either direction.
+        assertNull(given("""{"X":"\\"${"]".repeat(100_000)}","Y":$deep"""))
+        val brackets = """{"X":"$deep"}"""
+        assertEquals(brackets, given(brackets))
+    }
+
+    @Test
     fun theNextUrlIsBesideTheOneBeforeOrAfterARedirect() {
         steering.add(url("https://s.example/steer"))
         steering.redirected(

@@ -27,8 +27,9 @@ no API.
 - **An app can use Kotlin 2.2.** The build of an app with Android Gradle plugin 9.0 to 9.5 has this
   version when the app names no other. A Kotlin compiler reads the files of one version ahead, so the
   library is written in the language and with the standard library of Kotlin 2.3, whatever compiler
-  builds it. What an app compiles against must follow this rule too; a dependency that `:core` hides
-  can be newer.
+  builds it. Each library that it depends on must follow this rule too, also one that
+  `:core` hides: with an older setting of Gradle, an app compiles against the Kotlin library that the
+  newest of them asks for.
 - **The licences of the code of others** in `libp2pml.so` are one text file, an asset of
   `p2p-media-loader-core-native`. An asset goes into each app without work for its developer, and R8
   does not remove it. The build makes the file from the licence files of the sources that it

@@ -57,12 +57,7 @@ internal class Steering {
         url: HttpUrl,
         localOf: suspend (HttpUrl) -> String,
     ): String? {
-        val manifest =
-            try {
-                Json.parseToJsonElement(text.removePrefix("$BYTE_ORDER_MARK")) as? JsonObject
-            } catch (_: SerializationException) {
-                null
-            } ?: return null
+        val manifest = manifestOf(text) ?: return null
         val changed = manifest.toMutableMap()
         manifest[RELOAD_URI]?.text()?.let { uri ->
             // Players resolve it to the URL before the redirects, or to the one after them.
@@ -148,6 +143,41 @@ internal class Steering {
         private val URLS = setOf("PER-VARIANT-URIS", "PER-RENDITION-URIS")
         private val CORRECT_HOST = Regex("[^/?#@]+")
         private val PORT = Regex(":\\d+$")
+
+        private fun manifestOf(text: String): JsonObject? =
+            try {
+                if (isTooDeep(text)) null
+                else Json.parseToJsonElement(text.removePrefix("$BYTE_ORDER_MARK")) as? JsonObject
+            } catch (_: SerializationException) {
+                null
+            }
+
+        // A correct manifest has far less.
+        private const val MAX_DEPTH = 100
+
+        /**
+         * Whether the lists and objects of [json] can be too deep for the parser, which calls
+         * itself for each level: a server could use up the stack, and that ends an app on Apple
+         * platforms.
+         */
+        private fun isTooDeep(json: String): Boolean {
+            var depth = 0
+            var isInString = false
+            var isEscaped = false
+            for (char in json) {
+                when {
+                    isEscaped -> isEscaped = false
+                    char == '\\' -> isEscaped = true
+                    char == '"' -> isInString = !isInString
+                    isInString -> {}
+                    char == '[' || char == '{' -> if (++depth > MAX_DEPTH) return true
+                    // Not at a ']': in a text that is not correct, such as [1][1], the parser takes
+                    // the second list for a part of the first one.
+                    char == '}' -> depth--
+                }
+            }
+            return false
+        }
 
         private fun JsonElement.text() = (this as? JsonPrimitive)?.contentOrNull
     }

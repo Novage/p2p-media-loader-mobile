@@ -111,8 +111,10 @@ These move together; check each pair before you change one:
 - **Kotlin and the library's users:** the catalog's `kotlin-language` and `kotlin-stdlib`, not
   `kotlin`, say which apps can use the library (specs/api.md): one minor version above the lowest
   Kotlin of an app. Leave them, unless the new compiler no longer supports that language, or
-  the user decides on a newer lowest Kotlin. After an update of Kotlin or of a library that the
-  modules depend on, build `tools/consumer-app` (CONTRIBUTING.md, "The Maven files").
+  the user decides on a newer lowest Kotlin. A library that the modules depend on must not
+  need a newer `kotlin-stdlib` than the catalog's: kotlinx-serialization stays at 1.11 for this
+  reason. After an update of Kotlin or of such a library, build `tools/consumer-app`
+  (CONTRIBUTING.md, "The Maven files").
 - **`tools/consumer-app`** names its own Android Gradle plugin, the one that brings the lowest
   Kotlin. Do not update it with the catalog. Its Media3 follows the catalog.
 - **Dokka:** `./gradlew dokkaGenerateHtml` must pass, and

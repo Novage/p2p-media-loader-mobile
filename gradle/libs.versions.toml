@@ -13,6 +13,7 @@ kotlin = "2.4.21"
 # The language and the standard library of the published modules. A Kotlin compiler reads the metadata
 # of one version ahead, so an app with Kotlin 2.2 can use them: the version that Android Gradle plugin
 # 9.0 to 9.5 brings. tools/consumer-app proves it, with the libraries that they depend on.
+# None of these may need a newer kotlin-stdlib than this one.
 kotlin-language = "2.3"
 kotlin-stdlib = "2.3.21"
 media3 = "1.11.1"
@@ -33,8 +34,9 @@ androidx-test-runner = "1.7.0"
 # common code, with its OkHttp engine on Android.
 ktor = "3.6.1"
 kotlinx-coroutines = "1.11.0"
-# The JSON tree of the bridge's messages, and the locks of the common code.
-kotlinx-serialization = "1.13.0"
+# The JSON tree of the bridge's messages, and the locks of the common code. This serialization is the
+# last one for the Kotlin of kotlin-stdlib.
+kotlinx-serialization = "1.11.0"
 kotlinx-atomicfu = "0.33.0"
 # The OkHttp of ktor-client-okhttp: its test server for the HTTP tests.
 okhttp = "5.5.1"
