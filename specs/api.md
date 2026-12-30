@@ -32,9 +32,10 @@ no API.
   newest of them asks for.
 - **The licences of the code of others** in `libp2pml.so` are one text file, an asset of
   `p2p-media-loader-core-native`. An asset goes into each app without work for its developer, and R8
-  does not remove it. The build makes the file from the licence files of the sources that it
-  downloads, so a new part cannot be forgotten: a part with no licence file stops the build. For
-  usrsctp it adds the notices in the code, because its licence file does not name all owners.
+  does not remove it. On Apple platforms, the same file is a resource of the framework. The build
+  makes the file from the licence files of the sources that it downloads, so a new part cannot be
+  forgotten: a part with no licence file stops the build. For usrsctp it adds the notices in the
+  code, because its licence file does not name all owners.
 
 On Apple platforms, `:core` and `:proxy` are exported into one framework, and an app gets a
 layer in Swift over it ("In Swift" below). Kotlin packages do not appear in the framework, so its

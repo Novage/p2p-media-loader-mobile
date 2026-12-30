@@ -6,9 +6,6 @@ that describes the behaviour, not here.
 
 ## Open
 
-- **The Swift package has no licence notices.** The framework includes the same code of others
-  as `libp2pml.so`, with the same licences. An Android app gets their text as an asset
-  (specs/api.md); the Swift package does not have this file yet.
 - **A fresh build needs bellard.org.** The build downloads QuickJS from
   bellard.org, its only source (`native/cmake/deps.cmake`), as it downloads
   the other native sources from GitHub. When that server is down, a new

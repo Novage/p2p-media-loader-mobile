@@ -152,6 +152,7 @@ or to change it, read [CONTRIBUTING.md](CONTRIBUTING.md).
 
 [Apache License 2.0](LICENSE)
 
-The library includes code of other projects, such as QuickJS and libdatachannel. On Android,
-their licences go into your app by themselves, as the asset
-`p2p-media-loader/licenses.txt`. Show this text where your app shows its licences.
+The library includes code of other projects, such as QuickJS and libdatachannel. Their
+licences go into your app by themselves: on Android as the asset
+`p2p-media-loader/licenses.txt`, on Apple platforms as `licenses.txt` in the framework,
+`Bundle(identifier: "com.novage.p2pml")`. Show this text where your app shows its licences.

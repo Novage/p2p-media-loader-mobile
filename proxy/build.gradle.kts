@@ -5,6 +5,7 @@ import org.jetbrains.kotlin.gradle.plugin.mpp.KotlinNativeTarget
 import org.jetbrains.kotlin.gradle.plugin.mpp.NativeBuildType
 import org.jetbrains.kotlin.gradle.plugin.mpp.apple.XCFramework
 import org.jetbrains.kotlin.gradle.targets.native.tasks.KotlinNativeSimulatorTest
+import org.jetbrains.kotlin.gradle.tasks.KotlinNativeLink
 
 plugins {
     alias(libs.plugins.detekt)
@@ -70,6 +71,11 @@ kotlin {
             isStatic = false
             export(project(":core"))
             binaryOption("bundleId", "com.novage.p2pml")
+            // The App Store takes only numbers here: a beta has the number of its release.
+            val number = providers.gradleProperty("VERSION_NAME").get().substringBefore('-')
+            binaryOption("bundleShortVersionString", number)
+            binaryOption("bundleVersion", number)
+            linkTaskProvider.configure { addLicenses() }
             xcframework.add(this)
         }
     }
@@ -123,6 +129,25 @@ tasks.withType<Test>().configureEach {
 
 // Without type resolution, it would analyse the same code a second time.
 tasks.named("detekt") { enabled = false }
+
+// The licences of the code of others go with the framework into each app, as on Android
+// (specs/api.md).
+fun KotlinNativeLink.addLicenses() {
+    val licenses =
+        project(":native")
+            .layout
+            .buildDirectory
+            .file("generated/assets/licenses/p2p-media-loader/licenses.txt")
+    dependsOn(":native:licenses")
+    inputs.file(licenses).withPathSensitivity(PathSensitivity.NONE)
+    val framework = outputFile
+    doLast {
+        // A framework for macOS has a folder for such files, the others have none.
+        val resources = framework.get().resolve("Resources")
+        val folder = if (resources.exists()) resources else framework.get()
+        licenses.get().asFile.copyTo(folder.resolve("licenses.txt"), overwrite = true)
+    }
+}
 
 interface Commands {
     @get:Inject val exec: ExecOperations
