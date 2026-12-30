@@ -50,11 +50,17 @@ that describes the behaviour, not here.
   in the background or with the screen locked, and the way back after iOS closed the port
   of a paused app (11 minutes with the screen locked). An older iOS ran in the simulator
   only.
-- **P2P with an iPhone on Wi-Fi sometimes stops for some seconds.** In 3 of 44 runs with a
-  Mac on the same Wi-Fi, no data came through for 6 s, and the core closed the peer. The
-  video played on from HTTP with no stall. The cause is not known. All 3 runs had our
-  patch of usrsctp, and 20 runs without it had single timeouts only. In a simulated
-  network with lost packets and a phone that saves power, both stop in the same way.
+- **P2P does not go on over another path when its network path ends,** such as when a phone
+  leaves the Wi-Fi or a VPN closes. The core closes a peer after three requests in a row
+  with no data, which takes up to about 20 s on a live stream with segments of 6 s. It meets
+  the peer again at a later announce to the tracker: after 91 s in one measurement. Other
+  peers are not affected, and the video plays on from HTTP with no stall.
+- **In tests with an iPhone, the tunnel of Xcode's tools can end P2P.** `devicectl` opens a
+  network tunnel between the Mac and the iPhone, and closes it 10 to 20 s after a command.
+  Peers that connect in this time can choose the tunnel as their path, and lose it
+  (CONTRIBUTING.md, "The iOS demo"). It is the probable reason why P2P with a Mac stopped in
+  3 of 44 earlier runs, but their logs do not show the path. Without the tunnel, or with one
+  that stays open, P2P did not stop in 5 runs.
 - **DRM is not tested with a real stream.** The library shares encrypted segments as they
   are, and leaves the licences and the keys to the player, on Android (Widevine) and on
   Apple platforms (FairPlay). Low-latency DASH and multi-period DASH VOD are not tested

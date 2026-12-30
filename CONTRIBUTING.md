@@ -203,6 +203,12 @@ builds the library with Gradle: it takes the JDK of Android Studio when `JAVA_HO
 set, and `npm` from the `PATH` of your shell. It does not take `ANDROID_HOME`: set `sdk.dir`
 in `local.properties`.
 
+To test P2P between this Mac and an iPhone, start the peer on the Mac when the tunnel of
+`devicectl` is gone: `ifconfig | grep 'inet6 fd'` then shows nothing, some 15 s after the app
+started. Peers that connect earlier can use the tunnel, and P2P stops when it closes. With
+`devicectl device process launch --console`, the tunnel stays open: P2P works, but does not
+use the Wi-Fi.
+
 ### The library for Swift
 
 An app gets a Swift package: the code in `swift/Sources` and one XCFramework for iOS, tvOS,
