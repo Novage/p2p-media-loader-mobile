@@ -36,7 +36,7 @@ jobs:
       matrix:
         os: ${{ fromJSON(github.event_name == 'push' && '["ubuntu-24.04"]' || '["ubuntu-24.04", "macos-26"]') }}
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 45
+    timeout-minutes: 60
     env:
       # Only a call has the input.
       DAYS: ${{ inputs.retention_days || 7 }}
@@ -96,14 +96,12 @@ jobs:
           fi
           tar -czf "build/reference-$RUNNER_OS.tar.gz" -C build/reference .
 
-      # `overwrite` is for a second attempt of the job.
       - uses: actions/upload-artifact@v7
         with:
           path: build/reference-${{ runner.os }}.tar.gz
           archive: false
           retention-days: ${{ env.DAYS }}
           if-no-files-found: error
-          overwrite: true
 
       - if: runner.os == 'macOS'
         uses: actions/upload-artifact@v7
@@ -112,7 +110,6 @@ jobs:
           archive: false
           retention-days: ${{ env.DAYS }}
           if-no-files-found: error
-          overwrite: true
 
       - if: runner.os == 'Linux'
         uses: actions/upload-artifact@v7
@@ -121,7 +118,6 @@ jobs:
           path: build/maven
           retention-days: ${{ env.DAYS }}
           if-no-files-found: error
-          overwrite: true
 
       # With them, a crash in libp2pml.so has names and lines: ndk-stack reads them.
       - if: runner.os == 'Linux'
@@ -136,4 +132,3 @@ jobs:
           archive: false
           retention-days: ${{ env.DAYS }}
           if-no-files-found: error
-          overwrite: true

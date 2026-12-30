@@ -327,7 +327,15 @@ stopped: a library that is on Maven Central already is not uploaded again. This 
 had no free Mac. When the code needs a change, the version decides:
 
 - Nothing is published yet: correct the code, push it, and start a new run.
-- The library is on Maven Central: use a new version.
+- The library is on Maven Central: use a new version. A new run with the old one stops, because each
+  version belongs to one commit (`refs/releases/<version>` names it).
+
+Do not push a change of `.github/workflows` to the branch before the run is complete: GitHub can then
+refuse the tag.
+
+**Maven Central has limits** for each calendar month, and counts the releases, the files and their size.
+Its [Usage Center](https://central.sonatype.org/publish/publish-portal-usage-center/) shows them. One release has about 130
+files and 6 MB.
 
 ### A patch of an old version
 
@@ -341,7 +349,10 @@ Correct the defect there, do the same steps, and select this branch when you sta
 stays the latest version on GitHub and the first one in the API reference. Add the section of
 `CHANGELOG.md` and the correction to `main` too.
 
-### The keys of a release
+### The settings of a release
+
+GitHub Pages (Settings > Pages) has "GitHub Actions" as its source. The environment `github-pages`
+(Settings > Environments) allows every branch, because a patch of an old version comes from its own.
 
 The workflow reads four secrets of the repository (Settings > Secrets and variables > Actions):
 

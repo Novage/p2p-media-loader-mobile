@@ -33,6 +33,8 @@ jobs:
       # The branch of a normal commit has the version of the last release: only a release fails.
       - env:
           BUILD_ONLY: ${{ inputs.build_only }}
+        # With this, GitHub also sees a failure in front of a pipe.
+        shell: bash
         run: |
           version="$(tools/release/version.sh)"
           { echo "# $version"; tools/release/notes.sh; } | tee -a "$GITHUB_STEP_SUMMARY"
@@ -58,6 +60,8 @@ jobs:
     if: ${{ !inputs.build_only }}
     runs-on: ubuntu-24.04
     timeout-minutes: 150
+    permissions:
+      contents: write
     steps:
       - uses: actions/checkout@v7
       - uses: ./.github/actions/setup

@@ -32,10 +32,20 @@ state() {
 
 now="$(state)"
 echo "$name on Maven Central: $now"
+# Names the commit of the version. Without it, a new run after a correction would find the version of the
+# old commit there, and make the tag from the new one.
+ref="refs/releases/$version"
 if [ "$now" = none ]; then
+  git push --quiet --force origin "HEAD:$ref"
   # Without the configuration cache, which would keep the key on the disk.
   ./gradlew publishAndReleaseToMavenCentral -PandroidOnly --no-configuration-cache --console=plain
   now="$(state)"
+else
+  commit="$(git ls-remote origin "$ref" | cut -f 1)"
+  if [ "$commit" != "$(git rev-parse HEAD)" ]; then
+    echo "It is from another commit, ${commit:-not known}: use a new version" >&2
+    exit 1
+  fi
 fi
 
 # Most often some minutes.

@@ -1,4 +1,5 @@
 import java.io.ByteArrayOutputStream
+import org.gradle.api.artifacts.component.ModuleComponentIdentifier
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 import org.jetbrains.kotlin.gradle.dsl.KotlinVersion
 import org.jetbrains.kotlin.gradle.plugin.mpp.KotlinNativeTarget
@@ -66,6 +67,7 @@ kotlin {
     // Dynamic, so that an app with another Mbed TLS or libdatachannel can use it.
     val xcframework = XCFramework("P2PMediaLoaderKotlin")
     targets.withType<KotlinNativeTarget>().configureEach {
+        val platform = name
         binaries.framework(listOf(NativeBuildType.RELEASE)) {
             baseName = "P2PMediaLoaderKotlin"
             isStatic = false
@@ -75,7 +77,7 @@ kotlin {
             val number = providers.gradleProperty("VERSION_NAME").get().substringBefore('-')
             binaryOption("bundleShortVersionString", number)
             binaryOption("bundleVersion", number)
-            linkTaskProvider.configure { addLicenses() }
+            linkTaskProvider.configure { addLicenses(platform) }
             xcframework.add(this)
         }
     }
@@ -132,20 +134,58 @@ tasks.named("detekt") { enabled = false }
 
 // The licences of the code of others go with the framework into each app, as on Android
 // (specs/api.md).
-fun KotlinNativeLink.addLicenses() {
+fun KotlinNativeLink.addLicenses(target: String) {
     val licenses =
         project(":native")
             .layout
             .buildDirectory
             .file("generated/assets/licenses/p2p-media-loader/licenses.txt")
     dependsOn(":native:licenses")
-    inputs.file(licenses).withPathSensitivity(PathSensitivity.NONE)
+    // The framework includes the libraries in Kotlin too. An Android app gets them on their own.
+    val libraries =
+        configurations
+            .named("${target}CompileKlibraries")
+            .flatMap { it.incoming.artifacts.resolvedArtifacts }
+            .map { artifacts ->
+                artifacts
+                    .mapNotNull { it.id.componentIdentifier as? ModuleComponentIdentifier }
+                    .onEach {
+                        // All of them have the Apache License 2.0.
+                        check(
+                            it.group in
+                                listOf("io.ktor", "org.jetbrains.kotlin", "org.jetbrains.kotlinx")
+                        ) {
+                            "Look at the licence of $it, and add its text here."
+                        }
+                    }
+                    .map {
+                        "https://central.sonatype.com/artifact/${it.group}/${it.module}/${it.version}"
+                    }
+                    .distinct()
+                    .sorted()
+            }
+    val apache = rootProject.file("LICENSE")
+    // Kotlin's standard library has code of this project, which has a licence of its own.
+    val threeten = rootProject.file("config/licenses/threeten.txt")
+    inputs.files(licenses, apache, threeten).withPathSensitivity(PathSensitivity.NONE)
+    inputs.property("libraries", libraries)
     val framework = outputFile
     doLast {
         // A framework for macOS has a folder for such files, the others have none.
         val resources = framework.get().resolve("Resources")
         val folder = if (resources.exists()) resources else framework.get()
-        licenses.get().asFile.copyTo(folder.resolve("licenses.txt"), overwrite = true)
+        val line = "=".repeat(80)
+        folder
+            .resolve("licenses.txt")
+            .writeText(
+                licenses.get().asFile.readText() +
+                    "\n$line\nKotlin and its libraries\nhttps://github.com/JetBrains/kotlin\n" +
+                    libraries.get().joinToString("\n") +
+                    "\n\n${apache.readText().trim('\n')}\n" +
+                    "\n$line\nThreeTen, in Kotlin's standard library\nhttps://www.threeten.org\n\n" +
+                    threeten.readText().trim('\n') +
+                    "\n"
+            )
     }
 }
 
