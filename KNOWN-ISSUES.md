@@ -171,6 +171,12 @@ that describes the behaviour, not here.
   and later goes far back in it has only 8 to 12 s ahead, not the 56 s of a long
   playlist. A short network fault can then stop the picture, and most requests are
   urgent, so they go to HTTP.
+- **On an iPhone, AVPlayer keeps a small buffer of a live stream after the background.** When
+  the app goes to the background, AVPlayer loads nothing until about 11 s are left, and then
+  holds 11 to 15 s, also after the app comes back. Before, it held about 50 s. The item still
+  has the `preferredForwardBufferDuration` that the library set. AVPlayer does the same with
+  the stream's real URL and the same values, without this library. The video plays on, but
+  peers have less time to give a segment. The iOS simulator does not show this.
 - **AVPlayer stops after a seek past the end of its `seekableTimeRanges`.** With the
   live delay that the library sets, this range ends at that delay behind the live
   edge. A seek inside it plays at once. An app that calculates a position
