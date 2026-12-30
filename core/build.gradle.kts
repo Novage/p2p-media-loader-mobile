@@ -13,6 +13,34 @@ plugins {
 // The Apple targets that this computer can build (the root build file).
 val appleTargets = rootProject.extra["appleTargets"] as List<*>
 
+/** Writes the version of gradle.properties into a Kotlin file, for P2pMediaLoader.version. */
+abstract class GenerateVersion : DefaultTask() {
+    @get:Input abstract val version: Property<String>
+
+    @get:OutputDirectory abstract val directory: DirectoryProperty
+
+    @TaskAction
+    fun generate() {
+        val file = directory.file("com/novage/p2pml/core/LibraryVersion.kt").get().asFile
+        file.parentFile.mkdirs()
+        file.writeText(
+            """
+            package com.novage.p2pml.core
+
+            internal const val LIBRARY_VERSION = "${version.get()}"
+
+            """
+                .trimIndent()
+        )
+    }
+}
+
+val generateVersion =
+    tasks.register<GenerateVersion>("generateVersion") {
+        version = providers.gradleProperty("VERSION_NAME")
+        directory = layout.buildDirectory.dir("generated/version")
+    }
+
 kotlin {
     // Public API only where it says so: the library goes to Maven Central and
     // into an XCFramework.
@@ -82,6 +110,7 @@ kotlin {
     }
 
     sourceSets {
+        commonMain { kotlin.srcDir(generateVersion) }
         commonMain.dependencies {
             implementation(libs.ktor.client.core)
             implementation(libs.kotlinx.coroutines.core)

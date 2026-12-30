@@ -101,6 +101,52 @@ subprojects {
     }
 }
 
+/** Fails when a document names another version of the library than gradle.properties. */
+abstract class CheckDocumentVersions : DefaultTask() {
+    @get:Input abstract val version: Property<String>
+
+    @get:InputFiles
+    @get:PathSensitive(PathSensitivity.RELATIVE)
+    abstract val documents: ConfigurableFileCollection
+
+    @get:OutputFile abstract val passed: RegularFileProperty
+
+    @TaskAction
+    fun check() {
+        // In a dependency line, and in a link to a release on GitHub.
+        val names =
+            Regex(
+                """ua\.com\.novage:p2p-media-loader-[a-z0-9-]+:([^"]+)|""" +
+                    """p2p-media-loader-native/(?:blob|tree)/v([^/#)]+)"""
+            )
+        val wrong = documents.flatMap { document ->
+            names
+                .findAll(document.readText())
+                .map { name -> name.groupValues.drop(1).first { it.isNotEmpty() } }
+                .filter { it != version.get() }
+                .map { "${document.path}: $it" }
+        }
+        if (wrong.isNotEmpty()) {
+            throw GradleException(
+                "Not VERSION_NAME of gradle.properties, ${version.get()}:\n" +
+                    wrong.joinToString("\n")
+            )
+        }
+        passed.get().asFile.writeText("passed\n")
+    }
+}
+
+val checkDocumentVersions =
+    tasks.register<CheckDocumentVersions>("checkDocumentVersions") {
+        version = providers.gradleProperty("VERSION_NAME")
+        documents.from("README.md", "config/dokka/index.md")
+        documents.from(fileTree("guides") { include("*.md") })
+        documents.from("swift/Sources/P2PMediaLoader/P2PMediaLoader.docc/P2PMediaLoader.md")
+        passed = layout.buildDirectory.file("document-versions/passed")
+    }
+
+tasks.named("check") { dependsOn(checkDocumentVersions) }
+
 // One formatter for every Kotlin and Gradle file: ktfmt leaves no style to
 // choose, so code from any author comes out the same.
 spotless {
