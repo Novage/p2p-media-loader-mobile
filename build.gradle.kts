@@ -107,9 +107,8 @@ subprojects {
     }
 }
 
-// Maven Central gets the library for Android (specs/api.md). publishToMavenCentral uploads it. A
-// person then approves it on central.sonatype.com. For a trial, build/maven gets it from
-// publishAllPublicationsToBuildRepository.
+// Maven Central gets the library for Android (specs/api.md): tools/release/maven-central.sh. For a
+// trial, build/maven gets it from publishAllPublicationsToBuildRepository.
 subprojects {
     plugins.withId("com.vanniktech.maven.publish") {
         extensions.configure<MavenPublishBaseExtension> {
@@ -168,7 +167,10 @@ subprojects {
     }
 }
 
-/** Fails when a document names another version of the library than gradle.properties. */
+/**
+ * Fails when a document names another version of the library than gradle.properties, and when
+ * CHANGELOG.md has no section for it.
+ */
 abstract class CheckDocumentVersions : DefaultTask() {
     @get:Input abstract val version: Property<String>
 
@@ -176,28 +178,43 @@ abstract class CheckDocumentVersions : DefaultTask() {
     @get:PathSensitive(PathSensitivity.RELATIVE)
     abstract val documents: ConfigurableFileCollection
 
+    @get:InputFile
+    @get:PathSensitive(PathSensitivity.RELATIVE)
+    abstract val changelog: RegularFileProperty
+
     @get:OutputFile abstract val passed: RegularFileProperty
 
     @TaskAction
     fun check() {
-        // In a dependency line, and in a link to a release on GitHub.
+        // In a dependency line, in a link to a release on GitHub, and in what a reader enters in
+        // Xcode.
         val names =
             Regex(
                 """ua\.com\.novage:p2p-media-loader-[a-z0-9-]+:([^"]+)|""" +
-                    """p2p-media-loader-native/(?:blob|tree)/v([^/#)]+)"""
+                    """p2p-media-loader-native/(?:blob|tree)/v([^/#)]+)|""" +
+                    """"Exact\s+Version"[^`]*`([^`]+)`"""
             )
+        // The API reference has a folder for each minor version.
+        val folders = Regex("""p2p-media-loader-native/docs/v([^/#)]+)""")
+        val minor = version.get().split('.').take(2).joinToString(".")
         val wrong = documents.flatMap { document ->
-            names
-                .findAll(document.readText())
-                .map { name -> name.groupValues.drop(1).first { it.isNotEmpty() } }
-                .filter { it != version.get() }
-                .map { "${document.path}: $it" }
+            val text = document.readText()
+            fun others(regex: Regex, right: String) =
+                regex
+                    .findAll(text)
+                    .map { name -> name.groupValues.drop(1).first { it.isNotEmpty() } }
+                    .filter { it != right }
+                    .map { "${document.path}: $it" }
+            others(names, version.get()) + others(folders, minor)
         }
         if (wrong.isNotEmpty()) {
             throw GradleException(
                 "Not VERSION_NAME of gradle.properties, ${version.get()}:\n" +
                     wrong.joinToString("\n")
             )
+        }
+        if ("## ${version.get()}" !in changelog.get().asFile.readLines()) {
+            throw GradleException("CHANGELOG.md has no section \"## ${version.get()}\"")
         }
         passed.get().asFile.writeText("passed\n")
     }
@@ -209,6 +226,7 @@ val checkDocumentVersions =
         documents.from("README.md", "config/dokka/index.md")
         documents.from(fileTree("guides") { include("*.md") })
         documents.from("swift/Sources/P2PMediaLoader/P2PMediaLoader.docc/P2PMediaLoader.md")
+        changelog = layout.projectDirectory.file("CHANGELOG.md")
         passed = layout.buildDirectory.file("document-versions/passed")
     }
 
