@@ -24,11 +24,16 @@ Xcode puts a new macOS app in the App Sandbox. Under "Signing & Capabilities" > 
 Sandbox", select "Incoming Connections (Server)" and "Outgoing Connections (Client)". Without
 the first one, the local server cannot start, and the stream plays without P2P.
 
-### A macOS app for Apple silicon only
+### No code for Intel
 
-The library has no code for Macs with Intel. Set "Architectures" (`ARCHS`) in the build settings
-of your app to `arm64`. Else a Release build fails with "Undefined symbols for architecture
-x86_64".
+The library has no code for Macs with Intel, and none for a simulator on them. A build for all
+architectures fails with "Undefined symbols for architecture x86_64". In the build settings of your
+app:
+
+- **For macOS,** set "Architectures" (`ARCHS`) to `arm64`. A Release build needs it.
+- **For the iOS and tvOS simulators,** add `x86_64` to "Excluded Architectures"
+  (`EXCLUDED_ARCHS`). A build for "Any iOS Simulator Device" needs it, such as on a CI server. In
+  Xcode, a Debug build for one simulator works without it.
 
 ### Your own server
 

@@ -9,9 +9,12 @@ dependencyResolutionManagement {
     repositoriesMode = RepositoriesMode.FAIL_ON_PROJECT_REPOS
     repositories {
         // The library, from publishAllPublicationsToBuildRepository, and never from Maven Central.
-        exclusiveContent {
-            forRepository { maven { url = uri("../../build/maven") } }
-            filter { includeGroup("ua.com.novage") }
+        // After a release, -PfromMavenCentral takes the published one.
+        if (!providers.gradleProperty("fromMavenCentral").isPresent) {
+            exclusiveContent {
+                forRepository { maven { url = uri("../../build/maven") } }
+                filter { includeGroup("ua.com.novage") }
+            }
         }
         google()
         mavenCentral()
