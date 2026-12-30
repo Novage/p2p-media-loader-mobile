@@ -62,7 +62,7 @@ struct NumbersView: View {
         }
     }
 
-    private func size(_ bytes: Int64) -> String {
+    private func size(_ bytes: Int) -> String {
         String(format: "%.1f MB", Double(bytes) / 1_000_000)
     }
 }

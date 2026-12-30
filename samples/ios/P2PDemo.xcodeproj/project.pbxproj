@@ -26,14 +26,17 @@
 			projectRoot = "";
 			targets = (
 				A00000000000000000000007 /* P2PDemo */,
+				A00000000000000000000020 /* P2PMediaLoader */,
 			);
 		};
 		A00000000000000000000002 = {
 			isa = PBXGroup;
 			children = (
 				A00000000000000000000016 /* P2PDemo.xcconfig */,
+				A0000000000000000000002A /* Library.xcconfig */,
 				A00000000000000000000004 /* Sources */,
 				A00000000000000000000005 /* apple */,
+				A00000000000000000000021 /* P2PMediaLoader */,
 				A00000000000000000000003 /* Products */,
 			);
 			sourceTree = "<group>";
@@ -42,6 +45,7 @@
 			isa = PBXGroup;
 			children = (
 				A00000000000000000000006 /* P2PDemo.app */,
+				A00000000000000000000022 /* libP2PMediaLoader.a */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -68,12 +72,14 @@
 			isa = PBXNativeTarget;
 			buildConfigurationList = A00000000000000000000013;
 			buildPhases = (
-				A00000000000000000000008 /* Library */,
 				A00000000000000000000009 /* Sources */,
+				A0000000000000000000002B /* Frameworks */,
+				A00000000000000000000008 /* Embed */,
 			);
 			buildRules = (
 			);
 			dependencies = (
+				A0000000000000000000002D /* PBXTargetDependency */,
 			);
 			fileSystemSynchronizedGroups = (
 				A00000000000000000000004 /* Sources */,
@@ -84,16 +90,16 @@
 			productReference = A00000000000000000000006 /* P2PDemo.app */;
 			productType = "com.apple.product-type.application";
 		};
-		A00000000000000000000008 /* Library */ = {
+		A00000000000000000000008 /* Embed */ = {
 			isa = PBXShellScriptBuildPhase;
 			alwaysOutOfDate = 1;
 			buildActionMask = 2147483647;
 			files = (
 			);
-			name = "Build the library";
+			name = "Put the library's framework in the app";
 			runOnlyForDeploymentPostprocessing = 0;
 			shellPath = /bin/bash;
-			shellScript = "\"$SRCROOT/library.sh\"\n";
+			shellScript = "\"$SRCROOT/library.sh\" embed\n";
 		};
 		A00000000000000000000009 /* Sources */ = {
 			isa = PBXSourcesBuildPhase;
@@ -101,6 +107,109 @@
 			files = (
 			);
 			runOnlyForDeploymentPostprocessing = 0;
+		};
+		A00000000000000000000020 /* P2PMediaLoader */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = A00000000000000000000023;
+			buildPhases = (
+				A00000000000000000000024 /* Framework */,
+				A00000000000000000000025 /* Sources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			fileSystemSynchronizedGroups = (
+				A00000000000000000000021 /* P2PMediaLoader */,
+			);
+			name = P2PMediaLoader;
+			productName = P2PMediaLoader;
+			productReference = A00000000000000000000022 /* libP2PMediaLoader.a */;
+			productType = "com.apple.product-type.library.static";
+		};
+		A00000000000000000000021 /* P2PMediaLoader */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			name = P2PMediaLoader;
+			path = ../../swift/Sources/P2PMediaLoader;
+			sourceTree = "<group>";
+		};
+		A00000000000000000000022 /* libP2PMediaLoader.a */ = {
+			isa = PBXFileReference;
+			explicitFileType = archive.ar;
+			includeInIndex = 0;
+			path = libP2PMediaLoader.a;
+			sourceTree = BUILT_PRODUCTS_DIR;
+		};
+		A00000000000000000000023 = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				A00000000000000000000026 /* Debug */,
+				A00000000000000000000027 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		A00000000000000000000024 /* Framework */ = {
+			isa = PBXShellScriptBuildPhase;
+			alwaysOutOfDate = 1;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			name = "Build the library's framework";
+			runOnlyForDeploymentPostprocessing = 0;
+			shellPath = /bin/bash;
+			shellScript = "\"$SRCROOT/library.sh\" build\n";
+		};
+		A00000000000000000000025 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		A00000000000000000000026 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReference = A0000000000000000000002A /* Library.xcconfig */;
+			buildSettings = {
+			};
+			name = Debug;
+		};
+		A00000000000000000000027 /* Release */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReference = A0000000000000000000002A /* Library.xcconfig */;
+			buildSettings = {
+			};
+			name = Release;
+		};
+		A0000000000000000000002A /* Library.xcconfig */ = {
+			isa = PBXFileReference;
+			lastKnownFileType = text.xcconfig;
+			path = Library.xcconfig;
+			sourceTree = "<group>";
+		};
+		A0000000000000000000002B /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				A0000000000000000000002C /* libP2PMediaLoader.a in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		A0000000000000000000002C /* libP2PMediaLoader.a in Frameworks */ = {
+			isa = PBXBuildFile;
+			fileRef = A00000000000000000000022 /* libP2PMediaLoader.a */;
+		};
+		A0000000000000000000002D /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = A00000000000000000000020 /* P2PMediaLoader */;
+			targetProxy = A0000000000000000000002E /* PBXContainerItemProxy */;
+		};
+		A0000000000000000000002E /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = A00000000000000000000001 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = A00000000000000000000020;
+			remoteInfo = P2PMediaLoader;
 		};
 		A00000000000000000000010 = {
 			isa = XCConfigurationList;

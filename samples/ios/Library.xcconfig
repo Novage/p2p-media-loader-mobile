@@ -1,0 +1,18 @@
+// The layer in Swift, as a library of this project (an app gets it as a package), and the settings
+// that the demo shares with it.
+
+PRODUCT_NAME = P2PMediaLoader
+SKIP_INSTALL = YES
+
+ARCHS = arm64
+IPHONEOS_DEPLOYMENT_TARGET = 15.0
+SWIFT_VERSION = 6.0
+SWIFT_TREAT_WARNINGS_AS_ERRORS = YES
+ALWAYS_SEARCH_USER_PATHS = NO
+
+// The framework: library.sh makes it, always the release one. Gradle writes outside the folders that
+// Xcode's sandbox allows.
+ENABLE_USER_SCRIPT_SANDBOXING = NO
+KOTLIN_TARGET[sdk=iphoneos*] = iosArm64
+KOTLIN_TARGET[sdk=iphonesimulator*] = iosSimulatorArm64
+FRAMEWORK_SEARCH_PATHS = $(SRCROOT)/../../proxy/build/bin/$(KOTLIN_TARGET)/releaseFramework

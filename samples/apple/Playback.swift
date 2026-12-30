@@ -5,9 +5,9 @@ import P2PMediaLoader
 struct Totals {
     /// The core counts the bytes: without the library, there are no numbers.
     var hasCore = false
-    var http: Int64 = 0
-    var p2p: Int64 = 0
-    var uploaded: Int64 = 0
+    var http = 0
+    var p2p = 0
+    var uploaded = 0
     var peers = 0
     var stalls = 0
     var position = 0.0
@@ -21,6 +21,7 @@ struct Totals {
 }
 
 /// Plays one stream after another in one AVPlayer, with the library or without it.
+@MainActor
 final class Playback: ObservableObject {
     // Not @State of the view: that one needs a part of Xcode.
     @Published var options = Options()
@@ -29,9 +30,6 @@ final class Playback: ObservableObject {
 
     let player = AVPlayer()
     private let log = Log()
-    // One for each stream: the window asks it for the buffer with P2P off too, and one with the
-    // values of the stream before would place the player.
-    private lazy var adapter = AVPlayerAdapter(player: player)
     private var engine: ProxyP2PEngine?
     // The events come much more often than the window needs them.
     private var counted = Totals()
@@ -44,7 +42,7 @@ final class Playback: ObservableObject {
     init() {
         airPlayObserver = player.observe(\.isExternalPlaybackActive) { [weak self] player, _ in
             let isActive = player.isExternalPlaybackActive
-            DispatchQueue.main.async { self?.note("AirPlay video \(isActive ? "on" : "off")") }
+            Task { @MainActor in self?.note("AirPlay video \(isActive ? "on" : "off")") }
         }
     }
 
@@ -64,7 +62,8 @@ final class Playback: ObservableObject {
         player.replaceCurrentItem(with: item)
         player.play()
         timer = Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { [weak self] _ in
-            self?.update()
+            // A timer calls on the thread that made it.
+            MainActor.assumeIsolated { self?.update() }
         }
     }
 
@@ -74,7 +73,6 @@ final class Playback: ObservableObject {
         // After the player: it loads through the engine.
         engine?.close()
         engine = nil
-        adapter = AVPlayerAdapter(player: player)
         counted = Totals()
         totals = counted
         seconds = 0
@@ -82,18 +80,17 @@ final class Playback: ObservableObject {
 
     /// Gives the URL for the player.
     private func open(_ url: URL) -> URL {
-        let core = CoreConfig()
-        core.swarmId = options.swarm.isEmpty ? nil : options.swarm
+        var config = CoreConfig()
+        config.swarmId = options.swarm.isEmpty ? nil : options.swarm
         do {
-            let engine = try ProxyP2PEngine(config: ProxyP2PEngineConfig(core: core))
+            let engine = try ProxyP2PEngine(config: config)
             self.engine = engine
             listen(to: engine)
-            let stream = try engine.openStream(manifestUrl: url.absoluteString, adapter: adapter)
-            let local = URL(string: stream.localUrl)
-            note("local port \(local?.port ?? 0)")
-            return local ?? url
+            let stream = engine.openStream(url, player: player)
+            note("local port \(stream.localURL.port ?? 0)")
+            return stream.localURL
         } catch {
-            note("no P2P: \(error)")
+            note("no P2P: \(error.localizedDescription)")
             return url
         }
     }
@@ -103,56 +100,38 @@ final class Playback: ObservableObject {
 
 extension Playback {
     private func listen(to engine: ProxyP2PEngine) {
-        on(CoreEventOnChunkDownloaded.shared, of: engine) { this, chunk in
+        engine.on(.chunkDownloaded) { [weak self] chunk in
             if chunk.downloadSource == .p2p {
-                this.counted.p2p += chunk.bytesLength
+                self?.counted.p2p += chunk.bytesLength
             } else {
-                this.counted.http += chunk.bytesLength
+                self?.counted.http += chunk.bytesLength
             }
         }
-        on(CoreEventOnChunkUploaded.shared, of: engine) { this, chunk in
-            this.counted.uploaded += chunk.bytesLength
+        engine.on(.chunkUploaded) { [weak self] in self?.counted.uploaded += $0.bytesLength }
+        engine.on(.peerConnect) { [weak self] peer in
+            self?.counted.peers += 1
+            self?.note("peer connected: \(peer.peerId)")
         }
-        on(CoreEventOnPeerConnect.shared, of: engine) { this, peer in
-            this.counted.peers += 1
-            this.note("peer connected: \(peer.peerId)")
+        engine.on(.peerClose) { [weak self] peer in
+            self?.counted.peers -= 1
+            self?.note("peer closed: \(peer.peerId)")
         }
-        on(CoreEventOnPeerClose.shared, of: engine) { this, peer in
-            this.counted.peers -= 1
-            this.note("peer closed: \(peer.peerId)")
+        engine.on(.segmentLoaded) { [weak self] load in
+            self?.log.write(
+                "segment \(load.downloadSource) \(load.bytesLength) \(load.segment.url)")
         }
-        on(CoreEventOnSegmentLoaded.shared, of: engine) { this, load in
-            this.log.write("segment \(load.downloadSource) \(load.bytesLength) \(load.segment.url)")
-        }
-        on(CoreEventOnSegmentError.shared, of: engine) { this, failure in
+        engine.on(.segmentError) { [weak self] failure in
             let error = failure.error
-            this.note(
+            self?.note(
                 "segment failed, \(failure.downloadSource): \(error.type ?? "") \(error.message)")
         }
-        on(CoreEventOnPeerError.shared, of: engine) { this, failure in
-            this.note("peer error: \(failure.error.message)")
+        engine.on(.peerError) { [weak self] in self?.note("peer error: \($0.error.message)") }
+        engine.on(.trackerError) { [weak self] in
+            self?.note("tracker error: \($0.error.message)")
         }
-        on(CoreEventOnTrackerError.shared, of: engine) { this, failure in
-            this.note("tracker error: \(failure.error.message)")
+        engine.on(.segmentRegistryMiss) { [weak self] in
+            self?.log.write("not known by the core: \($0.url)")
         }
-        on(CoreEventOnSegmentRegistryMiss.shared, of: engine) { this, miss in
-            this.log.write("not known by the core: \(miss.url)")
-        }
-    }
-
-    /// Calls `body` on the main thread: the core's events come on a thread of the library. After
-    /// `close`, the last ones of an engine can still be on their way.
-    private func on<Details>(
-        _ event: CoreEvent<Details>, of engine: ProxyP2PEngine,
-        _ body: @escaping (Playback, Details) -> Void
-    ) {
-        let listener = EventListener(event: event) { [weak self, weak engine] details in
-            DispatchQueue.main.async {
-                guard let self, let engine, engine === self.engine else { return }
-                body(self, details)
-            }
-        }
-        engine.addEventListener(listener: listener)
     }
 
     private func observe(_ item: AVPlayerItem) {
@@ -160,19 +139,17 @@ extension Playback {
         stallObserver = NotificationCenter.default.addObserver(
             forName: .AVPlayerItemPlaybackStalled, object: item, queue: .main
         ) { [weak self] _ in
-            self?.counted.stalls += 1
-            self?.note("stall")
+            MainActor.assumeIsolated {
+                self?.counted.stalls += 1
+                self?.note("stall")
+            }
         }
         statusObserver = item.observe(\.status) { [weak self] item, _ in
             guard item.status == .failed else { return }
-            DispatchQueue.main.async {
-                // It can name the local URL, whose secret stays out of the log.
-                let error = item.error.map { "\($0)" } ?? ""
-                self?.note(
-                    "the player failed: "
-                        + error.replacingOccurrences(
-                            of: "p2p:\\w+@", with: "", options: .regularExpression))
-            }
+            // It can name the local URL, whose secret stays out of the log.
+            let error = (item.error.map { "\($0)" } ?? "").replacingOccurrences(
+                of: "p2p:\\w+@", with: "", options: .regularExpression)
+            Task { @MainActor in self?.note("the player failed: \(error)") }
         }
     }
 
@@ -180,7 +157,7 @@ extension Playback {
         guard let item = player.currentItem else { return }
         counted.hasCore = engine != nil
         counted.position = item.currentTime().seconds
-        counted.buffer = adapter.playbackState().bufferAhead
+        counted.buffer = bufferAhead(of: item)
         counted.height = Int(item.presentationSize.height)
         // The playlist names the time of each segment; a VOD has none, or an old one.
         counted.delay = item.duration.isIndefinite
@@ -194,6 +171,14 @@ extension Playback {
         totals = counted
         seconds += 1
         if seconds % 10 == 0 { log.write("totals \(counted)") }
+    }
+
+    /// The seconds that the player has after its position, without a gap.
+    private func bufferAhead(of item: AVPlayerItem) -> Double {
+        let now = item.currentTime().seconds
+        return item.loadedTimeRanges.map(\.timeRangeValue)
+            .filter { $0.start.seconds <= now + 0.1 }
+            .map { $0.end.seconds - now }.max() ?? 0
     }
 
     private func note(_ event: String) {
