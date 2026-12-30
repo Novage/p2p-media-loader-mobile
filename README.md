@@ -33,7 +33,7 @@ dependencies {
 ```
 
 It is on Maven Central. Your app needs `compileSdk` 37 or later. An app in Kotlin
-needs Kotlin 2.3 or later.
+needs Kotlin 2.2 or later.
 
 Let the library build the player:
 
@@ -151,3 +151,7 @@ or to change it, read [CONTRIBUTING.md](CONTRIBUTING.md).
 ## License
 
 [Apache License 2.0](LICENSE)
+
+The library includes code of other projects, such as QuickJS and libdatachannel. On Android,
+their licences go into your app by themselves, as the asset
+`p2p-media-loader/licenses.txt`. Show this text where your app shows its licences.

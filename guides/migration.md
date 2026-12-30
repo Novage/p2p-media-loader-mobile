@@ -1,7 +1,7 @@
 # From the old Android library
 
 The old library is on JitPack as `com.github.Novage:p2p-media-loader-mobile`, with the
-class `P2PMediaLoader`. This page shows how to move an app to the new one. The new library
+class `P2PMediaLoader`. Its last version is `v0.1.0`, and it stays there. This page shows how to move an app to the new one. The new library
 is a new design with another API, so change all of it in one step.
 
 **What you get:** DASH, live streams with a stable place behind the live edge, P2P in the

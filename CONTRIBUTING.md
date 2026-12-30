@@ -61,6 +61,8 @@ Not Gradle modules:
   below). `samples/apple` is the code that both have.
 - `tools/node-peer`: runs the web core as a peer in Node. See its
   [README](tools/node-peer/README.md).
+- `tools/consumer-app`: an Android app that gets the library from Maven files ("The Maven
+  files" below).
 - `tools/phone-measure`: measures the library's CPU, memory and thermal cost on a phone. See
   its [README](tools/phone-measure/README.md).
 
@@ -226,6 +228,37 @@ too.
 
 CI makes the framework too for a pull request, builds the package with it, and keeps it with the
 run on GitHub for 7 days.
+
+### The Maven files
+
+An Android app gets the library from Maven Central. This makes the same files in `build/maven`:
+
+```bash
+./gradlew publishAllPublicationsToBuildRepository -PandroidOnly
+```
+
+`-PandroidOnly` leaves out the Apple targets, which Maven Central does not get. On Linux it is not
+necessary. `tools/consumer-app` is a build of its own that takes the library from there. It has the
+lowest Kotlin that an app can use (specs/api.md), and shrinks the library with R8. With `ANDROID_HOME`
+set:
+
+```bash
+./gradlew -p tools/consumer-app assembleRelease
+```
+
+CI builds it for each push. It fails when a change, such as a new version of a dependency, needs a
+newer Kotlin in the app. The app plays the example of the README. Its second activity plays through
+the local server:
+
+```bash
+adb shell am start -n com.novage.p2pml.consumer/.ProxyActivity
+```
+
+### The version
+
+`VERSION_NAME` in `gradle.properties` is the version of the last release. Only the commit of a
+release changes it, together with the version in `README.md`, in the guides and in the first pages of
+the two API references. `./gradlew checkDocumentVersions`, a part of `build`, compares them.
 
 ### The API reference
 

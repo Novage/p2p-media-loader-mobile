@@ -18,6 +18,22 @@ module's public package; its internal code can be in other packages, such as
 | `:media3`     | `ua.com.novage:p2p-media-loader-media3` | `com.novage.p2pml.media3` | The Media3 integration (Android) |
 | `:proxy`      | `ua.com.novage:p2p-media-loader-proxy`  | `com.novage.p2pml.proxy`  | A local server for URL players   |
 
+An app adds `:media3` or `:proxy`, and `:core` comes with them. `:core` brings one more artifact,
+`ua.com.novage:p2p-media-loader-core-native`, from `:native`: the native library `libp2pml.so`. It has
+no API.
+
+- **Maven Central has the library for Android only.** An app on an Apple platform gets a Swift package,
+  so there are no Kotlin/Native artifacts.
+- **An app can use Kotlin 2.2.** The build of an app with Android Gradle plugin 9.0 to 9.5 has this
+  version when the app names no other. A Kotlin compiler reads the files of one version ahead, so the
+  library is written in the language and with the standard library of Kotlin 2.3, whatever compiler
+  builds it. What an app compiles against must follow this rule too; a dependency that `:core` hides
+  can be newer.
+- **The licences of the code of others** in `libp2pml.so` are one text file, an asset of
+  `p2p-media-loader-core-native`. An asset goes into each app without work for its developer, and R8
+  does not remove it. The build makes the file from the licence files of the sources that it
+  downloads, so a new part cannot be forgotten: a part with no licence file stops the build.
+
 On Apple platforms, `:core` and `:proxy` are exported into one framework, and an app gets a
 layer in Swift over it ("In Swift" below). Kotlin packages do not appear in the framework, so its
 class names are Kotlin's while no two public classes of the modules have the same name;

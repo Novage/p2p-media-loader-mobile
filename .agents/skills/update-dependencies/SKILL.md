@@ -56,6 +56,7 @@ disagree, AGENTS.md is right.
 | detekt                                                | catalog `detekt`                                                                   | `gh api repos/detekt/detekt/releases`                                                                                                                      |
 | Spotless, ktfmt                                       | catalog `spotless`, `ktfmt`                                                        | `gh api repos/diffplug/spotless/releases`, `gh api repos/facebook/ktfmt/releases`                                                                          |
 | Dokka                                                 | catalog `dokka`                                                                    | `gh api repos/Kotlin/dokka/releases`                                                                                                                       |
+| Maven publish plugin                                  | catalog `maven-publish`                                                            | `gh api repos/vanniktech/gradle-maven-publish-plugin/releases`; its changelog names the Gradle, AGP and Kotlin that it needs                               |
 | Media3 (`:media3`, sample app)                        | catalog `media3`                                                                   | `gh api repos/androidx/media/releases`                                                                                                                     |
 | androidx.test runner                                  | catalog `androidx-test-runner`                                                     | Google Maven `androidx/test/runner/maven-metadata.xml`                                                                                                     |
 | Android SDK levels                                    | catalog `android-*`                                                                | the platforms that the SDK Manager offers                                                                                                                  |
@@ -107,9 +108,13 @@ These move together; check each pair before you change one:
   C code is built for the same ones). It can also ask `xcodebuild` for more than the stand-in in
   `tools/no-xcode` answers: run `./gradlew :core:macosArm64Test` with it, and
   put in it the version of Xcode that the new Kotlin names.
-- **Kotlin and the library's users:** see `KNOWN-ISSUES.md`, "The library's
-  Kotlin metadata": a new Kotlin minor version changes which apps can use a
-  published build.
+- **Kotlin and the library's users:** the catalog's `kotlin-language` and `kotlin-stdlib`, not
+  `kotlin`, say which apps can use the library (specs/api.md): one minor version above the lowest
+  Kotlin of an app. Leave them, unless the new compiler no longer supports that language, or
+  the user decides on a newer lowest Kotlin. After an update of Kotlin or of a library that the
+  modules depend on, build `tools/consumer-app` (CONTRIBUTING.md, "The Maven files").
+- **`tools/consumer-app`** names its own Android Gradle plugin, the one that brings the lowest
+  Kotlin. Do not update it with the catalog. Its Media3 follows the catalog.
 - **Dokka:** `./gradlew dokkaGenerateHtml` must pass, and
   `build/dokka/html/media3` must have pages: Dokka finds no sources in a module with the
   Android plugin's own Kotlin, so `media3/build.gradle.kts` names them.
@@ -269,7 +274,8 @@ the NDK.
 
 Its archive is `singleheader.zip` of the release (`ada.cpp`, `ada.h`,
 `ada_c.h`); its licence is MIT or Apache-2.0, and the library uses it under
-MIT. Then:
+MIT. The archive has no licence file: `deps.cmake` downloads it from the same tag, so
+change that address and its sha256 too. Then:
 
 - Read the release notes for changes to `ada_c.h`, which `native/src/url.c`
   calls, and to the defines that `native/CMakeLists.txt` sets
