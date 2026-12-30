@@ -21,13 +21,14 @@ internal class PlaylistLinks(private val text: String, private val url: HttpUrl)
     // players do not all read a query in the same way, such as a "+".
     private val queryVariables = HashMap<String, String>()
 
+    private val foundPlaylists = ArrayList<HttpUrl>()
+    private val foundSteering = ArrayList<HttpUrl>()
+
     /** The variant, audio and video playlists that a master names. */
-    val playlists: List<HttpUrl>
-        field = ArrayList<HttpUrl>()
+    val playlists: List<HttpUrl> = foundPlaylists
 
     /** The steering server that a master names: none or one. */
-    val steering: List<HttpUrl>
-        field = ArrayList<HttpUrl>()
+    val steering: List<HttpUrl> = foundSteering
 
     init {
         read()
@@ -66,13 +67,15 @@ internal class PlaylistLinks(private val text: String, private val url: HttpUrl)
                 value.startsWith(I_FRAMES) && isSteered ->
                     attributesOf(value)["URI"]?.let { linkAttribute(it, first, found = null) }
                 value.startsWith(STEERING) ->
-                    attributesOf(value)["SERVER-URI"]?.let { linkAttribute(it, first, steering) }
+                    attributesOf(value)["SERVER-URI"]?.let {
+                        linkAttribute(it, first, foundSteering)
+                    }
                 value.isEmpty() || value.startsWith("#") -> {}
                 else ->
                     link(
                         first until first + value.length,
                         value,
-                        playlists.takeIf { isMaster },
+                        foundPlaylists.takeIf { isMaster },
                     )
             }
             start += line.length + 1
@@ -96,7 +99,7 @@ internal class PlaylistLinks(private val text: String, private val url: HttpUrl)
         val attributes = attributesOf(line)
         val isShared = attributes["TYPE"]?.text() in SHARED_TYPES
         if (!isShared && !isSteered) return
-        attributes["URI"]?.let { linkAttribute(it, start, playlists.takeIf { isShared }) }
+        attributes["URI"]?.let { linkAttribute(it, start, foundPlaylists.takeIf { isShared }) }
     }
 
     // The [uri] of a tag that starts at [start].

@@ -1,6 +1,12 @@
+import com.vanniktech.maven.publish.AndroidSingleVariantLibrary
+import com.vanniktech.maven.publish.JavadocJar
+import com.vanniktech.maven.publish.SourcesJar
 import javax.inject.Inject
 
-plugins { alias(libs.plugins.android.library) }
+plugins {
+    alias(libs.plugins.android.library)
+    alias(libs.plugins.maven.publish)
+}
 
 // The native code: QuickJS and the engine in one library, libp2pml.so for
 // Android and libp2pml.a for Kotlin/Native.
@@ -10,6 +16,8 @@ android {
     namespace = "com.novage.p2pml.nativelib"
     compileSdk = libs.versions.android.compileSdk.get().toInt()
     ndkVersion = libs.versions.ndk.get()
+    // No Kotlin here: its library would become a dependency of the published artifact.
+    enableKotlin = false
 
     defaultConfig {
         minSdk = libs.versions.android.minSdk.get().toInt()
@@ -266,4 +274,20 @@ for (target in rootProject.extra["appleTargets"] as List<*>) {
         buildDir = layout.buildDirectory.dir("apple/$target")
         library = buildDir.file("libp2pml.a")
     }
+}
+
+mavenPublishing {
+    coordinates(artifactId = "p2p-media-loader-core-native")
+    pom {
+        name = "P2P Media Loader Core Native"
+        description = "The native code of p2p-media-loader-core. An app does not add it."
+    }
+    // No javadoc: the API reference is a site.
+    configure(
+        AndroidSingleVariantLibrary(
+            javadocJar = JavadocJar.Empty(),
+            sourcesJar = SourcesJar.Sources(),
+            variant = "release",
+        )
+    )
 }

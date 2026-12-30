@@ -1,6 +1,6 @@
 # On Linux, the full build, as AGENTS.md asks before each commit: the code
 # checks, the Android libraries, the C tests (ASan, UBSan) and the JVM host
-# tests. On a Mac, what needs Xcode: the tests on macOS and in the iOS
+# tests, and an app that uses the library's Maven files. On a Mac, what needs Xcode: the tests on macOS and in the iOS
 # simulator, and the compilation for the iPhone and the Apple TV. A push does not run the Mac
 # job: GitHub often has no free Mac, and the run then fails. The device test
 # needs a phone and does not run here.
@@ -63,6 +63,12 @@ jobs:
 
       - if: runner.os == 'Linux'
         run: ./gradlew build --console=plain
+
+      # An app with the lowest Kotlin can use the library (CONTRIBUTING.md, "The Maven files").
+      - if: runner.os == 'Linux'
+        run: |
+          ./gradlew publishAllPublicationsToBuildRepository --console=plain
+          ./gradlew -p tools/consumer-app assembleRelease --console=plain
 
       # compileAppleMainKotlinMetadata compiles appleMain as the code that its
       # targets share.

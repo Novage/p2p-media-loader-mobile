@@ -10,12 +10,18 @@ tvos-min = "15.0"
 macos-min = "12.0"
 agp = "9.5.3"
 kotlin = "2.4.21"
+# The language and the standard library of the published modules. A Kotlin compiler reads the metadata
+# of one version ahead, so an app with Kotlin 2.2 can use them: the version that Android Gradle plugin
+# 9.0 to 9.5 brings. tools/consumer-app proves it, with the libraries that they depend on.
+kotlin-language = "2.3"
+kotlin-stdlib = "2.3.21"
 media3 = "1.11.1"
 spotless = "8.9.0"
 ktfmt = "0.64"
 # The first detekt built on the Kotlin 2.4 compiler, which type resolution needs.
 detekt = "2.0.0-alpha.6"
 dokka = "2.3.1"
+maven-publish = "0.37.0"
 # The NDK and CMake that build native/ (Android Studio's SDK Manager installs
 # them). This NDK is r30.
 ndk = "30.0.16248370"
@@ -60,3 +66,4 @@ kotlin-multiplatform = { id = "org.jetbrains.kotlin.multiplatform", version.ref 
 spotless = { id = "com.diffplug.spotless", version.ref = "spotless" }
 detekt = { id = "dev.detekt", version.ref = "detekt" }
 dokka = { id = "org.jetbrains.dokka", version.ref = "dokka" }
+maven-publish = { id = "com.vanniktech.maven.publish", version.ref = "maven-publish" }

@@ -1,9 +1,14 @@
+import com.vanniktech.maven.publish.AndroidSingleVariantLibrary
+import com.vanniktech.maven.publish.JavadocJar
+import com.vanniktech.maven.publish.SourcesJar
 import org.jetbrains.dokka.gradle.engine.parameters.KotlinPlatform
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
+import org.jetbrains.kotlin.gradle.dsl.KotlinVersion
 
 plugins {
     alias(libs.plugins.detekt)
     alias(libs.plugins.dokka)
+    alias(libs.plugins.maven.publish)
     alias(libs.plugins.android.library)
 }
 
@@ -39,8 +44,12 @@ kotlin {
     // Public API only where it says so: the library goes to Maven Central.
     explicitApi()
 
+    coreLibrariesVersion = libs.versions.kotlin.stdlib.get()
+
     compilerOptions {
         allWarningsAsErrors = true
+        languageVersion = KotlinVersion.fromVersion(libs.versions.kotlin.language.get())
+        apiVersion = languageVersion
         optIn.add("com.novage.p2pml.internal.InternalP2pmlApi")
         jvmTarget = JvmTarget.JVM_11
     }
@@ -82,4 +91,20 @@ dependencies {
     androidTestImplementation(kotlin("test-junit"))
     androidTestImplementation(libs.androidx.test.runner)
     androidTestImplementation(libs.okhttp.mockwebserver3)
+}
+
+mavenPublishing {
+    coordinates(artifactId = "p2p-media-loader-media3")
+    pom {
+        name = "P2P Media Loader Media3"
+        description = "P2P delivery of HLS and DASH streams for Media3 and ExoPlayer."
+    }
+    // No javadoc: the API reference is a site.
+    configure(
+        AndroidSingleVariantLibrary(
+            javadocJar = JavadocJar.Empty(),
+            sourcesJar = SourcesJar.Sources(),
+            variant = "release",
+        )
+    )
 }

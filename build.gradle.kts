@@ -1,3 +1,4 @@
+import com.vanniktech.maven.publish.MavenPublishBaseExtension
 import java.util.Properties
 import org.jetbrains.dokka.gradle.DokkaExtension
 
@@ -11,6 +12,7 @@ plugins {
     alias(libs.plugins.kotlin.multiplatform) apply false
     alias(libs.plugins.detekt) apply false
     alias(libs.plugins.dokka)
+    alias(libs.plugins.maven.publish) apply false
     alias(libs.plugins.spotless)
 }
 
@@ -28,7 +30,7 @@ extra.set("ndkHost", ndkHost)
 
 // The Apple targets that this computer can build: none on Linux and Windows, macOS where Kotlin
 // finds an Xcode (or tools/no-xcode, see CONTRIBUTING.md), and iOS and tvOS where Xcode has their
-// SDKs.
+// SDKs. -PandroidOnly leaves them out on a Mac too.
 fun xcrun(vararg arguments: String): Boolean =
     providers
         .exec {
@@ -40,7 +42,7 @@ fun xcrun(vararg arguments: String): Boolean =
         .exitValue == 0
 
 val appleTargets = buildList {
-    if (System.getProperty("os.name").startsWith("Mac")) {
+    if (System.getProperty("os.name").startsWith("Mac") && !hasProperty("androidOnly")) {
         if (xcrun("--no-cache", "--find", "xcodebuild")) add("macosArm64")
         else
             logger.warn(
@@ -101,6 +103,58 @@ subprojects {
     }
 }
 
+// Maven Central gets the library for Android (specs/api.md). publishToMavenCentral uploads it. A
+// person then approves it on central.sonatype.com. For a trial, build/maven gets it from
+// publishAllPublicationsToBuildRepository.
+subprojects {
+    plugins.withId("com.vanniktech.maven.publish") {
+        extensions.configure<MavenPublishBaseExtension> {
+            publishToMavenCentral()
+            // Maven Central refuses an upload with no signature. A trial has no key.
+            if (providers.gradleProperty("signingInMemoryKey").isPresent) signAllPublications()
+            pom {
+                url = "https://github.com/Novage/p2p-media-loader-native"
+                licenses {
+                    license {
+                        name = "Apache License 2.0"
+                        url = "https://www.apache.org/licenses/LICENSE-2.0.txt"
+                        distribution = "repo"
+                    }
+                }
+                developers {
+                    developer {
+                        id = "Novage"
+                        name = "Novage"
+                        url = "https://github.com/Novage"
+                    }
+                }
+                scm {
+                    url = "https://github.com/Novage/p2p-media-loader-native"
+                    connection = "scm:git:https://github.com/Novage/p2p-media-loader-native.git"
+                    developerConnection =
+                        "scm:git:ssh://git@github.com/Novage/p2p-media-loader-native.git"
+                }
+            }
+        }
+        extensions.configure<PublishingExtension> {
+            repositories {
+                maven {
+                    name = "build"
+                    url = uri(rootProject.layout.buildDirectory.dir("maven"))
+                }
+            }
+        }
+        tasks.withType<AbstractPublishToMaven>().configureEach {
+            val targets = appleTargets
+            doFirst {
+                check(targets.isEmpty()) {
+                    "Maven Central gets no Apple targets: publish with -PandroidOnly."
+                }
+            }
+        }
+    }
+}
+
 /** Fails when a document names another version of the library than gradle.properties. */
 abstract class CheckDocumentVersions : DefaultTask() {
     @get:Input abstract val version: Property<String>
@@ -153,7 +207,9 @@ spotless {
     val ktfmtVersion = libs.versions.ktfmt.get()
     // Each module's source paths, not the whole tree: a walk into build/
     // races with parallel tasks that rewrite it. A new module is covered.
-    val modules = subprojects.map { it.projectDir.relativeTo(rootDir).invariantSeparatorsPath }
+    val modules =
+        subprojects.map { it.projectDir.relativeTo(rootDir).invariantSeparatorsPath } +
+            "tools/consumer-app"
     kotlin {
         target(modules.map { "$it/src/**/*.kt" })
         ktfmt(ktfmtVersion).kotlinlangStyle()

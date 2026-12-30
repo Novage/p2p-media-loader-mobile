@@ -1,5 +1,6 @@
 package com.novage.p2pml.proxy
 
+import kotlin.uuid.ExperimentalUuidApi
 import kotlin.uuid.Uuid
 
 /**
@@ -26,5 +27,6 @@ internal expect fun newPlayerCheck(): PlayerCheck?
  */
 internal class SecretCheck(own: PlayerCheck) : PlayerCheck by own {
     // Its random numbers are fit for a secret, on each platform.
+    @OptIn(ExperimentalUuidApi::class) // Until Kotlin 2.4.
     override fun newCredentials() = "p2p:${Uuid.random().toHexString()}"
 }

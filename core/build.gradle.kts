@@ -1,9 +1,14 @@
+import com.vanniktech.maven.publish.JavadocJar
+import com.vanniktech.maven.publish.KotlinMultiplatform
+import com.vanniktech.maven.publish.SourcesJar
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
+import org.jetbrains.kotlin.gradle.dsl.KotlinVersion
 import org.jetbrains.kotlin.gradle.plugin.mpp.KotlinNativeTarget
 
 plugins {
     alias(libs.plugins.detekt)
     alias(libs.plugins.dokka)
+    alias(libs.plugins.maven.publish)
     alias(libs.plugins.kotlin.multiplatform)
     alias(libs.plugins.android.kotlin.multiplatform.library)
     // The KMP Android library plugin registers no lint task of its own.
@@ -46,8 +51,13 @@ kotlin {
     // into an XCFramework.
     explicitApi()
 
+    // For an app with an older Kotlin (gradle/libs.versions.toml).
+    coreLibrariesVersion = libs.versions.kotlin.stdlib.get()
+
     compilerOptions {
         allWarningsAsErrors = true
+        languageVersion = KotlinVersion.fromVersion(libs.versions.kotlin.language.get())
+        apiVersion = languageVersion
         // @HiddenFromObjC and @HidesFromObjC: what Swift does not see.
         optIn.add("kotlin.experimental.ExperimentalObjCRefinement")
         // Kotlin calls them a beta: the parts of the engine that each platform has its own of.
@@ -162,3 +172,19 @@ tasks.withType<Test>().configureEach {
 
 // Without type resolution, it would analyse the same code a second time.
 tasks.named("detekt") { enabled = false }
+
+mavenPublishing {
+    coordinates(artifactId = "p2p-media-loader-core")
+    pom {
+        name = "P2P Media Loader Core"
+        description =
+            "The core of P2P Media Loader for native players: P2P delivery of HLS and DASH streams."
+    }
+    // No javadoc: the API reference is a site.
+    configure(
+        KotlinMultiplatform(
+            javadocJar = JavadocJar.Empty(),
+            sourcesJar = SourcesJar.Sources(),
+        )
+    )
+}

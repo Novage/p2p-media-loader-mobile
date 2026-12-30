@@ -1,5 +1,9 @@
+import com.vanniktech.maven.publish.JavadocJar
+import com.vanniktech.maven.publish.KotlinMultiplatform
+import com.vanniktech.maven.publish.SourcesJar
 import java.io.ByteArrayOutputStream
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
+import org.jetbrains.kotlin.gradle.dsl.KotlinVersion
 import org.jetbrains.kotlin.gradle.plugin.mpp.KotlinNativeTarget
 import org.jetbrains.kotlin.gradle.plugin.mpp.NativeBuildType
 import org.jetbrains.kotlin.gradle.plugin.mpp.apple.XCFramework
@@ -8,6 +12,7 @@ import org.jetbrains.kotlin.gradle.targets.native.tasks.KotlinNativeSimulatorTes
 plugins {
     alias(libs.plugins.detekt)
     alias(libs.plugins.dokka)
+    alias(libs.plugins.maven.publish)
     alias(libs.plugins.kotlin.multiplatform)
     alias(libs.plugins.android.kotlin.multiplatform.library)
     // The KMP Android library plugin registers no lint task of its own.
@@ -21,8 +26,12 @@ val appleTargets = rootProject.extra["appleTargets"] as List<*>
 kotlin {
     explicitApi()
 
+    coreLibrariesVersion = libs.versions.kotlin.stdlib.get()
+
     compilerOptions {
         allWarningsAsErrors = true
+        languageVersion = KotlinVersion.fromVersion(libs.versions.kotlin.language.get())
+        apiVersion = languageVersion
         optIn.add("com.novage.p2pml.internal.InternalP2pmlApi")
         optIn.add("kotlin.experimental.ExperimentalObjCRefinement")
     }
@@ -214,4 +223,20 @@ if ("macosArm64" in appleTargets) {
                 listOf("--output-path", site.get().asFile.path)
         )
     }
+}
+
+mavenPublishing {
+    coordinates(artifactId = "p2p-media-loader-proxy")
+    pom {
+        name = "P2P Media Loader Proxy"
+        description =
+            "P2P delivery of HLS streams for a player that plays a URL, through a local server."
+    }
+    // No javadoc: the API reference is a site.
+    configure(
+        KotlinMultiplatform(
+            javadocJar = JavadocJar.Empty(),
+            sourcesJar = SourcesJar.Sources(),
+        )
+    )
 }
