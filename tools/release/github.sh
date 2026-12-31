@@ -44,8 +44,8 @@ if [ -z "$draft" ]; then
   tools/release/notes.sh |
     gh release create "$tag" --verify-tag --draft --title "$version" --notes-file -
 fi
-if [ -z "$draft" ]; then
-  echo "Trial B: the attempt that makes the draft fails on purpose" >&2
+if [ "$GITHUB_RUN_ATTEMPT" = 1 ]; then
+  echo "Trial B: the first attempt fails on purpose" >&2
   exit 1
 fi
 if [ "$draft" != false ]; then
