@@ -1,0 +1,9 @@
+$dokka.format:html-v1
+$dokka.linkExtension:html
+
+module:p2p-media-loader-core
+com.novage.p2pml.core
+module:p2p-media-loader-media3
+com.novage.p2pml.media3
+module:p2p-media-loader-proxy
+com.novage.p2pml.proxy
