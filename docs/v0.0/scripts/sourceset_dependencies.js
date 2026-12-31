@@ -1,1 +1,0 @@
-sourceset_dependencies = '{":core/androidMain":[":core/commonMain"],":core/commonMain":[],":media3/release":[],":proxy/androidMain":[":proxy/commonMain"],":proxy/commonMain":[]}'
