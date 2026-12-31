@@ -44,10 +44,6 @@ if [ -z "$draft" ]; then
   tools/release/notes.sh |
     gh release create "$tag" --verify-tag --draft --title "$version" --notes-file -
 fi
-if [ "$GITHUB_RUN_ATTEMPT" = 1 ]; then
-  echo "Trial B: the first attempt fails on purpose" >&2
-  exit 1
-fi
 if [ "$draft" != false ]; then
   gh release upload "$tag" --clobber "$@"
   gh release edit "$tag" --draft=false --prerelease="$prerelease" --latest="$latest"

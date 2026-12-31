@@ -53,28 +53,27 @@ jobs:
       # The jobs after it can run again for 30 days, with these files.
       retention_days: 30
 
-  # # The only job that has the token and the key. It makes the files again, from the same commit: Gradle
-  # # builds, signs and uploads in one step.
-  # maven:
-  #   needs: build
-  #   if: ${{ !inputs.build_only }}
-  #   runs-on: ubuntu-24.04
-  #   timeout-minutes: 150
-  #   permissions:
-  #     contents: write
-  #   steps:
-  #     - uses: actions/checkout@v7
-  #     - uses: ./.github/actions/setup
-  #     - run: tools/release/maven-central.sh
-  #       env:
-  #         ORG_GRADLE_PROJECT_mavenCentralUsername: ${{ secrets.MAVEN_CENTRAL_USERNAME }}
-  #         ORG_GRADLE_PROJECT_mavenCentralPassword: ${{ secrets.MAVEN_CENTRAL_PASSWORD }}
-  #         ORG_GRADLE_PROJECT_signingInMemoryKey: ${{ secrets.SIGNING_KEY }}
-  #         ORG_GRADLE_PROJECT_signingInMemoryKeyPassword: ${{ secrets.SIGNING_KEY_PASSWORD }}
+  # The only job that has the token and the key. It makes the files again, from the same commit: Gradle
+  # builds, signs and uploads in one step.
+  maven:
+    needs: build
+    if: ${{ !inputs.build_only }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 150
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/setup
+      - run: tools/release/maven-central.sh
+        env:
+          ORG_GRADLE_PROJECT_mavenCentralUsername: ${{ secrets.MAVEN_CENTRAL_USERNAME }}
+          ORG_GRADLE_PROJECT_mavenCentralPassword: ${{ secrets.MAVEN_CENTRAL_PASSWORD }}
+          ORG_GRADLE_PROJECT_signingInMemoryKey: ${{ secrets.SIGNING_KEY }}
+          ORG_GRADLE_PROJECT_signingInMemoryKeyPassword: ${{ secrets.SIGNING_KEY_PASSWORD }}
 
   github:
-    needs: build # maven
-    if: ${{ !inputs.build_only }}
+    needs: maven
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     permissions:
