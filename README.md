@@ -28,7 +28,7 @@ Add the library to `build.gradle.kts` of your app:
 
 ```kotlin
 dependencies {
-    implementation("ua.com.novage:p2p-media-loader-media3:1.0.0-beta.1")
+    implementation("ua.com.novage:p2p-media-loader-media3:0.0.0-trial.1")
 }
 ```
 
@@ -69,7 +69,7 @@ same version: the library has 1.11.1. More: [Media3](guides/media3.md).
 
 In Xcode, select File > Add Package Dependencies, and add
 `https://github.com/Novage/p2p-media-loader-native`. Under "Dependency Rule", select "Exact
-Version" and enter `1.0.0-beta.1`: Xcode does not offer a beta by itself.
+Version" and enter `0.0.0-trial.1`: Xcode does not offer a beta by itself.
 
 Add this to the `Info.plist` of your app. The first key lets the player load from the
 library inside your app. The second one is the text that the system shows before the
@@ -137,8 +137,8 @@ from: [Settings and events](guides/settings.md). When nothing comes from peers, 
 
 Each class and each setting has a description, which Android Studio and Xcode show. The API
 reference has them all:
-[for Android, in Kotlin](https://novage.github.io/p2p-media-loader-native/docs/v1.0/), and
-[for iOS, macOS and tvOS, in Swift](https://novage.github.io/p2p-media-loader-native/docs/v1.0/swift/documentation/p2pmedialoader/).
+[for Android, in Kotlin](https://novage.github.io/p2p-media-loader-native/docs/v0.0/), and
+[for iOS, macOS and tvOS, in Swift](https://novage.github.io/p2p-media-loader-native/docs/v0.0/swift/documentation/p2pmedialoader/).
 
 - [Known issues](KNOWN-ISSUES.md)
 - [Scope](specs/scope.md): what the library does and does not do

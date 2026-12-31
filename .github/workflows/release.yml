@@ -46,17 +46,17 @@ jobs:
             exit 1
           fi
 
-  build:
-    needs: check
-    uses: ./.github/workflows/build.yml
-    with:
-      # The jobs after it can run again for 30 days, with these files.
-      retention_days: 30
+  # build:
+  #   needs: check
+  #   uses: ./.github/workflows/build.yml
+  #   with:
+  #     # The jobs after it can run again for 30 days, with these files.
+  #     retention_days: 30
 
   # The only job that has the token and the key. It makes the files again, from the same commit: Gradle
   # builds, signs and uploads in one step.
   maven:
-    needs: build
+    needs: check # build
     if: ${{ !inputs.build_only }}
     runs-on: ubuntu-24.04
     timeout-minutes: 150
@@ -72,48 +72,48 @@ jobs:
           ORG_GRADLE_PROJECT_signingInMemoryKey: ${{ secrets.SIGNING_KEY }}
           ORG_GRADLE_PROJECT_signingInMemoryKeyPassword: ${{ secrets.SIGNING_KEY_PASSWORD }}
 
-  github:
-    needs: maven
-    runs-on: ubuntu-24.04
-    timeout-minutes: 15
-    permissions:
-      contents: write
-    steps:
-      - uses: actions/checkout@v7
-      - uses: actions/download-artifact@v8
-        with:
-          path: build/release
-          pattern: "*.zip"
-          merge-multiple: true
-          skip-decompress: true
-      - run: >-
-          tools/release/github.sh build/release/P2PMediaLoaderKotlin.xcframework.zip
-          build/release/libp2pml-symbols.zip
-        env:
-          GH_TOKEN: ${{ github.token }}
+  # github:
+  #   needs: maven
+  #   runs-on: ubuntu-24.04
+  #   timeout-minutes: 15
+  #   permissions:
+  #     contents: write
+  #   steps:
+  #     - uses: actions/checkout@v7
+  #     - uses: actions/download-artifact@v8
+  #       with:
+  #         path: build/release
+  #         pattern: "*.zip"
+  #         merge-multiple: true
+  #         skip-decompress: true
+  #     - run: >-
+  #         tools/release/github.sh build/release/P2PMediaLoaderKotlin.xcframework.zip
+  #         build/release/libp2pml-symbols.zip
+  #       env:
+  #         GH_TOKEN: ${{ github.token }}
 
-  docs:
-    needs: github
-    runs-on: ubuntu-24.04
-    timeout-minutes: 15
-    permissions:
-      contents: write
-    steps:
-      - uses: actions/checkout@v7
-      - uses: actions/download-artifact@v8
-        with:
-          path: build/reference
-          pattern: reference-*
-          merge-multiple: true
-          skip-decompress: true
-      - run: |
-          for file in build/reference/*.tar.gz; do tar -xzf "$file" -C build/reference; done
-          tools/release/docs.sh build/reference/p2p-media-loader-native
+  # docs:
+  #   needs: github
+  #   runs-on: ubuntu-24.04
+  #   timeout-minutes: 15
+  #   permissions:
+  #     contents: write
+  #   steps:
+  #     - uses: actions/checkout@v7
+  #     - uses: actions/download-artifact@v8
+  #       with:
+  #         path: build/reference
+  #         pattern: reference-*
+  #         merge-multiple: true
+  #         skip-decompress: true
+  #     - run: |
+  #         for file in build/reference/*.tar.gz; do tar -xzf "$file" -C build/reference; done
+  #         tools/release/docs.sh build/reference/p2p-media-loader-native
 
-  pages:
-    needs: docs
-    permissions:
-      contents: read
-      pages: write
-      id-token: write
-    uses: ./.github/workflows/pages.yml
+  # pages:
+  #   needs: docs
+  #   permissions:
+  #     contents: read
+  #     pages: write
+  #     id-token: write
+  #   uses: ./.github/workflows/pages.yml

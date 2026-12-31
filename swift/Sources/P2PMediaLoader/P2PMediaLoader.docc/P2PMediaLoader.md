@@ -33,13 +33,13 @@ final class Playback {
 
 It plays HLS on iOS, tvOS and macOS. How to install it, the settings of your app, and how to test it
 are in the
-[AVPlayer guide](https://github.com/Novage/p2p-media-loader-native/blob/v1.0.0-beta.1/guides/avplayer.md).
+[AVPlayer guide](https://github.com/Novage/p2p-media-loader-native/blob/v0.0.0-trial.1/guides/avplayer.md).
 More guides:
 
-- [Other players](https://github.com/Novage/p2p-media-loader-native/blob/v1.0.0-beta.1/guides/other-players.md)
-- [Settings and events](https://github.com/Novage/p2p-media-loader-native/blob/v1.0.0-beta.1/guides/settings.md)
-- [Playback in the background and on a TV](https://github.com/Novage/p2p-media-loader-native/blob/v1.0.0-beta.1/guides/background.md)
-- [No P2P, and other problems](https://github.com/Novage/p2p-media-loader-native/blob/v1.0.0-beta.1/guides/troubleshooting.md)
+- [Other players](https://github.com/Novage/p2p-media-loader-native/blob/v0.0.0-trial.1/guides/other-players.md)
+- [Settings and events](https://github.com/Novage/p2p-media-loader-native/blob/v0.0.0-trial.1/guides/settings.md)
+- [Playback in the background and on a TV](https://github.com/Novage/p2p-media-loader-native/blob/v0.0.0-trial.1/guides/background.md)
+- [No P2P, and other problems](https://github.com/Novage/p2p-media-loader-native/blob/v0.0.0-trial.1/guides/troubleshooting.md)
 
 ## Topics
 
