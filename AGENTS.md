@@ -81,11 +81,12 @@ its own, tested with web peers in the same swarm.
     yet (see KNOWN-ISSUES.md). Fix a finding; suppress one only where the
     code is deliberate, with the reason next to it.
   - CI (`.github/workflows/build.yml`) runs the same `./gradlew build` on
-    Linux for each push and pull request to `next`, and then builds
-    `tools/consumer-app`, an app that uses the library's Maven files. For a pull request only, it
-    also runs the tests on macOS and in the iOS simulator on a Mac, and compiles
-    the demos for both, the XCFramework and `tools/consumer-app-ios`: before a push, run these on a Mac
-    here. It does not run the device test or the `tools/node-peer` checks.
+    Linux for each push and pull request to `main`, and then builds
+    `tools/consumer-app`, an app that uses the library's Maven files. For a pull request, a release
+    and a start by hand, it also runs the tests on macOS and in the iOS simulator on a Mac, and
+    compiles the demos for both, the XCFramework and `tools/consumer-app-ios`. A push does not start
+    this part: before a push, run these on a Mac here. It does not run the device test or the
+    `tools/node-peer` checks.
   - On a Mac without Xcode, put `tools/no-xcode` in `PATH` (CONTRIBUTING.md,
     "Build"), so that the build also tests the library on macOS. Without it,
     the build is for Android only, and does not see common code that uses

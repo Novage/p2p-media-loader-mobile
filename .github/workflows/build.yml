@@ -10,9 +10,9 @@ name: Build
 
 on:
   push:
-    branches: [next]
+    branches: [main]
   pull_request:
-    branches: [next]
+    branches: [main]
   workflow_dispatch:
   workflow_call:
     inputs:
@@ -45,8 +45,8 @@ jobs:
 
       - uses: ./.github/actions/setup
         with:
-          # Writes the cache on `next` too, which is not the default branch.
-          cache-read-only: ${{ github.ref != 'refs/heads/next' }}
+          # Each branch can read the cache that `main` writes.
+          cache-read-only: ${{ github.ref != 'refs/heads/main' }}
 
       - if: runner.os == 'Linux'
         run: ./gradlew build --console=plain
