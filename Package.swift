@@ -14,6 +14,7 @@ let package = Package(
         // ./gradlew :proxy:assembleP2PMediaLoaderKotlinReleaseXCFramework makes it.
         .binaryTarget(
             name: "P2PMediaLoaderKotlin",
-            path: "proxy/build/XCFrameworks/release/P2PMediaLoaderKotlin.xcframework"),
+            url: "https://github.com/Novage/p2p-media-loader-native/releases/download/v1.0.0-beta.1/P2PMediaLoaderKotlin.xcframework.zip",
+            checksum: "fe34d1358f6cb1fdf09ac790499b22b5ba90515fa78f74e4e8b8c757339e6ba8"),
     ]
 )
