@@ -1,0 +1,280 @@
+<!doctype html>
+<html class="no-js" lang="en">
+<head>
+    <meta name="viewport" content="width=device-width, initial-scale=1" charset="UTF-8">
+    <title>Media3P2PEngine</title>
+<link href="../../../images/logo-icon.svg" rel="icon" type="image/svg"><script>var pathToRoot = "../../../";</script>
+    <script>document.documentElement.classList.replace("no-js", "js");</script>
+    <script>const storage = localStorage.getItem("dokka-dark-mode")
+      if (storage == null) {
+        const osDarkSchemePreferred = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches
+        if (osDarkSchemePreferred === true) {
+          document.getElementsByTagName("html")[0].classList.add("theme-dark")
+        }
+      } else {
+        const savedDarkMode = JSON.parse(storage)
+        if (savedDarkMode === true) {
+          document.getElementsByTagName("html")[0].classList.add("theme-dark")
+        }
+      }
+    </script>
+<script type="text/javascript" src="../../../scripts/sourceset_dependencies.js" async></script>
+<link href="../../../styles/style.css" rel="Stylesheet">
+<link href="../../../styles/main.css" rel="Stylesheet">
+<link href="../../../styles/prism.css" rel="Stylesheet">
+<link href="../../../styles/logo-styles.css" rel="Stylesheet">
+<link href="../../../ui-kit/ui-kit.min.css" rel="Stylesheet">
+<script type="text/javascript" src="../../../scripts/safe-local-storage_blocking.js"></script>
+<script type="text/javascript" src="../../../scripts/navigation-loader.js" async></script>
+<script type="text/javascript" src="../../../scripts/platform-content-handler.js" async></script>
+<script type="text/javascript" src="../../../scripts/main.js" defer></script>
+<script type="text/javascript" src="../../../scripts/prism.js" async></script>
+<script type="text/javascript" src="../../../ui-kit/ui-kit.min.js" defer></script></head>
+<body>
+<div class="root">
+    <header class="navigation theme-dark" id="navigation-wrapper" role="banner">
+<a class="library-name--link" href="../../../index.html" tabindex="1">
+                    P2P Media Loader Native
+            </a>        <button class="navigation-controls--btn navigation-controls--btn_toc ui-kit_mobile-only" id="toc-toggle" type="button">Toggle table of contents
+        </button>
+        <div class="navigation-controls--break ui-kit_mobile-only"></div>
+        <div class="library-version" id="library-version">
+        </div>
+        <div class="navigation-controls">
+        <ul class="filter-section filter-section_loading" id="filter-section" aria-label="Target filter">
+                <button class="platform-tag platform-selector jvm-like" data-active="" aria-pressed="true" data-filter=":media3/release">release</button>
+            <div class="dropdown filter-section--dropdown" data-role="dropdown" id="filter-section-dropdown">
+                <button class="button button_dropdown filter-section--dropdown-toggle" role="combobox" data-role="dropdown-toggle" aria-controls="platform-tags-listbox" aria-haspopup="listbox" aria-expanded="false" aria-label="Toggle source sets"></button>
+                <ul role="listbox" id="platform-tags-listbox" class="dropdown--list" data-role="dropdown-listbox" aria-label="Target filter">
+                    <div class="dropdown--header"><span>Target filter</span>
+                        <button class="button" data-role="dropdown-toggle" aria-label="Close target filter">
+                            <i class="ui-kit-icon ui-kit-icon_cross"></i>
+                        </button>
+                    </div>
+                        <li role="option" class="dropdown--option platform-selector-option jvm-like" tabindex="0">
+                            <label class="checkbox">
+                                <input type="checkbox" class="checkbox--input" id=":media3/release" data-filter=":media3/release">
+                                <span class="checkbox--icon"></span>
+                                release
+                            </label>
+                        </li>
+                </ul>
+                <div class="dropdown--overlay"></div>
+            </div>
+        </ul>
+            <button class="navigation-controls--btn navigation-controls--btn_theme" id="theme-toggle-button" type="button">Switch theme
+            </button>
+            <div class="navigation-controls--btn navigation-controls--btn_search" id="searchBar" role="button">Search in
+                API
+            </div>
+        </div>
+    </header>
+    <div id="container">
+        <nav id="leftColumn" class="sidebar" data-item-type="SECTION" data-item-config="{&quot;defaultSize&quot;: 280, &quot;minSize&quot;: 200, &quot;maxSize&quot;: 400}">
+            <a class="toc--skip-link" href="#main">Skip to content</a>
+            <div class="dropdown theme-dark_mobile" data-role="dropdown" id="toc-dropdown">
+                <ul role="listbox" id="toc-listbox" class="dropdown--list dropdown--list_toc-list" data-role="dropdown-listbox" aria-label="Table of contents">
+                    <div class="dropdown--header">
+                            <span>
+                                    P2P Media Loader Native
+                            </span>
+                        <button class="button" data-role="dropdown-toggle" aria-label="Close table of contents">
+                            <i class="ui-kit-icon ui-kit-icon_cross"></i>
+                        </button>
+                    </div>
+                    <div class="sidebar--inner" id="sideMenu"></div>
+                </ul>
+                <div class="dropdown--overlay"></div>
+            </div>
+        </nav>
+        <div id="resizer" class="resizer" data-item-type="BAR"></div>
+        <div id="main" data-item-type="SECTION" role="main">
+<div class="main-content" data-page-type="classlike" id="content" pageids="p2p-media-loader-media3::com.novage.p2pml.media3/Media3P2PEngine///PointingToDeclaration//1660647817">
+  <div class="breadcrumbs"><a href="../../index.html">p2p-media-loader-media3</a><span class="delimiter">/</span><a href="../index.html">com.novage.p2pml.media3</a><span class="delimiter">/</span><span class="current">Media3P2PEngine</span></div>
+  <div class="cover ">
+    <h1 class="cover"><span><span>Media3P2PEngine</span></span></h1>
+    <div class="platform-hinted " data-platform-hinted="data-platform-hinted"><div class="content sourceset-dependent-content" data-active="" data-togglable=":media3/release"><div class="symbol monospace"><span class="token keyword">class </span><a href="index.html">Media3P2PEngine</a> : <a href="https://developer.android.com/reference/kotlin/java/lang/AutoCloseable.html">AutoCloseable</a></div><p class="paragraph">Adds P2P to a Media3 ExoPlayer, for HLS and DASH:</p><div class="sample-container"><pre><code class="block lang-kotlin" theme="idea">val engine = Media3P2PEngine(Media3P2PEngineConfig(CoreConfig()))<br>val player = engine.buildPlayer(context)<br>player.setMediaItem(MediaItem.fromUri("https://example.com/master.m3u8"))<br>player.prepare()<br>player.play()<br><br>// At the end: release the player first.<br>player.release()<br>engine.close()</code></pre><span class="copy-tooltip"><div class="copy-popup-wrapper popup-to-left"><span class="copy-popup-icon"></span><span>Content copied to clipboard</span></div><span class="copy-icon"></span></span></div><p class="paragraph">An engine has one player. An app that builds the player itself uses <a href="get-parts-for-exo-player.html">getPartsForExoPlayer</a> and <a href="bind-player.html">bindPlayer</a> in place of <a href="build-player.html">buildPlayer</a>.</p><ul><li><p class="paragraph"><strong>The type of an item</strong> comes from its URL or its MIME type, as in Media3. For an HLS or a DASH URL that does not show its type, call <code class="lang-kotlin">setMimeType</code> of <code class="lang-kotlin">MediaItem.Builder</code>.</p></li><li><p class="paragraph"><strong>Other items,</strong> such as an MP4 file, play as in Media3, without P2P.</p></li><li><p class="paragraph"><strong>In a playlist,</strong> the item that plays has P2P. What Media3 loads ahead for the next item comes over HTTP. Give each item a name of its own with <a href="../../../core/com.novage.p2pml.core/-stream-config/swarm-id-function.html">CoreConfig.swarmIdFunction</a>, not with <code class="lang-kotlin">swarmId</code>.</p></li></ul></div></div>
+  </div>
+  <div class="tabbedcontent">
+    <div class="tabs-section" tabs-section="tabs-section"><button class="section-tab" data-active="" data-togglable="CONSTRUCTOR,TYPE,PROPERTY,FUNCTION">Members</button></div>
+    <div class="tabs-section-body">
+      <div data-togglable="CONSTRUCTOR">
+        <h2 class="tableheader">Constructors</h2>
+        <div class="table"><a data-name="189547156%2FConstructors%2F1660647817" anchor-label="Media3P2PEngine" id="189547156%2FConstructors%2F1660647817" data-filterable-set=":media3/release"></a>
+          <div class="table-row table-row_content" data-togglable="CONSTRUCTOR" data-filterable-current=":media3/release" data-filterable-set=":media3/release">
+            <div class="main-subrow keyValue ">
+              <div class=""><span class="inline-flex">
+                  <div><a href="-media3-p2-p-engine.html"><span><span>Media3P2PEngine</span></span></a></div>
+<span class="anchor-wrapper"><span class="anchor-icon" pointing-to="189547156%2FConstructors%2F1660647817"></span>
+                    <div class="copy-popup-wrapper "><span class="copy-popup-icon"></span><span>Link copied to clipboard</span></div>
+                  </span></span></div>
+              <div>
+                <div class="title">
+                  <div class="platform-hinted " data-platform-hinted="data-platform-hinted"><div class="content sourceset-dependent-content" data-active="" data-togglable=":media3/release"><div class="symbol monospace"><div class="block"><div class="block"><span class="token annotation builtin">@</span><a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin.jvm/-jvm-overloads/index.html"><span class="token annotation builtin">JvmOverloads</span></a></div></div><span class="token keyword">constructor</span><span class="token punctuation">(</span><span class="parameters "><span class="parameter ">config<span class="token operator">: </span><a href="../-media3-p2-p-engine-config/index.html">Media3P2PEngineConfig</a><span class="token operator"> = </span>Media3P2PEngineConfig()</span></span><span class="token punctuation">)</span></div><div class="brief "><p class="paragraph">Makes an engine with the settings of <a href="-media3-p2-p-engine.html">config</a>.</p></div></div></div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div data-togglable="FUNCTION">
+        <h2 class="tableheader">Functions</h2>
+        <div class="table"><a data-name="1633139289%2FFunctions%2F1660647817" anchor-label="addEventListener" id="1633139289%2FFunctions%2F1660647817" data-filterable-set=":media3/release"></a>
+          <div class="table-row table-row_content" data-filterable-current=":media3/release" data-filterable-set=":media3/release">
+            <div class="main-subrow keyValue ">
+              <div class=""><span class="inline-flex">
+                  <div><a href="add-event-listener.html"><span>add</span><wbr><span>Event</span><wbr><span><span>Listener</span></span></a></div>
+<span class="anchor-wrapper"><span class="anchor-icon" pointing-to="1633139289%2FFunctions%2F1660647817"></span>
+                    <div class="copy-popup-wrapper "><span class="copy-popup-icon"></span><span>Link copied to clipboard</span></div>
+                  </span></span></div>
+              <div>
+                <div class="title">
+                  <div class="platform-hinted " data-platform-hinted="data-platform-hinted"><div class="content sourceset-dependent-content" data-active="" data-togglable=":media3/release"><div class="symbol monospace"><span class="token keyword">fun </span><span class="token operator">&lt;</span><a href="add-event-listener.html">T</a><span class="token operator">&gt; </span><a href="add-event-listener.html"><span class="token function">addEventListener</span></a><span class="token punctuation">(</span><span class="parameters "><span class="parameter ">event<span class="token operator">: </span><a href="../../../core/com.novage.p2pml.core/-core-event/index.html">CoreEvent</a><span class="token operator">&lt;</span><a href="add-event-listener.html">T</a><span class="token operator">&gt;</span><span class="token punctuation">, </span></span><span class="parameter ">listener<span class="token operator">: </span><a href="../../../core/com.novage.p2pml.core/-core-event-listener/index.html">CoreEventListener</a><span class="token operator">&lt;</span><a href="add-event-listener.html">T</a><span class="token operator">&gt;</span></span></span><span class="token punctuation">)</span></div><div class="brief "><p class="paragraph">Calls <a href="add-event-listener.html">listener</a> for each <a href="add-event-listener.html">event</a>, until <a href="remove-event-listener.html">removeEventListener</a> or <a href="close.html">close</a>. See <a href="../../../core/com.novage.p2pml.core/-core-event-listener/on-event.html">CoreEventListener.onEvent</a> for the thread.</p></div></div></div>
+                </div>
+              </div>
+            </div>
+          </div>
+<a data-name="1681151145%2FFunctions%2F1660647817" anchor-label="applyDynamicConfig" id="1681151145%2FFunctions%2F1660647817" data-filterable-set=":media3/release"></a>
+          <div class="table-row table-row_content" data-filterable-current=":media3/release" data-filterable-set=":media3/release">
+            <div class="main-subrow keyValue ">
+              <div class=""><span class="inline-flex">
+                  <div><a href="apply-dynamic-config.html"><span>apply</span><wbr><span>Dynamic</span><wbr><span><span>Config</span></span></a></div>
+<span class="anchor-wrapper"><span class="anchor-icon" pointing-to="1681151145%2FFunctions%2F1660647817"></span>
+                    <div class="copy-popup-wrapper "><span class="copy-popup-icon"></span><span>Link copied to clipboard</span></div>
+                  </span></span></div>
+              <div>
+                <div class="title">
+                  <div class="platform-hinted " data-platform-hinted="data-platform-hinted"><div class="content sourceset-dependent-content" data-active="" data-togglable=":media3/release"><div class="symbol monospace"><span class="token keyword">fun </span><a href="apply-dynamic-config.html"><span class="token function">applyDynamicConfig</span></a><span class="token punctuation">(</span><span class="parameters "><span class="parameter ">config<span class="token operator">: </span><a href="../-dynamic-media3-p2-p-engine-config/index.html">DynamicMedia3P2PEngineConfig</a></span></span><span class="token punctuation">)</span></div><div class="brief "><p class="paragraph">Changes settings during the playback, such as no upload on a mobile network:</p></div></div></div>
+                </div>
+              </div>
+            </div>
+          </div>
+<a data-name="1290547303%2FFunctions%2F1660647817" anchor-label="bindPlayer" id="1290547303%2FFunctions%2F1660647817" data-filterable-set=":media3/release"></a>
+          <div class="table-row table-row_content" data-filterable-current=":media3/release" data-filterable-set=":media3/release">
+            <div class="main-subrow keyValue ">
+              <div class=""><span class="inline-flex">
+                  <div><a href="bind-player.html"><span>bind</span><wbr><span><span>Player</span></span></a></div>
+<span class="anchor-wrapper"><span class="anchor-icon" pointing-to="1290547303%2FFunctions%2F1660647817"></span>
+                    <div class="copy-popup-wrapper "><span class="copy-popup-icon"></span><span>Link copied to clipboard</span></div>
+                  </span></span></div>
+              <div>
+                <div class="title">
+                  <div class="platform-hinted " data-platform-hinted="data-platform-hinted"><div class="content sourceset-dependent-content" data-active="" data-togglable=":media3/release"><div class="symbol monospace"><span class="token keyword">fun </span><a href="bind-player.html"><span class="token function">bindPlayer</span></a><span class="token punctuation">(</span><span class="parameters "><span class="parameter ">player<span class="token operator">: </span><a href="https://developer.android.com/reference/kotlin/androidx/media3/exoplayer/ExoPlayer.html">ExoPlayer</a></span></span><span class="token punctuation">)</span></div><div class="brief "><p class="paragraph">Connects the engine to <a href="bind-player.html">player</a>, which the app built with the parts of <a href="get-parts-for-exo-player.html">getPartsForExoPlayer</a>. Without this call, there is no P2P. <a href="build-player.html">buildPlayer</a> describes what the engine then does.</p></div></div></div>
+                </div>
+              </div>
+            </div>
+          </div>
+<a data-name="-894500358%2FFunctions%2F1660647817" anchor-label="buildPlayer" id="-894500358%2FFunctions%2F1660647817" data-filterable-set=":media3/release"></a>
+          <div class="table-row table-row_content" data-filterable-current=":media3/release" data-filterable-set=":media3/release">
+            <div class="main-subrow keyValue ">
+              <div class=""><span class="inline-flex">
+                  <div><a href="build-player.html"><span>build</span><wbr><span><span>Player</span></span></a></div>
+<span class="anchor-wrapper"><span class="anchor-icon" pointing-to="-894500358%2FFunctions%2F1660647817"></span>
+                    <div class="copy-popup-wrapper "><span class="copy-popup-icon"></span><span>Link copied to clipboard</span></div>
+                  </span></span></div>
+              <div>
+                <div class="title">
+                  <div class="platform-hinted " data-platform-hinted="data-platform-hinted"><div class="content sourceset-dependent-content" data-active="" data-togglable=":media3/release"><div class="symbol monospace"><div class="block"><div class="block"><span class="token annotation builtin">@</span><a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin.jvm/-jvm-overloads/index.html"><span class="token annotation builtin">JvmOverloads</span></a></div></div><span class="token keyword">fun </span><a href="build-player.html"><span class="token function">buildPlayer</span></a><span class="token punctuation">(</span><span class="parameters "><span class="parameter ">context<span class="token operator">: </span><a href="https://developer.android.com/reference/kotlin/android/content/Context.html">Context</a><span class="token punctuation">, </span></span><span class="parameter ">builder<span class="token operator">: </span><a href="https://developer.android.com/reference/kotlin/androidx/media3/exoplayer/ExoPlayer.Builder.html">ExoPlayer.Builder</a><span class="token operator"> = </span>ExoPlayer.Builder(context)<span class="token punctuation">, </span></span><span class="parameter ">upstream<span class="token operator">: </span><a href="https://developer.android.com/reference/kotlin/androidx/media3/datasource/DataSource.Factory.html">DataSource.Factory</a><span class="token operator"> = </span>DefaultDataSource.Factory(context)</span></span><span class="token punctuation">)</span><span class="token operator">: </span><a href="https://developer.android.com/reference/kotlin/androidx/media3/exoplayer/ExoPlayer.html">ExoPlayer</a></div><div class="brief "><p class="paragraph">Builds a player with P2P.</p></div></div></div>
+                </div>
+              </div>
+            </div>
+          </div>
+<a data-name="1802763995%2FFunctions%2F1660647817" anchor-label="close" id="1802763995%2FFunctions%2F1660647817" data-filterable-set=":media3/release"></a>
+          <div class="table-row table-row_content" data-filterable-current=":media3/release" data-filterable-set=":media3/release">
+            <div class="main-subrow keyValue ">
+              <div class=""><span class="inline-flex">
+                  <div><a href="close.html"><span><span>close</span></span></a></div>
+<span class="anchor-wrapper"><span class="anchor-icon" pointing-to="1802763995%2FFunctions%2F1660647817"></span>
+                    <div class="copy-popup-wrapper "><span class="copy-popup-icon"></span><span>Link copied to clipboard</span></div>
+                  </span></span></div>
+              <div>
+                <div class="title">
+                  <div class="platform-hinted " data-platform-hinted="data-platform-hinted"><div class="content sourceset-dependent-content" data-active="" data-togglable=":media3/release"><div class="symbol monospace"><span class="token keyword">open </span><span class="token keyword">override </span><span class="token keyword">fun </span><a href="close.html"><span class="token function">close</span></a><span class="token punctuation">(</span><span class="token punctuation">)</span></div><div class="brief "><p class="paragraph">Ends the engine for good, and frees its threads and memory. Release the player first. A player that still plays goes on without P2P.</p></div></div></div>
+                </div>
+              </div>
+            </div>
+          </div>
+<a data-name="-1944390247%2FFunctions%2F1660647817" anchor-label="destroy" id="-1944390247%2FFunctions%2F1660647817" data-filterable-set=":media3/release"></a>
+          <div class="table-row table-row_content" data-filterable-current=":media3/release" data-filterable-set=":media3/release">
+            <div class="main-subrow keyValue ">
+              <div class=""><span class="inline-flex">
+                  <div><a href="destroy.html"><span><span>destroy</span></span></a></div>
+<span class="anchor-wrapper"><span class="anchor-icon" pointing-to="-1944390247%2FFunctions%2F1660647817"></span>
+                    <div class="copy-popup-wrapper "><span class="copy-popup-icon"></span><span>Link copied to clipboard</span></div>
+                  </span></span></div>
+              <div>
+                <div class="title">
+                  <div class="platform-hinted " data-platform-hinted="data-platform-hinted"><div class="content sourceset-dependent-content" data-active="" data-togglable=":media3/release"><div class="symbol monospace"><span class="token keyword">fun </span><a href="destroy.html"><span class="token function">destroy</span></a><span class="token punctuation">(</span><span class="token punctuation">)</span></div><div class="brief "><p class="paragraph">Leaves the peers of the present content and drops its segments. An app does not need this call: the engine does it when the player stops, when it is released and when it goes to another item.</p></div></div></div>
+                </div>
+              </div>
+            </div>
+          </div>
+<a data-name="2103837595%2FFunctions%2F1660647817" anchor-label="getConfig" id="2103837595%2FFunctions%2F1660647817" data-filterable-set=":media3/release"></a>
+          <div class="table-row table-row_content" data-filterable-current=":media3/release" data-filterable-set=":media3/release">
+            <div class="main-subrow keyValue ">
+              <div class=""><span class="inline-flex">
+                  <div><a href="get-config.html"><span>get</span><wbr><span><span>Config</span></span></a></div>
+<span class="anchor-wrapper"><span class="anchor-icon" pointing-to="2103837595%2FFunctions%2F1660647817"></span>
+                    <div class="copy-popup-wrapper "><span class="copy-popup-icon"></span><span>Link copied to clipboard</span></div>
+                  </span></span></div>
+              <div>
+                <div class="title">
+                  <div class="platform-hinted " data-platform-hinted="data-platform-hinted"><div class="content sourceset-dependent-content" data-active="" data-togglable=":media3/release"><div class="symbol monospace"><span class="token keyword">fun </span><a href="get-config.html"><span class="token function">getConfig</span></a><span class="token punctuation">(</span><span class="token punctuation">)</span><span class="token operator">: </span><a href="../-media3-p2-p-engine-config/index.html">Media3P2PEngineConfig</a></div><div class="brief "><p class="paragraph">Gives the settings in use, with the defaults: see <a href="../../../core/com.novage.p2pml.core/-core/get-config.html">Core.getConfig</a>. It waits for the engine, so do not call it on the main thread.</p></div></div></div>
+                </div>
+              </div>
+            </div>
+          </div>
+<a data-name="1531573163%2FFunctions%2F1660647817" anchor-label="getPartsForExoPlayer" id="1531573163%2FFunctions%2F1660647817" data-filterable-set=":media3/release"></a>
+          <div class="table-row table-row_content" data-filterable-current=":media3/release" data-filterable-set=":media3/release">
+            <div class="main-subrow keyValue ">
+              <div class=""><span class="inline-flex">
+                  <div><a href="get-parts-for-exo-player.html"><span>get</span><wbr><span>Parts</span><wbr><span>For</span><wbr><span>Exo</span><wbr><span><span>Player</span></span></a></div>
+<span class="anchor-wrapper"><span class="anchor-icon" pointing-to="1531573163%2FFunctions%2F1660647817"></span>
+                    <div class="copy-popup-wrapper "><span class="copy-popup-icon"></span><span>Link copied to clipboard</span></div>
+                  </span></span></div>
+              <div>
+                <div class="title">
+                  <div class="platform-hinted " data-platform-hinted="data-platform-hinted"><div class="content sourceset-dependent-content" data-active="" data-togglable=":media3/release"><div class="symbol monospace"><div class="block"><div class="block"><span class="token annotation builtin">@</span><a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin.jvm/-jvm-overloads/index.html"><span class="token annotation builtin">JvmOverloads</span></a></div></div><span class="token keyword">fun </span><a href="get-parts-for-exo-player.html"><span class="token function">getPartsForExoPlayer</span></a><span class="token punctuation">(</span><span class="parameters "><span class="parameter ">context<span class="token operator">: </span><a href="https://developer.android.com/reference/kotlin/android/content/Context.html">Context</a><span class="token punctuation">, </span></span><span class="parameter ">upstream<span class="token operator">: </span><a href="https://developer.android.com/reference/kotlin/androidx/media3/datasource/DataSource.Factory.html">DataSource.Factory</a><span class="token operator"> = </span>DefaultDataSource.Factory(context)<span class="token punctuation">, </span></span><span class="parameter ">loadControl<span class="token operator">: </span><a href="https://developer.android.com/reference/kotlin/androidx/media3/exoplayer/LoadControl.html">LoadControl</a><span class="token operator"> = </span>DefaultLoadControl()<span class="token punctuation">, </span></span><span class="parameter ">bandwidthMeter<span class="token operator">: </span><a href="https://developer.android.com/reference/kotlin/androidx/media3/exoplayer/upstream/BandwidthMeter.html">BandwidthMeter</a><span class="token operator"> = </span>DefaultBandwidthMeter.getSingletonInstance(context)</span></span><span class="token punctuation">)</span><span class="token operator">: </span><a href="../-exo-player-parts/index.html">ExoPlayerParts</a></div><div class="brief "><p class="paragraph">Gives the parts for a player that the app builds itself: with a load control, a bandwidth meter or settings of the media sources of its own, or with code such as Media3's <code class="lang-kotlin">DefaultPreloadManager</code>. Set all parts on the player, and then call <a href="bind-player.html">bindPlayer</a>.</p></div></div></div>
+                </div>
+              </div>
+            </div>
+          </div>
+<a data-name="-934044118%2FFunctions%2F1660647817" anchor-label="removeEventListener" id="-934044118%2FFunctions%2F1660647817" data-filterable-set=":media3/release"></a>
+          <div class="table-row table-row_content" data-filterable-current=":media3/release" data-filterable-set=":media3/release">
+            <div class="main-subrow keyValue ">
+              <div class=""><span class="inline-flex">
+                  <div><a href="remove-event-listener.html"><span>remove</span><wbr><span>Event</span><wbr><span><span>Listener</span></span></a></div>
+<span class="anchor-wrapper"><span class="anchor-icon" pointing-to="-934044118%2FFunctions%2F1660647817"></span>
+                    <div class="copy-popup-wrapper "><span class="copy-popup-icon"></span><span>Link copied to clipboard</span></div>
+                  </span></span></div>
+              <div>
+                <div class="title">
+                  <div class="platform-hinted " data-platform-hinted="data-platform-hinted"><div class="content sourceset-dependent-content" data-active="" data-togglable=":media3/release"><div class="symbol monospace"><span class="token keyword">fun </span><span class="token operator">&lt;</span><a href="remove-event-listener.html">T</a><span class="token operator">&gt; </span><a href="remove-event-listener.html"><span class="token function">removeEventListener</span></a><span class="token punctuation">(</span><span class="parameters "><span class="parameter ">event<span class="token operator">: </span><a href="../../../core/com.novage.p2pml.core/-core-event/index.html">CoreEvent</a><span class="token operator">&lt;</span><a href="remove-event-listener.html">T</a><span class="token operator">&gt;</span><span class="token punctuation">, </span></span><span class="parameter ">listener<span class="token operator">: </span><a href="../../../core/com.novage.p2pml.core/-core-event-listener/index.html">CoreEventListener</a><span class="token operator">&lt;</span><a href="remove-event-listener.html">T</a><span class="token operator">&gt;</span></span></span><span class="token punctuation">)</span></div><div class="brief "><p class="paragraph">Stops <a href="remove-event-listener.html">listener</a> for <a href="remove-event-listener.html">event</a>. It can still get an event that is on its way.</p></div></div></div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+    <div class="footer">
+        <div class="footer--container">
+            <a href="#content" id="go-to-top-link" class="footer--button footer--button_go-to-top"></a>
+            <div class="footer--content">
+                <div>
+                    <span>Generated by </span>
+                    <a class="footer--link footer--link_external" href="https://github.com/Kotlin/dokka">
+                        Dokka
+                    </a>
+                    <div>© 2026 Copyright</div>
+                </div>
+            </div>
+        </div>
+    </div>
+        </div>
+    </div>
+</div>
+</body>
+</html>

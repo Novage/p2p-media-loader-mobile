@@ -1,0 +1,366 @@
+<!doctype html>
+<html class="no-js" lang="en">
+<head>
+    <meta name="viewport" content="width=device-width, initial-scale=1" charset="UTF-8">
+    <title>CoreEvent</title>
+<link href="../../../images/logo-icon.svg" rel="icon" type="image/svg"><script>var pathToRoot = "../../../";</script>
+    <script>document.documentElement.classList.replace("no-js", "js");</script>
+    <script>const storage = localStorage.getItem("dokka-dark-mode")
+      if (storage == null) {
+        const osDarkSchemePreferred = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches
+        if (osDarkSchemePreferred === true) {
+          document.getElementsByTagName("html")[0].classList.add("theme-dark")
+        }
+      } else {
+        const savedDarkMode = JSON.parse(storage)
+        if (savedDarkMode === true) {
+          document.getElementsByTagName("html")[0].classList.add("theme-dark")
+        }
+      }
+    </script>
+<script type="text/javascript" src="../../../scripts/sourceset_dependencies.js" async></script>
+<link href="../../../styles/style.css" rel="Stylesheet">
+<link href="../../../styles/main.css" rel="Stylesheet">
+<link href="../../../styles/prism.css" rel="Stylesheet">
+<link href="../../../styles/logo-styles.css" rel="Stylesheet">
+<link href="../../../ui-kit/ui-kit.min.css" rel="Stylesheet">
+<script type="text/javascript" src="../../../scripts/safe-local-storage_blocking.js"></script>
+<script type="text/javascript" src="../../../scripts/navigation-loader.js" async></script>
+<script type="text/javascript" src="../../../scripts/platform-content-handler.js" async></script>
+<script type="text/javascript" src="../../../scripts/main.js" defer></script>
+<script type="text/javascript" src="../../../scripts/prism.js" async></script>
+<script type="text/javascript" src="../../../ui-kit/ui-kit.min.js" defer></script></head>
+<body>
+<div class="root">
+    <header class="navigation theme-dark" id="navigation-wrapper" role="banner">
+<a class="library-name--link" href="../../../index.html" tabindex="1">
+                    P2P Media Loader Native
+            </a>        <button class="navigation-controls--btn navigation-controls--btn_toc ui-kit_mobile-only" id="toc-toggle" type="button">Toggle table of contents
+        </button>
+        <div class="navigation-controls--break ui-kit_mobile-only"></div>
+        <div class="library-version" id="library-version">
+        </div>
+        <div class="navigation-controls">
+        <ul class="filter-section filter-section_loading" id="filter-section" aria-label="Target filter">
+                <button class="platform-tag platform-selector jvm-like" data-active="" aria-pressed="true" data-filter=":core/commonMain">common</button>
+            <div class="dropdown filter-section--dropdown" data-role="dropdown" id="filter-section-dropdown">
+                <button class="button button_dropdown filter-section--dropdown-toggle" role="combobox" data-role="dropdown-toggle" aria-controls="platform-tags-listbox" aria-haspopup="listbox" aria-expanded="false" aria-label="Toggle source sets"></button>
+                <ul role="listbox" id="platform-tags-listbox" class="dropdown--list" data-role="dropdown-listbox" aria-label="Target filter">
+                    <div class="dropdown--header"><span>Target filter</span>
+                        <button class="button" data-role="dropdown-toggle" aria-label="Close target filter">
+                            <i class="ui-kit-icon ui-kit-icon_cross"></i>
+                        </button>
+                    </div>
+                        <li role="option" class="dropdown--option platform-selector-option jvm-like" tabindex="0">
+                            <label class="checkbox">
+                                <input type="checkbox" class="checkbox--input" id=":core/commonMain" data-filter=":core/commonMain">
+                                <span class="checkbox--icon"></span>
+                                common
+                            </label>
+                        </li>
+                </ul>
+                <div class="dropdown--overlay"></div>
+            </div>
+        </ul>
+            <button class="navigation-controls--btn navigation-controls--btn_theme" id="theme-toggle-button" type="button">Switch theme
+            </button>
+            <div class="navigation-controls--btn navigation-controls--btn_search" id="searchBar" role="button">Search in
+                API
+            </div>
+        </div>
+    </header>
+    <div id="container">
+        <nav id="leftColumn" class="sidebar" data-item-type="SECTION" data-item-config="{&quot;defaultSize&quot;: 280, &quot;minSize&quot;: 200, &quot;maxSize&quot;: 400}">
+            <a class="toc--skip-link" href="#main">Skip to content</a>
+            <div class="dropdown theme-dark_mobile" data-role="dropdown" id="toc-dropdown">
+                <ul role="listbox" id="toc-listbox" class="dropdown--list dropdown--list_toc-list" data-role="dropdown-listbox" aria-label="Table of contents">
+                    <div class="dropdown--header">
+                            <span>
+                                    P2P Media Loader Native
+                            </span>
+                        <button class="button" data-role="dropdown-toggle" aria-label="Close table of contents">
+                            <i class="ui-kit-icon ui-kit-icon_cross"></i>
+                        </button>
+                    </div>
+                    <div class="sidebar--inner" id="sideMenu"></div>
+                </ul>
+                <div class="dropdown--overlay"></div>
+            </div>
+        </nav>
+        <div id="resizer" class="resizer" data-item-type="BAR"></div>
+        <div id="main" data-item-type="SECTION" role="main">
+<div class="main-content" data-page-type="classlike" id="content" pageids="p2p-media-loader-core::com.novage.p2pml.core/CoreEvent///PointingToDeclaration//25486556">
+  <div class="breadcrumbs"><a href="../../index.html">p2p-media-loader-core</a><span class="delimiter">/</span><a href="../index.html">com.novage.p2pml.core</a><span class="delimiter">/</span><span class="current">CoreEvent</span></div>
+  <div class="cover ">
+    <h1 class="cover"><span>Core</span><wbr><span><span>Event</span></span></h1>
+    <div class="platform-hinted " data-platform-hinted="data-platform-hinted"><div class="content sourceset-dependent-content" data-active="" data-togglable=":core/commonMain"><div class="symbol monospace"><span class="token keyword">sealed </span><span class="token keyword">class </span><a href="index.html">CoreEvent</a><span class="token operator">&lt;</span><a href="index.html">T</a><span class="token operator">&gt;</span></div><p class="paragraph">An event of the library, for <code class="lang-kotlin">addEventListener</code> of <a href="../-core/index.html">Core</a> and of the engines of the players. Its type gives the type of the details:</p><div class="sample-container"><pre><code class="block lang-kotlin" theme="idea">engine.addEventListener(CoreEvent.OnChunkDownloaded) { chunk -&gt;<br>    if (chunk.downloadSource == DownloadSource.P2P) p2pBytes += chunk.bytesLength<br>}</code></pre><span class="copy-tooltip"><div class="copy-popup-wrapper popup-to-left"><span class="copy-popup-icon"></span><span>Content copied to clipboard</span></div><span class="copy-icon"></span></span></div><h4 class="tableheader">Inheritors</h4><div class="table"><div class="table-row table-row_content" data-filterable-current=":core/commonMain" data-filterable-set=":core/commonMain"><div class="main-subrow keyValue "><div class=""><span class="inline-flex"><div><a href="-on-stream-added/index.html">OnStreamAdded</a></div></span></div><div></div></div></div><div class="table-row table-row_content" data-filterable-current=":core/commonMain" data-filterable-set=":core/commonMain"><div class="main-subrow keyValue "><div class=""><span class="inline-flex"><div><a href="-on-stream-registration-error/index.html">OnStreamRegistrationError</a></div></span></div><div></div></div></div><div class="table-row table-row_content" data-filterable-current=":core/commonMain" data-filterable-set=":core/commonMain"><div class="main-subrow keyValue "><div class=""><span class="inline-flex"><div><a href="-on-segment-registry-miss/index.html">OnSegmentRegistryMiss</a></div></span></div><div></div></div></div><div class="table-row table-row_content" data-filterable-current=":core/commonMain" data-filterable-set=":core/commonMain"><div class="main-subrow keyValue "><div class=""><span class="inline-flex"><div><a href="-on-segment-start/index.html">OnSegmentStart</a></div></span></div><div></div></div></div><div class="table-row table-row_content" data-filterable-current=":core/commonMain" data-filterable-set=":core/commonMain"><div class="main-subrow keyValue "><div class=""><span class="inline-flex"><div><a href="-on-segment-loaded/index.html">OnSegmentLoaded</a></div></span></div><div></div></div></div><div class="table-row table-row_content" data-filterable-current=":core/commonMain" data-filterable-set=":core/commonMain"><div class="main-subrow keyValue "><div class=""><span class="inline-flex"><div><a href="-on-segment-error/index.html">OnSegmentError</a></div></span></div><div></div></div></div><div class="table-row table-row_content" data-filterable-current=":core/commonMain" data-filterable-set=":core/commonMain"><div class="main-subrow keyValue "><div class=""><span class="inline-flex"><div><a href="-on-segment-abort/index.html">OnSegmentAbort</a></div></span></div><div></div></div></div><div class="table-row table-row_content" data-filterable-current=":core/commonMain" data-filterable-set=":core/commonMain"><div class="main-subrow keyValue "><div class=""><span class="inline-flex"><div><a href="-on-peer-connect/index.html">OnPeerConnect</a></div></span></div><div></div></div></div><div class="table-row table-row_content" data-filterable-current=":core/commonMain" data-filterable-set=":core/commonMain"><div class="main-subrow keyValue "><div class=""><span class="inline-flex"><div><a href="-on-peer-connect-error/index.html">OnPeerConnectError</a></div></span></div><div></div></div></div><div class="table-row table-row_content" data-filterable-current=":core/commonMain" data-filterable-set=":core/commonMain"><div class="main-subrow keyValue "><div class=""><span class="inline-flex"><div><a href="-on-peer-close/index.html">OnPeerClose</a></div></span></div><div></div></div></div><div class="table-row table-row_content" data-filterable-current=":core/commonMain" data-filterable-set=":core/commonMain"><div class="main-subrow keyValue "><div class=""><span class="inline-flex"><div><a href="-on-peer-error/index.html">OnPeerError</a></div></span></div><div></div></div></div><div class="table-row table-row_content" data-filterable-current=":core/commonMain" data-filterable-set=":core/commonMain"><div class="main-subrow keyValue "><div class=""><span class="inline-flex"><div><a href="-on-peer-warning/index.html">OnPeerWarning</a></div></span></div><div></div></div></div><div class="table-row table-row_content" data-filterable-current=":core/commonMain" data-filterable-set=":core/commonMain"><div class="main-subrow keyValue "><div class=""><span class="inline-flex"><div><a href="-on-chunk-downloaded/index.html">OnChunkDownloaded</a></div></span></div><div></div></div></div><div class="table-row table-row_content" data-filterable-current=":core/commonMain" data-filterable-set=":core/commonMain"><div class="main-subrow keyValue "><div class=""><span class="inline-flex"><div><a href="-on-chunk-uploaded/index.html">OnChunkUploaded</a></div></span></div><div></div></div></div><div class="table-row table-row_content" data-filterable-current=":core/commonMain" data-filterable-set=":core/commonMain"><div class="main-subrow keyValue "><div class=""><span class="inline-flex"><div><a href="-on-tracker-error/index.html">OnTrackerError</a></div></span></div><div></div></div></div><div class="table-row table-row_content" data-filterable-current=":core/commonMain" data-filterable-set=":core/commonMain"><div class="main-subrow keyValue "><div class=""><span class="inline-flex"><div><a href="-on-tracker-warning/index.html">OnTrackerWarning</a></div></span></div><div></div></div></div></div></div></div>
+  </div>
+  <div class="tabbedcontent">
+    <div class="tabs-section" tabs-section="tabs-section"><button class="section-tab" data-active="" data-togglable="CONSTRUCTOR,TYPE,PROPERTY,FUNCTION">Members</button></div>
+    <div class="tabs-section-body">
+      <div data-togglable="TYPE">
+        <h2 class="tableheader">Types</h2>
+        <div class="table"><a data-name="-1940338681%2FClasslikes%2F25486556" anchor-label="OnChunkDownloaded" id="-1940338681%2FClasslikes%2F25486556" data-filterable-set=":core/commonMain"></a>
+          <div class="table-row table-row_content" data-filterable-current=":core/commonMain" data-filterable-set=":core/commonMain">
+            <div class="main-subrow keyValue ">
+              <div class=""><span class="inline-flex">
+                  <div><a href="-on-chunk-downloaded/index.html"><span>On</span><wbr><span>Chunk</span><wbr><span><span>Downloaded</span></span></a></div>
+<span class="anchor-wrapper"><span class="anchor-icon" pointing-to="-1940338681%2FClasslikes%2F25486556"></span>
+                    <div class="copy-popup-wrapper "><span class="copy-popup-icon"></span><span>Link copied to clipboard</span></div>
+                  </span></span></div>
+              <div>
+                <div class="title">
+                  <div class="platform-hinted " data-platform-hinted="data-platform-hinted"><div class="content sourceset-dependent-content" data-active="" data-togglable=":core/commonMain"><div class="symbol monospace"><span class="token keyword">data </span><span class="token keyword">object </span><a href="-on-chunk-downloaded/index.html">OnChunkDownloaded</a> : <a href="index.html">CoreEvent</a><span class="token operator">&lt;</span><a href="../-chunk-downloaded-details/index.html">ChunkDownloadedDetails</a><span class="token operator">&gt; </span></div><div class="brief "><p class="paragraph">A part of a segment arrived, from a peer or over HTTP. Add up the bytes of these events for statistics of P2P. They come often: do little work for each one.</p></div></div></div>
+                </div>
+              </div>
+            </div>
+          </div>
+<a data-name="-2143878610%2FClasslikes%2F25486556" anchor-label="OnChunkUploaded" id="-2143878610%2FClasslikes%2F25486556" data-filterable-set=":core/commonMain"></a>
+          <div class="table-row table-row_content" data-filterable-current=":core/commonMain" data-filterable-set=":core/commonMain">
+            <div class="main-subrow keyValue ">
+              <div class=""><span class="inline-flex">
+                  <div><a href="-on-chunk-uploaded/index.html"><span>On</span><wbr><span>Chunk</span><wbr><span><span>Uploaded</span></span></a></div>
+<span class="anchor-wrapper"><span class="anchor-icon" pointing-to="-2143878610%2FClasslikes%2F25486556"></span>
+                    <div class="copy-popup-wrapper "><span class="copy-popup-icon"></span><span>Link copied to clipboard</span></div>
+                  </span></span></div>
+              <div>
+                <div class="title">
+                  <div class="platform-hinted " data-platform-hinted="data-platform-hinted"><div class="content sourceset-dependent-content" data-active="" data-togglable=":core/commonMain"><div class="symbol monospace"><span class="token keyword">data </span><span class="token keyword">object </span><a href="-on-chunk-uploaded/index.html">OnChunkUploaded</a> : <a href="index.html">CoreEvent</a><span class="token operator">&lt;</span><a href="../-chunk-uploaded-details/index.html">ChunkUploadedDetails</a><span class="token operator">&gt; </span></div><div class="brief "><p class="paragraph">A part of a segment went to a peer. These events come often.</p></div></div></div>
+                </div>
+              </div>
+            </div>
+          </div>
+<a data-name="-2066220667%2FClasslikes%2F25486556" anchor-label="OnPeerClose" id="-2066220667%2FClasslikes%2F25486556" data-filterable-set=":core/commonMain"></a>
+          <div class="table-row table-row_content" data-filterable-current=":core/commonMain" data-filterable-set=":core/commonMain">
+            <div class="main-subrow keyValue ">
+              <div class=""><span class="inline-flex">
+                  <div><a href="-on-peer-close/index.html"><span>On</span><wbr><span>Peer</span><wbr><span><span>Close</span></span></a></div>
+<span class="anchor-wrapper"><span class="anchor-icon" pointing-to="-2066220667%2FClasslikes%2F25486556"></span>
+                    <div class="copy-popup-wrapper "><span class="copy-popup-icon"></span><span>Link copied to clipboard</span></div>
+                  </span></span></div>
+              <div>
+                <div class="title">
+                  <div class="platform-hinted " data-platform-hinted="data-platform-hinted"><div class="content sourceset-dependent-content" data-active="" data-togglable=":core/commonMain"><div class="symbol monospace"><span class="token keyword">data </span><span class="token keyword">object </span><a href="-on-peer-close/index.html">OnPeerClose</a> : <a href="index.html">CoreEvent</a><span class="token operator">&lt;</span><a href="../-peer-details/index.html">PeerDetails</a><span class="token operator">&gt; </span></div><div class="brief "><p class="paragraph">A connection to a peer closed, for any reason.</p></div></div></div>
+                </div>
+              </div>
+            </div>
+          </div>
+<a data-name="-263335981%2FClasslikes%2F25486556" anchor-label="OnPeerConnect" id="-263335981%2FClasslikes%2F25486556" data-filterable-set=":core/commonMain"></a>
+          <div class="table-row table-row_content" data-filterable-current=":core/commonMain" data-filterable-set=":core/commonMain">
+            <div class="main-subrow keyValue ">
+              <div class=""><span class="inline-flex">
+                  <div><a href="-on-peer-connect/index.html"><span>On</span><wbr><span>Peer</span><wbr><span><span>Connect</span></span></a></div>
+<span class="anchor-wrapper"><span class="anchor-icon" pointing-to="-263335981%2FClasslikes%2F25486556"></span>
+                    <div class="copy-popup-wrapper "><span class="copy-popup-icon"></span><span>Link copied to clipboard</span></div>
+                  </span></span></div>
+              <div>
+                <div class="title">
+                  <div class="platform-hinted " data-platform-hinted="data-platform-hinted"><div class="content sourceset-dependent-content" data-active="" data-togglable=":core/commonMain"><div class="symbol monospace"><span class="token keyword">data </span><span class="token keyword">object </span><a href="-on-peer-connect/index.html">OnPeerConnect</a> : <a href="index.html">CoreEvent</a><span class="token operator">&lt;</span><a href="../-peer-details/index.html">PeerDetails</a><span class="token operator">&gt; </span></div><div class="brief "><p class="paragraph">A connection to a peer opened.</p></div></div></div>
+                </div>
+              </div>
+            </div>
+          </div>
+<a data-name="106702055%2FClasslikes%2F25486556" anchor-label="OnPeerConnectError" id="106702055%2FClasslikes%2F25486556" data-filterable-set=":core/commonMain"></a>
+          <div class="table-row table-row_content" data-filterable-current=":core/commonMain" data-filterable-set=":core/commonMain">
+            <div class="main-subrow keyValue ">
+              <div class=""><span class="inline-flex">
+                  <div><a href="-on-peer-connect-error/index.html"><span>On</span><wbr><span>Peer</span><wbr><span>Connect</span><wbr><span><span>Error</span></span></a></div>
+<span class="anchor-wrapper"><span class="anchor-icon" pointing-to="106702055%2FClasslikes%2F25486556"></span>
+                    <div class="copy-popup-wrapper "><span class="copy-popup-icon"></span><span>Link copied to clipboard</span></div>
+                  </span></span></div>
+              <div>
+                <div class="title">
+                  <div class="platform-hinted " data-platform-hinted="data-platform-hinted"><div class="content sourceset-dependent-content" data-active="" data-togglable=":core/commonMain"><div class="symbol monospace"><span class="token keyword">data </span><span class="token keyword">object </span><a href="-on-peer-connect-error/index.html">OnPeerConnectError</a> : <a href="index.html">CoreEvent</a><span class="token operator">&lt;</span><a href="../-peer-connect-error-details/index.html">PeerConnectErrorDetails</a><span class="token operator">&gt; </span></div><div class="brief "><p class="paragraph">A connection to a peer did not open. This is usual on some networks.</p></div></div></div>
+                </div>
+              </div>
+            </div>
+          </div>
+<a data-name="-2092386443%2FClasslikes%2F25486556" anchor-label="OnPeerError" id="-2092386443%2FClasslikes%2F25486556" data-filterable-set=":core/commonMain"></a>
+          <div class="table-row table-row_content" data-filterable-current=":core/commonMain" data-filterable-set=":core/commonMain">
+            <div class="main-subrow keyValue ">
+              <div class=""><span class="inline-flex">
+                  <div><a href="-on-peer-error/index.html"><span>On</span><wbr><span>Peer</span><wbr><span><span>Error</span></span></a></div>
+<span class="anchor-wrapper"><span class="anchor-icon" pointing-to="-2092386443%2FClasslikes%2F25486556"></span>
+                    <div class="copy-popup-wrapper "><span class="copy-popup-icon"></span><span>Link copied to clipboard</span></div>
+                  </span></span></div>
+              <div>
+                <div class="title">
+                  <div class="platform-hinted " data-platform-hinted="data-platform-hinted"><div class="content sourceset-dependent-content" data-active="" data-togglable=":core/commonMain"><div class="symbol monospace"><span class="token keyword">data </span><span class="token keyword">object </span><a href="-on-peer-error/index.html">OnPeerError</a> : <a href="index.html">CoreEvent</a><span class="token operator">&lt;</span><a href="../-peer-error-details/index.html">PeerErrorDetails</a><span class="token operator">&gt; </span></div><div class="brief "><p class="paragraph">A connection to a peer failed while it was open. <a href="-on-peer-close/index.html">OnPeerClose</a> comes after it.</p></div></div></div>
+                </div>
+              </div>
+            </div>
+          </div>
+<a data-name="-1816058527%2FClasslikes%2F25486556" anchor-label="OnPeerWarning" id="-1816058527%2FClasslikes%2F25486556" data-filterable-set=":core/commonMain"></a>
+          <div class="table-row table-row_content" data-filterable-current=":core/commonMain" data-filterable-set=":core/commonMain">
+            <div class="main-subrow keyValue ">
+              <div class=""><span class="inline-flex">
+                  <div><a href="-on-peer-warning/index.html"><span>On</span><wbr><span>Peer</span><wbr><span><span>Warning</span></span></a></div>
+<span class="anchor-wrapper"><span class="anchor-icon" pointing-to="-1816058527%2FClasslikes%2F25486556"></span>
+                    <div class="copy-popup-wrapper "><span class="copy-popup-icon"></span><span>Link copied to clipboard</span></div>
+                  </span></span></div>
+              <div>
+                <div class="title">
+                  <div class="platform-hinted " data-platform-hinted="data-platform-hinted"><div class="content sourceset-dependent-content" data-active="" data-togglable=":core/commonMain"><div class="symbol monospace"><span class="token keyword">data </span><span class="token keyword">object </span><a href="-on-peer-warning/index.html">OnPeerWarning</a> : <a href="index.html">CoreEvent</a><span class="token operator">&lt;</span><a href="../-peer-warning-details/index.html">PeerWarningDetails</a><span class="token operator">&gt; </span></div><div class="brief "><p class="paragraph">A download from a peer timed out. The core keeps the peer until there are <a href="../-dynamic-stream-config/p2p-error-retries.html">DynamicStreamConfig.p2pErrorRetries</a> in a row.</p></div></div></div>
+                </div>
+              </div>
+            </div>
+          </div>
+<a data-name="-700077942%2FClasslikes%2F25486556" anchor-label="OnSegmentAbort" id="-700077942%2FClasslikes%2F25486556" data-filterable-set=":core/commonMain"></a>
+          <div class="table-row table-row_content" data-filterable-current=":core/commonMain" data-filterable-set=":core/commonMain">
+            <div class="main-subrow keyValue ">
+              <div class=""><span class="inline-flex">
+                  <div><a href="-on-segment-abort/index.html"><span>On</span><wbr><span>Segment</span><wbr><span><span>Abort</span></span></a></div>
+<span class="anchor-wrapper"><span class="anchor-icon" pointing-to="-700077942%2FClasslikes%2F25486556"></span>
+                    <div class="copy-popup-wrapper "><span class="copy-popup-icon"></span><span>Link copied to clipboard</span></div>
+                  </span></span></div>
+              <div>
+                <div class="title">
+                  <div class="platform-hinted " data-platform-hinted="data-platform-hinted"><div class="content sourceset-dependent-content" data-active="" data-togglable=":core/commonMain"><div class="symbol monospace"><span class="token keyword">data </span><span class="token keyword">object </span><a href="-on-segment-abort/index.html">OnSegmentAbort</a> : <a href="index.html">CoreEvent</a><span class="token operator">&lt;</span><a href="../-segment-abort-details/index.html">SegmentAbortDetails</a><span class="token operator">&gt; </span></div><div class="brief "><p class="paragraph">The core stopped the download of a segment before its end, such as after a seek. This is not an error.</p></div></div></div>
+                </div>
+              </div>
+            </div>
+          </div>
+<a data-name="-1866212174%2FClasslikes%2F25486556" anchor-label="OnSegmentError" id="-1866212174%2FClasslikes%2F25486556" data-filterable-set=":core/commonMain"></a>
+          <div class="table-row table-row_content" data-filterable-current=":core/commonMain" data-filterable-set=":core/commonMain">
+            <div class="main-subrow keyValue ">
+              <div class=""><span class="inline-flex">
+                  <div><a href="-on-segment-error/index.html"><span>On</span><wbr><span>Segment</span><wbr><span><span>Error</span></span></a></div>
+<span class="anchor-wrapper"><span class="anchor-icon" pointing-to="-1866212174%2FClasslikes%2F25486556"></span>
+                    <div class="copy-popup-wrapper "><span class="copy-popup-icon"></span><span>Link copied to clipboard</span></div>
+                  </span></span></div>
+              <div>
+                <div class="title">
+                  <div class="platform-hinted " data-platform-hinted="data-platform-hinted"><div class="content sourceset-dependent-content" data-active="" data-togglable=":core/commonMain"><div class="symbol monospace"><span class="token keyword">data </span><span class="token keyword">object </span><a href="-on-segment-error/index.html">OnSegmentError</a> : <a href="index.html">CoreEvent</a><span class="token operator">&lt;</span><a href="../-segment-error-details/index.html">SegmentErrorDetails</a><span class="token operator">&gt; </span></div><div class="brief "><p class="paragraph">A try to download a segment failed. The core can try again or use another source, so this is not an error of the playback.</p></div></div></div>
+                </div>
+              </div>
+            </div>
+          </div>
+<a data-name="-149538973%2FClasslikes%2F25486556" anchor-label="OnSegmentLoaded" id="-149538973%2FClasslikes%2F25486556" data-filterable-set=":core/commonMain"></a>
+          <div class="table-row table-row_content" data-filterable-current=":core/commonMain" data-filterable-set=":core/commonMain">
+            <div class="main-subrow keyValue ">
+              <div class=""><span class="inline-flex">
+                  <div><a href="-on-segment-loaded/index.html"><span>On</span><wbr><span>Segment</span><wbr><span><span>Loaded</span></span></a></div>
+<span class="anchor-wrapper"><span class="anchor-icon" pointing-to="-149538973%2FClasslikes%2F25486556"></span>
+                    <div class="copy-popup-wrapper "><span class="copy-popup-icon"></span><span>Link copied to clipboard</span></div>
+                  </span></span></div>
+              <div>
+                <div class="title">
+                  <div class="platform-hinted " data-platform-hinted="data-platform-hinted"><div class="content sourceset-dependent-content" data-active="" data-togglable=":core/commonMain"><div class="symbol monospace"><span class="token keyword">data </span><span class="token keyword">object </span><a href="-on-segment-loaded/index.html">OnSegmentLoaded</a> : <a href="index.html">CoreEvent</a><span class="token operator">&lt;</span><a href="../-segment-load-details/index.html">SegmentLoadDetails</a><span class="token operator">&gt; </span></div><div class="brief "><p class="paragraph">The core has a whole segment, from a peer or over HTTP.</p></div></div></div>
+                </div>
+              </div>
+            </div>
+          </div>
+<a data-name="753946063%2FClasslikes%2F25486556" anchor-label="OnSegmentRegistryMiss" id="753946063%2FClasslikes%2F25486556" data-filterable-set=":core/commonMain"></a>
+          <div class="table-row table-row_content" data-filterable-current=":core/commonMain" data-filterable-set=":core/commonMain">
+            <div class="main-subrow keyValue ">
+              <div class=""><span class="inline-flex">
+                  <div><a href="-on-segment-registry-miss/index.html"><span>On</span><wbr><span>Segment</span><wbr><span>Registry</span><wbr><span><span>Miss</span></span></a></div>
+<span class="anchor-wrapper"><span class="anchor-icon" pointing-to="753946063%2FClasslikes%2F25486556"></span>
+                    <div class="copy-popup-wrapper "><span class="copy-popup-icon"></span><span>Link copied to clipboard</span></div>
+                  </span></span></div>
+              <div>
+                <div class="title">
+                  <div class="platform-hinted " data-platform-hinted="data-platform-hinted"><div class="content sourceset-dependent-content" data-active="" data-togglable=":core/commonMain"><div class="symbol monospace"><span class="token keyword">data </span><span class="token keyword">object </span><a href="-on-segment-registry-miss/index.html">OnSegmentRegistryMiss</a> : <a href="index.html">CoreEvent</a><span class="token operator">&lt;</span><a href="../-segment-registry-miss-details/index.html">SegmentRegistryMissDetails</a><span class="token operator">&gt; </span></div><div class="brief "><p class="paragraph">The player requested a segment that the core does not know from the manifest. The segment loads without P2P. Many of these events mean that the stream gets less P2P than it can.</p></div></div></div>
+                </div>
+              </div>
+            </div>
+          </div>
+<a data-name="-1634114664%2FClasslikes%2F25486556" anchor-label="OnSegmentStart" id="-1634114664%2FClasslikes%2F25486556" data-filterable-set=":core/commonMain"></a>
+          <div class="table-row table-row_content" data-filterable-current=":core/commonMain" data-filterable-set=":core/commonMain">
+            <div class="main-subrow keyValue ">
+              <div class=""><span class="inline-flex">
+                  <div><a href="-on-segment-start/index.html"><span>On</span><wbr><span>Segment</span><wbr><span><span>Start</span></span></a></div>
+<span class="anchor-wrapper"><span class="anchor-icon" pointing-to="-1634114664%2FClasslikes%2F25486556"></span>
+                    <div class="copy-popup-wrapper "><span class="copy-popup-icon"></span><span>Link copied to clipboard</span></div>
+                  </span></span></div>
+              <div>
+                <div class="title">
+                  <div class="platform-hinted " data-platform-hinted="data-platform-hinted"><div class="content sourceset-dependent-content" data-active="" data-togglable=":core/commonMain"><div class="symbol monospace"><span class="token keyword">data </span><span class="token keyword">object </span><a href="-on-segment-start/index.html">OnSegmentStart</a> : <a href="index.html">CoreEvent</a><span class="token operator">&lt;</span><a href="../-segment-start-details/index.html">SegmentStartDetails</a><span class="token operator">&gt; </span></div><div class="brief "><p class="paragraph">The download of a segment started, from a peer or over HTTP.</p></div></div></div>
+                </div>
+              </div>
+            </div>
+          </div>
+<a data-name="2130696859%2FClasslikes%2F25486556" anchor-label="OnStreamAdded" id="2130696859%2FClasslikes%2F25486556" data-filterable-set=":core/commonMain"></a>
+          <div class="table-row table-row_content" data-filterable-current=":core/commonMain" data-filterable-set=":core/commonMain">
+            <div class="main-subrow keyValue ">
+              <div class=""><span class="inline-flex">
+                  <div><a href="-on-stream-added/index.html"><span>On</span><wbr><span>Stream</span><wbr><span><span>Added</span></span></a></div>
+<span class="anchor-wrapper"><span class="anchor-icon" pointing-to="2130696859%2FClasslikes%2F25486556"></span>
+                    <div class="copy-popup-wrapper "><span class="copy-popup-icon"></span><span>Link copied to clipboard</span></div>
+                  </span></span></div>
+              <div>
+                <div class="title">
+                  <div class="platform-hinted " data-platform-hinted="data-platform-hinted"><div class="content sourceset-dependent-content" data-active="" data-togglable=":core/commonMain"><div class="symbol monospace"><span class="token keyword">data </span><span class="token keyword">object </span><a href="-on-stream-added/index.html">OnStreamAdded</a> : <a href="index.html">CoreEvent</a><span class="token operator">&lt;</span><a href="../-stream-added-details/index.html">StreamAddedDetails</a><span class="token operator">&gt; </span></div><div class="brief "><p class="paragraph">The core read a new stream, such as a video quality, from a manifest. Once for each stream.</p></div></div></div>
+                </div>
+              </div>
+            </div>
+          </div>
+<a data-name="1005518508%2FClasslikes%2F25486556" anchor-label="OnStreamRegistrationError" id="1005518508%2FClasslikes%2F25486556" data-filterable-set=":core/commonMain"></a>
+          <div class="table-row table-row_content" data-filterable-current=":core/commonMain" data-filterable-set=":core/commonMain">
+            <div class="main-subrow keyValue ">
+              <div class=""><span class="inline-flex">
+                  <div><a href="-on-stream-registration-error/index.html"><span>On</span><wbr><span>Stream</span><wbr><span>Registration</span><wbr><span><span>Error</span></span></a></div>
+<span class="anchor-wrapper"><span class="anchor-icon" pointing-to="1005518508%2FClasslikes%2F25486556"></span>
+                    <div class="copy-popup-wrapper "><span class="copy-popup-icon"></span><span>Link copied to clipboard</span></div>
+                  </span></span></div>
+              <div>
+                <div class="title">
+                  <div class="platform-hinted " data-platform-hinted="data-platform-hinted"><div class="content sourceset-dependent-content" data-active="" data-togglable=":core/commonMain"><div class="symbol monospace"><span class="token keyword">data </span><span class="token keyword">object </span><a href="-on-stream-registration-error/index.html">OnStreamRegistrationError</a> : <a href="index.html">CoreEvent</a><span class="token operator">&lt;</span><a href="../-stream-registration-error-details/index.html">StreamRegistrationErrorDetails</a><span class="token operator">&gt; </span></div><div class="brief "><p class="paragraph">The core could not take a stream, because <a href="../-stream-config/stream-id-builder.html">StreamConfig.streamIdBuilder</a> or <a href="../-stream-config/swarm-id-function.html">StreamConfig.swarmIdFunction</a> failed or gave an empty text. The stream plays without P2P.</p></div></div></div>
+                </div>
+              </div>
+            </div>
+          </div>
+<a data-name="-1093009929%2FClasslikes%2F25486556" anchor-label="OnTrackerError" id="-1093009929%2FClasslikes%2F25486556" data-filterable-set=":core/commonMain"></a>
+          <div class="table-row table-row_content" data-filterable-current=":core/commonMain" data-filterable-set=":core/commonMain">
+            <div class="main-subrow keyValue ">
+              <div class=""><span class="inline-flex">
+                  <div><a href="-on-tracker-error/index.html"><span>On</span><wbr><span>Tracker</span><wbr><span><span>Error</span></span></a></div>
+<span class="anchor-wrapper"><span class="anchor-icon" pointing-to="-1093009929%2FClasslikes%2F25486556"></span>
+                    <div class="copy-popup-wrapper "><span class="copy-popup-icon"></span><span>Link copied to clipboard</span></div>
+                  </span></span></div>
+              <div>
+                <div class="title">
+                  <div class="platform-hinted " data-platform-hinted="data-platform-hinted"><div class="content sourceset-dependent-content" data-active="" data-togglable=":core/commonMain"><div class="symbol monospace"><span class="token keyword">data </span><span class="token keyword">object </span><a href="-on-tracker-error/index.html">OnTrackerError</a> : <a href="index.html">CoreEvent</a><span class="token operator">&lt;</span><a href="../-tracker-error-details/index.html">TrackerErrorDetails</a><span class="token operator">&gt; </span></div><div class="brief "><p class="paragraph">A request to a tracker failed, such as with no network. The core tries again later.</p></div></div></div>
+                </div>
+              </div>
+            </div>
+          </div>
+<a data-name="807064419%2FClasslikes%2F25486556" anchor-label="OnTrackerWarning" id="807064419%2FClasslikes%2F25486556" data-filterable-set=":core/commonMain"></a>
+          <div class="table-row table-row_content" data-filterable-current=":core/commonMain" data-filterable-set=":core/commonMain">
+            <div class="main-subrow keyValue ">
+              <div class=""><span class="inline-flex">
+                  <div><a href="-on-tracker-warning/index.html"><span>On</span><wbr><span>Tracker</span><wbr><span><span>Warning</span></span></a></div>
+<span class="anchor-wrapper"><span class="anchor-icon" pointing-to="807064419%2FClasslikes%2F25486556"></span>
+                    <div class="copy-popup-wrapper "><span class="copy-popup-icon"></span><span>Link copied to clipboard</span></div>
+                  </span></span></div>
+              <div>
+                <div class="title">
+                  <div class="platform-hinted " data-platform-hinted="data-platform-hinted"><div class="content sourceset-dependent-content" data-active="" data-togglable=":core/commonMain"><div class="symbol monospace"><span class="token keyword">data </span><span class="token keyword">object </span><a href="-on-tracker-warning/index.html">OnTrackerWarning</a> : <a href="index.html">CoreEvent</a><span class="token operator">&lt;</span><a href="../-tracker-warning-details/index.html">TrackerWarningDetails</a><span class="token operator">&gt; </span></div><div class="brief "><p class="paragraph">A tracker answered with a warning, or an offer to a peer through it failed.</p></div></div></div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+    <div class="footer">
+        <div class="footer--container">
+            <a href="#content" id="go-to-top-link" class="footer--button footer--button_go-to-top"></a>
+            <div class="footer--content">
+                <div>
+                    <span>Generated by </span>
+                    <a class="footer--link footer--link_external" href="https://github.com/Kotlin/dokka">
+                        Dokka
+                    </a>
+                    <div>© 2026 Copyright</div>
+                </div>
+            </div>
+        </div>
+    </div>
+        </div>
+    </div>
+</div>
+</body>
+</html>
