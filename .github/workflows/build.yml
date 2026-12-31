@@ -94,6 +94,8 @@ jobs:
             ./gradlew :proxy:swiftReference "-PswiftReferencePath=/$site/swift" --console=plain
             cp -R proxy/build/swiftReference "build/reference/$site/swift"
           fi
+          # Without it, the Mac's tar adds a second file for each one.
+          export COPYFILE_DISABLE=1
           tar -czf "build/reference-$RUNNER_OS.tar.gz" -C build/reference .
 
       - uses: actions/upload-artifact@v7

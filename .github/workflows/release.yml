@@ -42,7 +42,7 @@ jobs:
           if [ -n "$tag" ] && [ "$BUILD_ONLY" = true ]; then
             echo "::warning::$version is released already"
           elif [ -n "$tag" ]; then
-            echo "::error::$version is released already: change the version first"
+            echo "::error::The tag v$version exists. For a run that did not end: CONTRIBUTING.md, A release"
             exit 1
           fi
 

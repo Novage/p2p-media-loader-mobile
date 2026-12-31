@@ -165,9 +165,11 @@ fun KotlinNativeLink.addLicenses(target: String) {
                     .sorted()
             }
     val apache = rootProject.file("LICENSE")
-    // Kotlin's standard library has code of this project, which has a licence of its own.
-    val threeten = rootProject.file("config/licenses/threeten.txt")
-    inputs.files(licenses, apache, threeten).withPathSensitivity(PathSensitivity.NONE)
+    // Kotlin's runtime and standard library have code of others, which asks for a notice of its
+    // own.
+    val inKotlin = rootProject.fileTree("config/licenses")
+    inputs.files(licenses, apache).withPathSensitivity(PathSensitivity.NONE)
+    inputs.files(inKotlin).withPathSensitivity(PathSensitivity.NAME_ONLY)
     inputs.property("libraries", libraries)
     val framework = outputFile
     doLast {
@@ -182,9 +184,9 @@ fun KotlinNativeLink.addLicenses(target: String) {
                     "\n$line\nKotlin and its libraries\nhttps://github.com/JetBrains/kotlin\n" +
                     libraries.get().joinToString("\n") +
                     "\n\n${apache.readText().trim('\n')}\n" +
-                    "\n$line\nThreeTen, in Kotlin's standard library\nhttps://www.threeten.org\n\n" +
-                    threeten.readText().trim('\n') +
-                    "\n"
+                    inKotlin.files.sorted().joinToString("") {
+                        "\n$line\n${it.nameWithoutExtension}, in Kotlin\n\n${it.readText().trim('\n')}\n"
+                    }
             )
     }
 }

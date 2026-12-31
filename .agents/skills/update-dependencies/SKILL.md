@@ -98,6 +98,9 @@ These move together; check each pair before you change one:
 - **AGP and Gradle:** AGP has a minimum Gradle version.
 - **AGP and the SDK levels:** a new AGP can need a newer `compileSdk`, and a
   new `compileSdk` can need a newer AGP.
+- **Kotlin and the licences:** `config/licenses` has the notices of the code of others that Kotlin
+  puts in the Apple framework. Compare them with `licenses/third_party` of the new compiler in
+  `~/.konan`, and look for a new part in its `kotlin-native/runtime/src`.
 - **Kotlin and detekt:** detekt runs with type resolution, so it must be
   built on the same Kotlin compiler as the build (today the 2.4 compiler,
   which only detekt 2.0 alphas have; the reason is in the catalog). Update

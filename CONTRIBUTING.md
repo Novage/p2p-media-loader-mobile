@@ -322,7 +322,8 @@ remembers the commit of a tag. Correct a mistake with a new version.
 run for 30 days. For the API reference, unpack `reference-Linux.tar.gz` and `reference-macOS.tar.gz` in
 one folder, start a web server there, and open `/p2p-media-loader-native/docs/v1.2/`.
 
-**When a job fails,** read its log, and select "Re-run failed jobs". Each job continues where it
+**When a job fails,** read its log, and select "Re-run failed jobs". Do not select "Re-run all jobs": it
+builds the files again, and they no longer agree with a tag that is there already. Each job continues where it
 stopped: a library that is on Maven Central already is not uploaded again. This also helps when GitHub
 had no free Mac. When the code needs a change, the version decides:
 
@@ -339,11 +340,19 @@ files and 6 MB.
 
 ### A patch of an old version
 
-The branch of the next version can be far ahead. For `1.1.3` after `1.2.0`, make a branch from the tag:
+The branch of the next version can be far ahead. For `1.1.3` after `1.2.0`, make a branch from the tag.
+Git gets the tag only with `--tags`, because its commit is on no branch:
+
+```bash
+git fetch --tags
+```
 
 ```bash
 git switch --create 1.1.x v1.1.2
 ```
+
+On this branch, `Package.swift` has the address of the old framework. To use the folder as a local
+package, copy the `binaryTarget` of `main`.
 
 Correct the defect there, do the same steps, and select this branch when you start the run. `1.2.0`
 stays the latest version on GitHub and the first one in the API reference. Add the section of
