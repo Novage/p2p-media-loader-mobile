@@ -24,6 +24,7 @@ import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.Duration.Companion.seconds
 import kotlinx.cinterop.BetaInteropApi
 import kotlinx.cinterop.ExperimentalForeignApi
 import kotlinx.cinterop.IntVar
@@ -69,19 +70,35 @@ class LocalServerAppleTest {
         val before = limit.rlim_cur
         limit.rlim_cur = 2048u
         setrlimit(RLIMIT_NOFILE, limit.ptr)
-        val files = List(1024) { dup(0) }
-        val warnings = TestQueue<String>()
-        val server =
-            LocalServer({ _, _, _ -> true }, Dispatchers.Default, { warnings.put(it) }) { _, _ -> }
+        val files = mutableListOf<Int>()
+        // Null when the server opened: an earlier test can close its files late, and then low
+        // numbers are free.
+        fun openWithManyFiles(): Pair<LocalServer, String>? {
+            do files += dup(0) while (files.last() in 0..<1024)
+            val warnings = TestQueue<String>()
+            val server =
+                LocalServer({ _, _, _ -> true }, Dispatchers.Default, { warnings.put(it) }) { _, _
+                    ->
+                }
+            val local = runBlocking { server.localOf("http://a.example") }
+            val warning = warnings.nextOrNull(2.seconds)
+            if (warning == null) {
+                server.close()
+                return null
+            }
+            assertTrue("larger" in warning, warning)
+            return server to local
+        }
+        var opened: LocalServer? = null
         try {
-            val local =
+            val (server, local) =
                 try {
-                    runBlocking { server.localOf("http://a.example") }
-                        .also { assertTrue("larger" in warnings.next()) }
+                    assertNotNull((1..10).firstNotNullOfOrNull { openWithManyFiles() })
                 } finally {
                     // The test's own connection has the same limit.
                     files.forEach(::close)
                 }
+            opened = server
             // A few tries: many of them fill the queue of an open port, which then looks closed.
             val isClosed =
                 (1..20).any {
@@ -90,7 +107,7 @@ class LocalServerAppleTest {
                 }
             assertTrue(isClosed, "The port is still open")
         } finally {
-            server.close()
+            opened?.close()
             limit.rlim_cur = before
             setrlimit(RLIMIT_NOFILE, limit.ptr)
         }
