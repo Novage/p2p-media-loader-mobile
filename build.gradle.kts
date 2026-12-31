@@ -4,6 +4,7 @@ import com.vanniktech.maven.publish.KotlinMultiplatform
 import com.vanniktech.maven.publish.MavenPublishBaseExtension
 import com.vanniktech.maven.publish.SourcesJar
 import java.util.Properties
+import org.gradle.api.tasks.testing.logging.TestExceptionFormat
 import org.jetbrains.dokka.gradle.DokkaExtension
 
 plugins {
@@ -70,6 +71,10 @@ extra.set("appleTargets", appleTargets)
 subprojects {
     tasks.configureEach {
         if (name.contains("tvos", ignoreCase = true) && "Test" in name) enabled = false
+    }
+    // The log of a failure on GitHub has the message of the test too, not only the type.
+    tasks.withType<AbstractTestTask>().configureEach {
+        testLogging.exceptionFormat = TestExceptionFormat.FULL
     }
 }
 
