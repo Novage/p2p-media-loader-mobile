@@ -18,7 +18,7 @@ Remove the old one, and JitPack if nothing else uses it. Add the new one from Ma
 
 ```kotlin
 dependencies {
-    implementation("ua.com.novage:p2p-media-loader-media3:0.0.0-trial.2")
+    implementation("ua.com.novage:p2p-media-loader-media3:1.0.0-beta.1")
 }
 ```
 

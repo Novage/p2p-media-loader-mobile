@@ -3,10 +3,6 @@
 What changed in each version. A version with no hyphen is final; `1.0.0-beta.1` is a beta of
 `1.0.0`.
 
-## 0.0.0-trial.2
-
-A trial of the release. Do not use it.
-
 ## 1.0.0-beta.1
 
 The first version of the new library, for Android, Google TV, iOS, macOS and tvOS. It runs the core of
