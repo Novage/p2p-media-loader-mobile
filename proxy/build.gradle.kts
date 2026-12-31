@@ -213,30 +213,42 @@ if ("iosSimulatorArm64" in appleTargets) {
                 started.delete()
             }
         }
-    tasks.named<KotlinNativeSimulatorTest>("iosSimulatorArm64Test") {
+    val simulatorTest = tasks.named<KotlinNativeSimulatorTest>("iosSimulatorArm64Test")
+    val startSimulator =
+        tasks.register("startSimulator") {
+            description = "Starts the simulator of the tests, and does not wait for it."
+            // A simulator that starts slows down every other test: some ran out of time.
+            mustRunAfter(
+                "macosArm64Test",
+                "testAndroidHostTest",
+                ":core:iosSimulatorArm64Test",
+                ":core:macosArm64Test",
+                ":core:testAndroidHostTest",
+                ":native:hostNativeTest",
+                // After an error in the code, no test runs, and nothing stops the simulator.
+                "linkDebugTestIosSimulatorArm64",
+            )
+            val simulator = simulatorTest.get().device
+            doLast {
+                // One of a run that did not come to its end.
+                started.delete()
+                val running = ByteArrayOutputStream()
+                commands.exec.exec {
+                    commandLine("xcrun", "simctl", "list", "devices", "booted")
+                    standardOutput = running
+                }
+                if (simulator.get() !in running.toString()) {
+                    started.parentFile.mkdirs()
+                    started.writeText(simulator.get())
+                    commands.exec.exec { commandLine("xcrun", "simctl", "boot", simulator.get()) }
+                }
+            }
+        }
+    simulatorTest.configure {
         standalone = false
-        // A simulator that starts slows down every other test: some ran out of time.
-        mustRunAfter(
-            "macosArm64Test",
-            "testAndroidHostTest",
-            ":core:iosSimulatorArm64Test",
-            ":core:macosArm64Test",
-            ":core:testAndroidHostTest",
-            ":native:hostNativeTest",
-        )
+        dependsOn(startSimulator)
         val simulator = device
         doFirst {
-            // One of a run that did not come to its end.
-            started.delete()
-            val running = ByteArrayOutputStream()
-            commands.exec.exec {
-                commandLine("xcrun", "simctl", "list", "devices", "booted")
-                standardOutput = running
-            }
-            if (simulator.get() !in running.toString()) {
-                started.writeText(simulator.get())
-                commands.exec.exec { commandLine("xcrun", "simctl", "boot", simulator.get()) }
-            }
             commands.exec.exec { commandLine("xcrun", "simctl", "bootstatus", simulator.get()) }
         }
         // Also after a failed test.

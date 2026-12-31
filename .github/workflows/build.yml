@@ -57,6 +57,11 @@ jobs:
           ./gradlew publishAllPublicationsToBuildRepository --console=plain
           ./gradlew -p tools/consumer-app assembleRelease --console=plain
 
+      # Its first start takes minutes, and it stays busy after that: tests that measure times failed.
+      # Here, it starts while the next step compiles.
+      - if: runner.os == 'macOS'
+        run: ./gradlew :proxy:startSimulator --console=plain
+
       # compileAppleMainKotlinMetadata compiles appleMain as the code that its
       # targets share.
       - if: runner.os == 'macOS'
@@ -67,6 +72,8 @@ jobs:
       # No Gradle task compiles the Swift code of the demos.
       - if: runner.os == 'macOS'
         run: |
+          # The tests stop only a simulator that they started.
+          xcrun simctl shutdown all
           samples/macos/run.sh --build-only
           samples/ios/run.sh --build-only
 
