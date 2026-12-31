@@ -38,7 +38,7 @@ ref="refs/releases/$version"
 if [ "$now" = none ]; then
   git push --quiet --force origin "HEAD:$ref"
   # Without the configuration cache, which would keep the key on the disk.
-  ./gradlew publishToMavenCentral -PandroidOnly --no-configuration-cache --console=plain
+  ./gradlew publishAndReleaseToMavenCentral -PandroidOnly --no-configuration-cache --console=plain
   now="$(state)"
 else
   commit="$(git ls-remote origin "$ref" | cut -f 1)"
@@ -48,19 +48,18 @@ else
   fi
 fi
 
-echo "Trial A, after the upload: $now"
-# # Most often some minutes.
-# end=$((SECONDS + ${CENTRAL_TIMEOUT:-3600}))
-# while [ "$now" = moving ]; do
-#   if [ $SECONDS -ge $end ]; then
-#     echo "Still not published. Look at https://central.sonatype.com/publishing/deployments" >&2
-#     exit 1
-#   fi
-#   sleep "${CENTRAL_INTERVAL:-15}"
-#   now="$(state)"
-# done
-# if [ "$now" != published ]; then
-#   echo "Maven Central refused it: https://central.sonatype.com/publishing/deployments" >&2
-#   exit 1
-# fi
-# echo "Published"
+# Most often some minutes.
+end=$((SECONDS + ${CENTRAL_TIMEOUT:-3600}))
+while [ "$now" = moving ]; do
+  if [ $SECONDS -ge $end ]; then
+    echo "Still not published. Look at https://central.sonatype.com/publishing/deployments" >&2
+    exit 1
+  fi
+  sleep "${CENTRAL_INTERVAL:-15}"
+  now="$(state)"
+done
+if [ "$now" != published ]; then
+  echo "Maven Central refused it: https://central.sonatype.com/publishing/deployments" >&2
+  exit 1
+fi
+echo "Published"

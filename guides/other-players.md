@@ -11,7 +11,7 @@ On Android, add this module:
 
 ```kotlin
 dependencies {
-    implementation("ua.com.novage:p2p-media-loader-proxy:0.0.0-trial.1")
+    implementation("ua.com.novage:p2p-media-loader-proxy:1.0.0-beta.1")
 }
 ```
 
