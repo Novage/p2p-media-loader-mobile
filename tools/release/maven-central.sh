@@ -39,7 +39,12 @@ if [ "$now" = none ]; then
   git push --quiet --force origin "HEAD:$ref"
   # Without the configuration cache, which would keep the key on the disk.
   ./gradlew publishAndReleaseToMavenCentral -PandroidOnly --no-configuration-cache --console=plain
-  now="$(state)"
+  # A new upload is not in the list at once.
+  for _ in {1..20}; do
+    now="$(state)"
+    if [ "$now" != none ]; then break; fi
+    sleep "${CENTRAL_INTERVAL:-15}"
+  done
 else
   commit="$(git ls-remote origin "$ref" | cut -f 1)"
   if [ "$commit" != "$(git rev-parse HEAD)" ]; then
