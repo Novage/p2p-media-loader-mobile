@@ -51,7 +51,9 @@ player.replaceCurrentItem(with: AVPlayerItem(url: stream.localURL))
   drops closes itself, and the playback stops.
 - **`openStream` belongs to the main actor,** as AVPlayer does.
 - **For the next stream,** call `openStream` again and give the new local URL to the
-  player. The stream before it closes.
+  player. The stream before it closes, so call it only when the next stream starts to play.
+  The engine cannot load the next stream ahead: an item that `AVQueuePlayer` loads ahead from
+  the original URL plays without P2P.
 - **At the end,** stop the player first, and then call `engine.close()`. A closed engine
   cannot open a stream.
 - **Do not keep the local URL and do not log it.** It is another one each time, and it

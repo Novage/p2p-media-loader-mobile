@@ -98,7 +98,9 @@ player.play(stream.localURL)
 
 - Call `openStream` on the main thread. On Android, another thread with a `Looper` works
   too.
-- An engine has one open stream. The next `openStream` closes the one before it.
+- An engine has one open stream. The next `openStream` closes the one before it, so call it only
+  when the next stream starts to play. The engine cannot load the next stream ahead: what your
+  player loads ahead from the original URL comes over HTTP.
 - At the end, stop the player first, and then call `engine.close()`.
 - When P2P is not possible, `localUrl` (`localURL` in Swift) is the URL that you gave, and the
   stream plays without P2P.

@@ -48,7 +48,8 @@ val config = CoreConfig().apply {
 }
 ```
 
-For the most P2P, do not preload items. A preload loads everything over HTTP.
+For the most P2P, do not preload items. The preloaded part comes over HTTP, and P2P starts
+when the item plays. Preload only when a fast start is more important to you.
 
 ## Tokens, headers and caches
 
