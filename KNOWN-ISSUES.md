@@ -80,11 +80,6 @@ that describes the behaviour, not here.
   segment this is a few megabytes. For a film in one file, which the server
   passes on, it can be the whole film. AVPlayer does not play such a film as the
   first URL of a stream: the server is for HLS, and answers it with no range.
-- **`tools/node-peer` can end on Node 26.** On Node 26.14.0, a run on BBB live
-  ended after about 25 s with an unhandled `error` event of Node's own HTTP/2
-  client (`InformationalError: socket idle timeout`, `UND_ERR_INFO`, from
-  `undici`). Seen once; the cause in Node is not known, and Node 24 was not
-  tried. The tool is a peer for tests: the library does not use Node.
 - **The local server does not support every URL that starts with `//`.** Where
   the server does not rewrite such a URL (an initialization segment, a key,
   subtitles), the player asks for it with `http` in place of `https`, and the
