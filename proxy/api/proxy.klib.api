@@ -1,0 +1,56 @@
+// Klib ABI Dump
+// Targets: [iosArm64, iosSimulatorArm64, macosArm64, tvosArm64, tvosSimulatorArm64]
+// Rendering settings:
+// - Signature version: 2
+// - Show manifest properties: true
+// - Show declarations: true
+
+// Library unique name: <p2p-media-loader-native:proxy>
+abstract fun interface com.novage.p2pml.proxy/PlayerAdapter { // com.novage.p2pml.proxy/PlayerAdapter|null[0]
+    abstract fun playbackState(): com.novage.p2pml.core/PlaybackState // com.novage.p2pml.proxy/PlayerAdapter.playbackState|playbackState(){}[0]
+    open fun setLiveDelay(com.novage.p2pml.core/LiveDelay) // com.novage.p2pml.proxy/PlayerAdapter.setLiveDelay|setLiveDelay(com.novage.p2pml.core.LiveDelay){}[0]
+}
+
+final class com.novage.p2pml.proxy/AVPlayerAdapter : com.novage.p2pml.proxy/PlayerAdapter { // com.novage.p2pml.proxy/AVPlayerAdapter|null[0]
+    constructor <init>(platform.AVFoundation/AVPlayer) // com.novage.p2pml.proxy/AVPlayerAdapter.<init>|<init>(platform.AVFoundation.AVPlayer){}[0]
+
+    final fun playbackState(): com.novage.p2pml.core/PlaybackState // com.novage.p2pml.proxy/AVPlayerAdapter.playbackState|playbackState(){}[0]
+    final fun setLiveDelay(com.novage.p2pml.core/LiveDelay) // com.novage.p2pml.proxy/AVPlayerAdapter.setLiveDelay|setLiveDelay(com.novage.p2pml.core.LiveDelay){}[0]
+}
+
+final class com.novage.p2pml.proxy/DynamicProxyP2PEngineConfig { // com.novage.p2pml.proxy/DynamicProxyP2PEngineConfig|null[0]
+    constructor <init>(com.novage.p2pml.core/DynamicCoreConfig? = ...) // com.novage.p2pml.proxy/DynamicProxyP2PEngineConfig.<init>|<init>(com.novage.p2pml.core.DynamicCoreConfig?){}[0]
+
+    final var core // com.novage.p2pml.proxy/DynamicProxyP2PEngineConfig.core|{}core[0]
+        final fun <get-core>(): com.novage.p2pml.core/DynamicCoreConfig? // com.novage.p2pml.proxy/DynamicProxyP2PEngineConfig.core.<get-core>|<get-core>(){}[0]
+        final fun <set-core>(com.novage.p2pml.core/DynamicCoreConfig?) // com.novage.p2pml.proxy/DynamicProxyP2PEngineConfig.core.<set-core>|<set-core>(com.novage.p2pml.core.DynamicCoreConfig?){}[0]
+}
+
+final class com.novage.p2pml.proxy/ProxyP2PEngine : kotlin/AutoCloseable { // com.novage.p2pml.proxy/ProxyP2PEngine|null[0]
+    constructor <init>(com.novage.p2pml.proxy/ProxyP2PEngineConfig = ...) // com.novage.p2pml.proxy/ProxyP2PEngine.<init>|<init>(com.novage.p2pml.proxy.ProxyP2PEngineConfig){}[0]
+
+    final fun <#A1: kotlin/Any?> addEventListener(com.novage.p2pml.core/CoreEvent<#A1>, com.novage.p2pml.core/CoreEventListener<#A1>) // com.novage.p2pml.proxy/ProxyP2PEngine.addEventListener|addEventListener(com.novage.p2pml.core.CoreEvent<0:0>;com.novage.p2pml.core.CoreEventListener<0:0>){0§<kotlin.Any?>}[0]
+    final fun <#A1: kotlin/Any?> removeEventListener(com.novage.p2pml.core/CoreEvent<#A1>, com.novage.p2pml.core/CoreEventListener<#A1>) // com.novage.p2pml.proxy/ProxyP2PEngine.removeEventListener|removeEventListener(com.novage.p2pml.core.CoreEvent<0:0>;com.novage.p2pml.core.CoreEventListener<0:0>){0§<kotlin.Any?>}[0]
+    final fun applyDynamicConfig(com.novage.p2pml.proxy/DynamicProxyP2PEngineConfig) // com.novage.p2pml.proxy/ProxyP2PEngine.applyDynamicConfig|applyDynamicConfig(com.novage.p2pml.proxy.DynamicProxyP2PEngineConfig){}[0]
+    final fun close() // com.novage.p2pml.proxy/ProxyP2PEngine.close|close(){}[0]
+    final fun openStream(kotlin/String, com.novage.p2pml.proxy/PlayerAdapter): com.novage.p2pml.proxy/ProxyStream // com.novage.p2pml.proxy/ProxyP2PEngine.openStream|openStream(kotlin.String;com.novage.p2pml.proxy.PlayerAdapter){}[0]
+    final suspend fun getConfig(): com.novage.p2pml.proxy/ProxyP2PEngineConfig // com.novage.p2pml.proxy/ProxyP2PEngine.getConfig|getConfig(){}[0]
+}
+
+final class com.novage.p2pml.proxy/ProxyP2PEngineConfig { // com.novage.p2pml.proxy/ProxyP2PEngineConfig|null[0]
+    constructor <init>(com.novage.p2pml.core/CoreConfig = ...) // com.novage.p2pml.proxy/ProxyP2PEngineConfig.<init>|<init>(com.novage.p2pml.core.CoreConfig){}[0]
+
+    final var core // com.novage.p2pml.proxy/ProxyP2PEngineConfig.core|{}core[0]
+        final fun <get-core>(): com.novage.p2pml.core/CoreConfig // com.novage.p2pml.proxy/ProxyP2PEngineConfig.core.<get-core>|<get-core>(){}[0]
+        final fun <set-core>(com.novage.p2pml.core/CoreConfig) // com.novage.p2pml.proxy/ProxyP2PEngineConfig.core.<set-core>|<set-core>(com.novage.p2pml.core.CoreConfig){}[0]
+}
+
+final class com.novage.p2pml.proxy/ProxyStream : kotlin/AutoCloseable { // com.novage.p2pml.proxy/ProxyStream|null[0]
+    final val localUrl // com.novage.p2pml.proxy/ProxyStream.localUrl|{}localUrl[0]
+        final fun <get-localUrl>(): kotlin/String // com.novage.p2pml.proxy/ProxyStream.localUrl.<get-localUrl>|<get-localUrl>(){}[0]
+
+    final fun close() // com.novage.p2pml.proxy/ProxyStream.close|close(){}[0]
+}
+
+final fun (com.novage.p2pml.proxy/ProxyP2PEngine).com.novage.p2pml.proxy/addEventListener(com.novage.p2pml.core/AnyEventListener) // com.novage.p2pml.proxy/addEventListener|addEventListener@com.novage.p2pml.proxy.ProxyP2PEngine(com.novage.p2pml.core.AnyEventListener){}[0]
+final fun (com.novage.p2pml.proxy/ProxyP2PEngine).com.novage.p2pml.proxy/removeEventListener(com.novage.p2pml.core/AnyEventListener) // com.novage.p2pml.proxy/removeEventListener|removeEventListener@com.novage.p2pml.proxy.ProxyP2PEngine(com.novage.p2pml.core.AnyEventListener){}[0]

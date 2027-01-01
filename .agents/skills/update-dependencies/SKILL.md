@@ -111,6 +111,10 @@ These move together; check each pair before you change one:
   C code is built for the same ones). It can also ask `xcodebuild` for more than the stand-in in
   `tools/no-xcode` answers: run `./gradlew :core:macosArm64Test` with it, and
   put in it the version of Xcode that the new Kotlin names.
+- **Kotlin and the files in `core/api` and `proxy/api`:** a new Kotlin can write them in another way.
+  When `checkKotlinAbi` fails, run `./gradlew updateKotlinAbi`, check that only the form changed,
+  and commit them with the update. See also if the check now works in `:media3`
+  (`KNOWN-ISSUES.md`, "No check of the API of `:media3`").
 - **Kotlin and the library's users:** the catalog's `kotlin-language` and `kotlin-stdlib`, not
   `kotlin`, say which apps can use the library (specs/api.md): one minor version above the lowest
   Kotlin of an app. Leave them, unless the new compiler no longer supports that language, or

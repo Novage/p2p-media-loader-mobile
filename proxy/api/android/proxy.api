@@ -1,0 +1,41 @@
+public final class com/novage/p2pml/proxy/DynamicProxyP2PEngineConfig {
+	public fun <init> ()V
+	public fun <init> (Lcom/novage/p2pml/core/DynamicCoreConfig;)V
+	public synthetic fun <init> (Lcom/novage/p2pml/core/DynamicCoreConfig;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun getCore ()Lcom/novage/p2pml/core/DynamicCoreConfig;
+	public final fun setCore (Lcom/novage/p2pml/core/DynamicCoreConfig;)V
+}
+
+public abstract interface class com/novage/p2pml/proxy/PlayerAdapter {
+	public abstract fun playbackState ()Lcom/novage/p2pml/core/PlaybackState;
+	public fun setLiveDelay (Lcom/novage/p2pml/core/LiveDelay;)V
+}
+
+public final class com/novage/p2pml/proxy/PlayerAdapter$DefaultImpls {
+	public static fun setLiveDelay (Lcom/novage/p2pml/proxy/PlayerAdapter;Lcom/novage/p2pml/core/LiveDelay;)V
+}
+
+public final class com/novage/p2pml/proxy/ProxyP2PEngine : java/lang/AutoCloseable {
+	public fun <init> (Lcom/novage/p2pml/proxy/ProxyP2PEngineConfig;)V
+	public synthetic fun <init> (Lcom/novage/p2pml/proxy/ProxyP2PEngineConfig;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun addEventListener (Lcom/novage/p2pml/core/CoreEvent;Lcom/novage/p2pml/core/CoreEventListener;)V
+	public final fun applyDynamicConfig (Lcom/novage/p2pml/proxy/DynamicProxyP2PEngineConfig;)V
+	public fun close ()V
+	public final fun getConfig (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public final fun openStream (Ljava/lang/String;Lcom/novage/p2pml/proxy/PlayerAdapter;)Lcom/novage/p2pml/proxy/ProxyStream;
+	public final fun removeEventListener (Lcom/novage/p2pml/core/CoreEvent;Lcom/novage/p2pml/core/CoreEventListener;)V
+}
+
+public final class com/novage/p2pml/proxy/ProxyP2PEngineConfig {
+	public fun <init> ()V
+	public fun <init> (Lcom/novage/p2pml/core/CoreConfig;)V
+	public synthetic fun <init> (Lcom/novage/p2pml/core/CoreConfig;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun getCore ()Lcom/novage/p2pml/core/CoreConfig;
+	public final fun setCore (Lcom/novage/p2pml/core/CoreConfig;)V
+}
+
+public final class com/novage/p2pml/proxy/ProxyStream : java/lang/AutoCloseable {
+	public fun close ()V
+	public final fun getLocalUrl ()Ljava/lang/String;
+}
+

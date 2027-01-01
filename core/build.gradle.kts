@@ -1,5 +1,6 @@
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 import org.jetbrains.kotlin.gradle.dsl.KotlinVersion
+import org.jetbrains.kotlin.gradle.dsl.abi.ExperimentalAbiValidation
 import org.jetbrains.kotlin.gradle.plugin.mpp.KotlinNativeTarget
 
 plugins {
@@ -47,6 +48,13 @@ kotlin {
     // Public API only where it says so: the library goes to Maven Central and
     // into an XCFramework.
     explicitApi()
+
+    // `check` fails when the public API is not the one in api/ (specs/api.md, "Changes of the
+    // API").
+    @OptIn(ExperimentalAbiValidation::class)
+    abiValidation {
+        filters { exclude { annotatedWith.add("com.novage.p2pml.internal.InternalP2pmlApi") } }
+    }
 
     // For an app with an older Kotlin (gradle/libs.versions.toml).
     coreLibrariesVersion = libs.versions.kotlin.stdlib.get()

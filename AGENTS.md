@@ -97,7 +97,9 @@ its own, tested with web peers in the same swarm.
     run `./gradlew :proxy:swiftTest :proxy:swiftReference`,
     `samples/macos/run.sh --build-only` and `samples/ios/run.sh --build-only`.
   - For a change to the public API of any module: write its comment for an app developer, who
-    does not know the web library or the specs. Run `./gradlew dokkaGenerateHtml`, which fails
+    does not know the web library or the specs. Run `./gradlew updateKotlinAbi` and read the
+    change of the files in `core/api` and `proxy/api` (specs/api.md, "Changes of the API"): `check`
+    fails without it. Run `./gradlew dokkaGenerateHtml`, which fails
     on a declaration with no comment and on a wrong link. Update `README.md` and the
     [guides](guides/), and compile the examples that you change.
   - For a change to `native/` or to the engine: also

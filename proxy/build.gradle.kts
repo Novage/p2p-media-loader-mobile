@@ -2,6 +2,7 @@ import java.io.ByteArrayOutputStream
 import org.gradle.api.artifacts.component.ModuleComponentIdentifier
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 import org.jetbrains.kotlin.gradle.dsl.KotlinVersion
+import org.jetbrains.kotlin.gradle.dsl.abi.ExperimentalAbiValidation
 import org.jetbrains.kotlin.gradle.plugin.mpp.KotlinNativeTarget
 import org.jetbrains.kotlin.gradle.plugin.mpp.NativeBuildType
 import org.jetbrains.kotlin.gradle.plugin.mpp.apple.XCFramework
@@ -24,6 +25,11 @@ val appleTargets = rootProject.extra["appleTargets"] as List<*>
 // Its settings are :core's, whose comments say why.
 kotlin {
     explicitApi()
+
+    @OptIn(ExperimentalAbiValidation::class)
+    abiValidation {
+        filters { exclude { annotatedWith.add("com.novage.p2pml.internal.InternalP2pmlApi") } }
+    }
 
     coreLibrariesVersion = libs.versions.kotlin.stdlib.get()
 

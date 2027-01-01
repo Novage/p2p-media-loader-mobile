@@ -80,7 +80,9 @@ jobs:
       # The package as a release has it (tools/release/swift-package.sh), and an app with it.
       - if: runner.os == 'macOS'
         run: |
-          ./gradlew :proxy:assembleP2PMediaLoaderKotlinReleaseXCFramework --console=plain
+          # It compiles for each Apple target, which checkKotlinAbi needs too.
+          ./gradlew checkKotlinAbi :proxy:assembleP2PMediaLoaderKotlinReleaseXCFramework \
+            --console=plain
           tools/release/swift-package.sh
           tools/consumer-app-ios/build.sh
           cd build/swift-package

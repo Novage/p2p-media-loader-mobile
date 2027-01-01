@@ -345,6 +345,10 @@ that describes the behaviour, not here.
   Media3 engine asks the core with that partial range. The core does not
   know it, so it logs and counts a registry miss, though the playlists
   agree. The request loads through `upstream`, as it would anyway.
+- **No check of the API of `:media3`.** In `:core` and `:proxy`, the build fails when the
+  public API is not the one in `api/` (specs/api.md, "Changes of the API"). The check of
+  Kotlin 2.4.21 finds no classes in `:media3`, whose Kotlin is the one in the Android
+  Gradle plugin, and it has no setting for them. Look at the public API in a review.
 - **A Gradle deprecation does not fail the build.** Two plugins call
   `Configuration.setVisible`, which Gradle 9.9 deprecates and Gradle 11
   removes: detekt

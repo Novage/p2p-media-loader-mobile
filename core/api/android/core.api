@@ -1,0 +1,925 @@
+public final class com/novage/p2pml/core/ByteRange {
+	public fun <init> (JJ)V
+	public final fun component1 ()J
+	public final fun component2 ()J
+	public final fun copy (JJ)Lcom/novage/p2pml/core/ByteRange;
+	public static synthetic fun copy$default (Lcom/novage/p2pml/core/ByteRange;JJILjava/lang/Object;)Lcom/novage/p2pml/core/ByteRange;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getEnd ()J
+	public final fun getStart ()J
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/novage/p2pml/core/ChunkDownloadedDetails {
+	public fun <init> (JLcom/novage/p2pml/core/DownloadSource;Ljava/lang/String;Lcom/novage/p2pml/core/StreamType;Ljava/lang/String;)V
+	public final fun component1 ()J
+	public final fun component2 ()Lcom/novage/p2pml/core/DownloadSource;
+	public final fun component3 ()Ljava/lang/String;
+	public final fun component4 ()Lcom/novage/p2pml/core/StreamType;
+	public final fun component5 ()Ljava/lang/String;
+	public final fun copy (JLcom/novage/p2pml/core/DownloadSource;Ljava/lang/String;Lcom/novage/p2pml/core/StreamType;Ljava/lang/String;)Lcom/novage/p2pml/core/ChunkDownloadedDetails;
+	public static synthetic fun copy$default (Lcom/novage/p2pml/core/ChunkDownloadedDetails;JLcom/novage/p2pml/core/DownloadSource;Ljava/lang/String;Lcom/novage/p2pml/core/StreamType;Ljava/lang/String;ILjava/lang/Object;)Lcom/novage/p2pml/core/ChunkDownloadedDetails;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getBytesLength ()J
+	public final fun getDownloadSource ()Lcom/novage/p2pml/core/DownloadSource;
+	public final fun getInfoHash ()Ljava/lang/String;
+	public final fun getPeerId ()Ljava/lang/String;
+	public final fun getStreamType ()Lcom/novage/p2pml/core/StreamType;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/novage/p2pml/core/ChunkUploadedDetails {
+	public fun <init> (JLjava/lang/String;Lcom/novage/p2pml/core/StreamType;Ljava/lang/String;)V
+	public final fun component1 ()J
+	public final fun component2 ()Ljava/lang/String;
+	public final fun component3 ()Lcom/novage/p2pml/core/StreamType;
+	public final fun component4 ()Ljava/lang/String;
+	public final fun copy (JLjava/lang/String;Lcom/novage/p2pml/core/StreamType;Ljava/lang/String;)Lcom/novage/p2pml/core/ChunkUploadedDetails;
+	public static synthetic fun copy$default (Lcom/novage/p2pml/core/ChunkUploadedDetails;JLjava/lang/String;Lcom/novage/p2pml/core/StreamType;Ljava/lang/String;ILjava/lang/Object;)Lcom/novage/p2pml/core/ChunkUploadedDetails;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getBytesLength ()J
+	public final fun getInfoHash ()Ljava/lang/String;
+	public final fun getPeerId ()Ljava/lang/String;
+	public final fun getStreamType ()Lcom/novage/p2pml/core/StreamType;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/novage/p2pml/core/Core : java/lang/AutoCloseable {
+	public fun <init> (Lcom/novage/p2pml/core/CoreConfig;)V
+	public synthetic fun <init> (Lcom/novage/p2pml/core/CoreConfig;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun abortSegmentLoading (Ljava/lang/String;)V
+	public final fun abortSegmentLoading (Ljava/lang/String;Lcom/novage/p2pml/core/ByteRange;)V
+	public static synthetic fun abortSegmentLoading$default (Lcom/novage/p2pml/core/Core;Ljava/lang/String;Lcom/novage/p2pml/core/ByteRange;ILjava/lang/Object;)V
+	public final fun addEventListener (Lcom/novage/p2pml/core/CoreEvent;Lcom/novage/p2pml/core/CoreEventListener;)V
+	public final fun applyDynamicConfig (Lcom/novage/p2pml/core/DynamicCoreConfig;)V
+	public fun close ()V
+	public final fun destroy ()V
+	public final fun getConfig (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public final fun getStream (Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public final fun getStreams (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public final fun hasSegment (Ljava/lang/String;Lcom/novage/p2pml/core/ByteRange;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public final fun hasSegment (Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public static synthetic fun hasSegment$default (Lcom/novage/p2pml/core/Core;Ljava/lang/String;Lcom/novage/p2pml/core/ByteRange;Lkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
+	public final fun isSegmentIndex (Ljava/lang/String;Lcom/novage/p2pml/core/ByteRange;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public final fun isSegmentIndex (Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public static synthetic fun isSegmentIndex$default (Lcom/novage/p2pml/core/Core;Ljava/lang/String;Lcom/novage/p2pml/core/ByteRange;Lkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
+	public final fun isSegmentLoadable (Ljava/lang/String;Lcom/novage/p2pml/core/ByteRange;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public final fun isSegmentLoadable (Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public static synthetic fun isSegmentLoadable$default (Lcom/novage/p2pml/core/Core;Ljava/lang/String;Lcom/novage/p2pml/core/ByteRange;Lkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
+	public final fun loadSegment (Ljava/lang/String;Lcom/novage/p2pml/core/ByteRange;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public final fun loadSegment (Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public static synthetic fun loadSegment$default (Lcom/novage/p2pml/core/Core;Ljava/lang/String;Lcom/novage/p2pml/core/ByteRange;Lkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
+	public final fun processManifest (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public static synthetic fun processManifest$default (Lcom/novage/p2pml/core/Core;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Lkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
+	public final fun processSegmentIndex (Ljava/lang/String;Lcom/novage/p2pml/core/ByteRange;[BLkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public final fun removeEventListener (Lcom/novage/p2pml/core/CoreEvent;Lcom/novage/p2pml/core/CoreEventListener;)V
+	public final fun setManifestResponseUrl (Ljava/lang/String;)V
+	public final fun updatePlayback (Lcom/novage/p2pml/core/PlaybackState;)V
+}
+
+public final class com/novage/p2pml/core/CoreConfig : com/novage/p2pml/core/StreamConfig {
+	public fun <init> ()V
+	public final fun getMainStream ()Lcom/novage/p2pml/core/StreamConfig;
+	public final fun getSecondaryStream ()Lcom/novage/p2pml/core/StreamConfig;
+	public final fun getSegmentMemoryStorageLimit ()Ljava/lang/Double;
+	public final fun getTrackerClientVersionPrefix ()Ljava/lang/String;
+	public final fun setMainStream (Lcom/novage/p2pml/core/StreamConfig;)V
+	public final fun setSecondaryStream (Lcom/novage/p2pml/core/StreamConfig;)V
+	public final fun setSegmentMemoryStorageLimit (Ljava/lang/Double;)V
+	public final fun setTrackerClientVersionPrefix (Ljava/lang/String;)V
+}
+
+public abstract class com/novage/p2pml/core/CoreEvent {
+	public synthetic fun <init> (Ljava/lang/String;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/internal/DefaultConstructorMarker;)V
+}
+
+public final class com/novage/p2pml/core/CoreEvent$OnChunkDownloaded : com/novage/p2pml/core/CoreEvent {
+	public static final field INSTANCE Lcom/novage/p2pml/core/CoreEvent$OnChunkDownloaded;
+	public fun equals (Ljava/lang/Object;)Z
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/novage/p2pml/core/CoreEvent$OnChunkUploaded : com/novage/p2pml/core/CoreEvent {
+	public static final field INSTANCE Lcom/novage/p2pml/core/CoreEvent$OnChunkUploaded;
+	public fun equals (Ljava/lang/Object;)Z
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/novage/p2pml/core/CoreEvent$OnPeerClose : com/novage/p2pml/core/CoreEvent {
+	public static final field INSTANCE Lcom/novage/p2pml/core/CoreEvent$OnPeerClose;
+	public fun equals (Ljava/lang/Object;)Z
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/novage/p2pml/core/CoreEvent$OnPeerConnect : com/novage/p2pml/core/CoreEvent {
+	public static final field INSTANCE Lcom/novage/p2pml/core/CoreEvent$OnPeerConnect;
+	public fun equals (Ljava/lang/Object;)Z
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/novage/p2pml/core/CoreEvent$OnPeerConnectError : com/novage/p2pml/core/CoreEvent {
+	public static final field INSTANCE Lcom/novage/p2pml/core/CoreEvent$OnPeerConnectError;
+	public fun equals (Ljava/lang/Object;)Z
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/novage/p2pml/core/CoreEvent$OnPeerError : com/novage/p2pml/core/CoreEvent {
+	public static final field INSTANCE Lcom/novage/p2pml/core/CoreEvent$OnPeerError;
+	public fun equals (Ljava/lang/Object;)Z
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/novage/p2pml/core/CoreEvent$OnPeerWarning : com/novage/p2pml/core/CoreEvent {
+	public static final field INSTANCE Lcom/novage/p2pml/core/CoreEvent$OnPeerWarning;
+	public fun equals (Ljava/lang/Object;)Z
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/novage/p2pml/core/CoreEvent$OnSegmentAbort : com/novage/p2pml/core/CoreEvent {
+	public static final field INSTANCE Lcom/novage/p2pml/core/CoreEvent$OnSegmentAbort;
+	public fun equals (Ljava/lang/Object;)Z
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/novage/p2pml/core/CoreEvent$OnSegmentError : com/novage/p2pml/core/CoreEvent {
+	public static final field INSTANCE Lcom/novage/p2pml/core/CoreEvent$OnSegmentError;
+	public fun equals (Ljava/lang/Object;)Z
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/novage/p2pml/core/CoreEvent$OnSegmentLoaded : com/novage/p2pml/core/CoreEvent {
+	public static final field INSTANCE Lcom/novage/p2pml/core/CoreEvent$OnSegmentLoaded;
+	public fun equals (Ljava/lang/Object;)Z
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/novage/p2pml/core/CoreEvent$OnSegmentRegistryMiss : com/novage/p2pml/core/CoreEvent {
+	public static final field INSTANCE Lcom/novage/p2pml/core/CoreEvent$OnSegmentRegistryMiss;
+	public fun equals (Ljava/lang/Object;)Z
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/novage/p2pml/core/CoreEvent$OnSegmentStart : com/novage/p2pml/core/CoreEvent {
+	public static final field INSTANCE Lcom/novage/p2pml/core/CoreEvent$OnSegmentStart;
+	public fun equals (Ljava/lang/Object;)Z
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/novage/p2pml/core/CoreEvent$OnStreamAdded : com/novage/p2pml/core/CoreEvent {
+	public static final field INSTANCE Lcom/novage/p2pml/core/CoreEvent$OnStreamAdded;
+	public fun equals (Ljava/lang/Object;)Z
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/novage/p2pml/core/CoreEvent$OnStreamRegistrationError : com/novage/p2pml/core/CoreEvent {
+	public static final field INSTANCE Lcom/novage/p2pml/core/CoreEvent$OnStreamRegistrationError;
+	public fun equals (Ljava/lang/Object;)Z
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/novage/p2pml/core/CoreEvent$OnTrackerError : com/novage/p2pml/core/CoreEvent {
+	public static final field INSTANCE Lcom/novage/p2pml/core/CoreEvent$OnTrackerError;
+	public fun equals (Ljava/lang/Object;)Z
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/novage/p2pml/core/CoreEvent$OnTrackerWarning : com/novage/p2pml/core/CoreEvent {
+	public static final field INSTANCE Lcom/novage/p2pml/core/CoreEvent$OnTrackerWarning;
+	public fun equals (Ljava/lang/Object;)Z
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public abstract interface class com/novage/p2pml/core/CoreEventListener {
+	public abstract fun onEvent (Ljava/lang/Object;)V
+}
+
+public final class com/novage/p2pml/core/CoreRequestError : java/lang/Exception {
+	public fun <init> (Ljava/lang/String;Ljava/lang/String;)V
+	public final fun getType ()Ljava/lang/String;
+}
+
+public final class com/novage/p2pml/core/DashSegmentMarkers {
+	public fun <init> (D)V
+	public final fun component1 ()D
+	public final fun copy (D)Lcom/novage/p2pml/core/DashSegmentMarkers;
+	public static synthetic fun copy$default (Lcom/novage/p2pml/core/DashSegmentMarkers;DILjava/lang/Object;)Lcom/novage/p2pml/core/DashSegmentMarkers;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getPeriodStart ()D
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/novage/p2pml/core/DownloadSource : java/lang/Enum {
+	public static final field HTTP Lcom/novage/p2pml/core/DownloadSource;
+	public static final field P2P Lcom/novage/p2pml/core/DownloadSource;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public static fun valueOf (Ljava/lang/String;)Lcom/novage/p2pml/core/DownloadSource;
+	public static fun values ()[Lcom/novage/p2pml/core/DownloadSource;
+}
+
+public final class com/novage/p2pml/core/DynamicCoreConfig : com/novage/p2pml/core/DynamicStreamConfig {
+	public fun <init> ()V
+	public final fun getMainStream ()Lcom/novage/p2pml/core/DynamicStreamConfig;
+	public final fun getSecondaryStream ()Lcom/novage/p2pml/core/DynamicStreamConfig;
+	public final fun getSegmentMemoryStorageLimit ()Ljava/lang/Double;
+	public final fun getTrackerClientVersionPrefix ()Ljava/lang/String;
+	public final fun setMainStream (Lcom/novage/p2pml/core/DynamicStreamConfig;)V
+	public final fun setSecondaryStream (Lcom/novage/p2pml/core/DynamicStreamConfig;)V
+	public final fun setSegmentMemoryStorageLimit (Ljava/lang/Double;)V
+	public final fun setTrackerClientVersionPrefix (Ljava/lang/String;)V
+}
+
+public class com/novage/p2pml/core/DynamicStreamConfig {
+	public fun <init> ()V
+	public final fun getHttpDownloadInitialTimeoutMs ()Ljava/lang/Long;
+	public final fun getHttpDownloadTimeWindow ()Ljava/lang/Double;
+	public final fun getHttpErrorRetries ()Ljava/lang/Integer;
+	public final fun getHttpFirstByteTimeoutMs ()Ljava/lang/Long;
+	public final fun getHttpNotReceivingBytesTimeoutMs ()Ljava/lang/Long;
+	public final fun getHttpRequestSetup ()Lcom/novage/p2pml/core/HttpRequestSetup;
+	public final fun getP2pChurnCleanupIntervalMs ()Ljava/lang/Long;
+	public final fun getP2pChurnGracePeriodMs ()Ljava/lang/Long;
+	public final fun getP2pChurnMaxPeersMultiplier ()Ljava/lang/Double;
+	public final fun getP2pDownloadTimeWindow ()Ljava/lang/Double;
+	public final fun getP2pErrorRetries ()Ljava/lang/Integer;
+	public final fun getP2pInactiveLoaderDestroyTimeoutMs ()Ljava/lang/Long;
+	public final fun getP2pMaxPeers ()Ljava/lang/Integer;
+	public final fun getP2pNotReceivingBytesTimeoutMs ()Ljava/lang/Long;
+	public final fun getRtcConfig ()Lcom/novage/p2pml/core/RtcConfig;
+	public final fun getSimultaneousHttpDownloads ()Ljava/lang/Integer;
+	public final fun getSimultaneousP2PDownloads ()Ljava/lang/Integer;
+	public final fun getUrgentBufferThreshold ()Ljava/lang/Double;
+	public final fun getValidateP2PSegment ()Lcom/novage/p2pml/core/P2PSegmentValidator;
+	public final fun getWebRtcConnectionTimeoutMs ()Ljava/lang/Long;
+	public final fun getWebRtcIceGatheringTimeoutMs ()Ljava/lang/Long;
+	public final fun getWebRtcMaxMessageSize ()Ljava/lang/Integer;
+	public final fun getWebRtcOfferTimeoutMs ()Ljava/lang/Long;
+	public final fun getWebRtcOffersCount ()Ljava/lang/Integer;
+	public final fun isP2PDisabled ()Ljava/lang/Boolean;
+	public final fun isP2PUploadDisabled ()Ljava/lang/Boolean;
+	public final fun setHttpDownloadInitialTimeoutMs (Ljava/lang/Long;)V
+	public final fun setHttpDownloadTimeWindow (Ljava/lang/Double;)V
+	public final fun setHttpErrorRetries (Ljava/lang/Integer;)V
+	public final fun setHttpFirstByteTimeoutMs (Ljava/lang/Long;)V
+	public final fun setHttpNotReceivingBytesTimeoutMs (Ljava/lang/Long;)V
+	public final fun setHttpRequestSetup (Lcom/novage/p2pml/core/HttpRequestSetup;)V
+	public final fun setP2PDisabled (Ljava/lang/Boolean;)V
+	public final fun setP2PUploadDisabled (Ljava/lang/Boolean;)V
+	public final fun setP2pChurnCleanupIntervalMs (Ljava/lang/Long;)V
+	public final fun setP2pChurnGracePeriodMs (Ljava/lang/Long;)V
+	public final fun setP2pChurnMaxPeersMultiplier (Ljava/lang/Double;)V
+	public final fun setP2pDownloadTimeWindow (Ljava/lang/Double;)V
+	public final fun setP2pErrorRetries (Ljava/lang/Integer;)V
+	public final fun setP2pInactiveLoaderDestroyTimeoutMs (Ljava/lang/Long;)V
+	public final fun setP2pMaxPeers (Ljava/lang/Integer;)V
+	public final fun setP2pNotReceivingBytesTimeoutMs (Ljava/lang/Long;)V
+	public final fun setRtcConfig (Lcom/novage/p2pml/core/RtcConfig;)V
+	public final fun setSimultaneousHttpDownloads (Ljava/lang/Integer;)V
+	public final fun setSimultaneousP2PDownloads (Ljava/lang/Integer;)V
+	public final fun setUrgentBufferThreshold (Ljava/lang/Double;)V
+	public final fun setValidateP2PSegment (Lcom/novage/p2pml/core/P2PSegmentValidator;)V
+	public final fun setWebRtcConnectionTimeoutMs (Ljava/lang/Long;)V
+	public final fun setWebRtcIceGatheringTimeoutMs (Ljava/lang/Long;)V
+	public final fun setWebRtcMaxMessageSize (Ljava/lang/Integer;)V
+	public final fun setWebRtcOfferTimeoutMs (Ljava/lang/Long;)V
+	public final fun setWebRtcOffersCount (Ljava/lang/Integer;)V
+}
+
+public final class com/novage/p2pml/core/EventError {
+	public fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/Double;Lcom/novage/p2pml/core/EventError;)V
+	public final fun component1 ()Ljava/lang/String;
+	public final fun component2 ()Ljava/lang/String;
+	public final fun component3 ()Ljava/lang/String;
+	public final fun component4 ()Ljava/lang/Double;
+	public final fun component5 ()Lcom/novage/p2pml/core/EventError;
+	public final fun copy (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/Double;Lcom/novage/p2pml/core/EventError;)Lcom/novage/p2pml/core/EventError;
+	public static synthetic fun copy$default (Lcom/novage/p2pml/core/EventError;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/Double;Lcom/novage/p2pml/core/EventError;ILjava/lang/Object;)Lcom/novage/p2pml/core/EventError;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getCause ()Lcom/novage/p2pml/core/EventError;
+	public final fun getMessage ()Ljava/lang/String;
+	public final fun getName ()Ljava/lang/String;
+	public final fun getTimestamp ()Ljava/lang/Double;
+	public final fun getType ()Ljava/lang/String;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/novage/p2pml/core/HlsSegmentMarkers {
+	public fun <init> (ZLjava/lang/String;Ljava/lang/String;Ljava/lang/String;)V
+	public final fun component1 ()Z
+	public final fun component2 ()Ljava/lang/String;
+	public final fun component3 ()Ljava/lang/String;
+	public final fun component4 ()Ljava/lang/String;
+	public final fun copy (ZLjava/lang/String;Ljava/lang/String;Ljava/lang/String;)Lcom/novage/p2pml/core/HlsSegmentMarkers;
+	public static synthetic fun copy$default (Lcom/novage/p2pml/core/HlsSegmentMarkers;ZLjava/lang/String;Ljava/lang/String;Ljava/lang/String;ILjava/lang/Object;)Lcom/novage/p2pml/core/HlsSegmentMarkers;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getCueIn ()Ljava/lang/String;
+	public final fun getCueOut ()Ljava/lang/String;
+	public final fun getCueOutCont ()Ljava/lang/String;
+	public final fun getDiscontinuity ()Z
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/novage/p2pml/core/HttpRequest {
+	public fun <init> (Ljava/lang/String;)V
+	public fun <init> (Ljava/lang/String;Ljava/util/Map;)V
+	public synthetic fun <init> (Ljava/lang/String;Ljava/util/Map;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun component1 ()Ljava/lang/String;
+	public final fun component2 ()Ljava/util/Map;
+	public final fun copy (Ljava/lang/String;Ljava/util/Map;)Lcom/novage/p2pml/core/HttpRequest;
+	public static synthetic fun copy$default (Lcom/novage/p2pml/core/HttpRequest;Ljava/lang/String;Ljava/util/Map;ILjava/lang/Object;)Lcom/novage/p2pml/core/HttpRequest;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getHeaders ()Ljava/util/Map;
+	public final fun getUrl ()Ljava/lang/String;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public abstract interface class com/novage/p2pml/core/HttpRequestSetup {
+	public abstract fun setUp (Lcom/novage/p2pml/core/HttpRequestSetupContext;)Lcom/novage/p2pml/core/HttpRequest;
+}
+
+public final class com/novage/p2pml/core/HttpRequestSetupContext {
+	public fun <init> (Ljava/lang/String;Lcom/novage/p2pml/core/ByteRange;Lcom/novage/p2pml/core/RequestByteRange;)V
+	public final fun component1 ()Ljava/lang/String;
+	public final fun component2 ()Lcom/novage/p2pml/core/ByteRange;
+	public final fun component3 ()Lcom/novage/p2pml/core/RequestByteRange;
+	public final fun copy (Ljava/lang/String;Lcom/novage/p2pml/core/ByteRange;Lcom/novage/p2pml/core/RequestByteRange;)Lcom/novage/p2pml/core/HttpRequestSetupContext;
+	public static synthetic fun copy$default (Lcom/novage/p2pml/core/HttpRequestSetupContext;Ljava/lang/String;Lcom/novage/p2pml/core/ByteRange;Lcom/novage/p2pml/core/RequestByteRange;ILjava/lang/Object;)Lcom/novage/p2pml/core/HttpRequestSetupContext;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getRequestByteRange ()Lcom/novage/p2pml/core/RequestByteRange;
+	public final fun getSegmentByteRange ()Lcom/novage/p2pml/core/ByteRange;
+	public final fun getSegmentUrl ()Ljava/lang/String;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/novage/p2pml/core/IceServer {
+	public fun <init> (Ljava/util/List;)V
+	public fun <init> (Ljava/util/List;Ljava/lang/String;)V
+	public fun <init> (Ljava/util/List;Ljava/lang/String;Ljava/lang/String;)V
+	public synthetic fun <init> (Ljava/util/List;Ljava/lang/String;Ljava/lang/String;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun getCredential ()Ljava/lang/String;
+	public final fun getUrls ()Ljava/util/List;
+	public final fun getUsername ()Ljava/lang/String;
+}
+
+public final class com/novage/p2pml/core/LiveDelay {
+	public fun <init> (DDDD)V
+	public final fun component1 ()D
+	public final fun component2 ()D
+	public final fun component3 ()D
+	public final fun component4 ()D
+	public final fun copy (DDDD)Lcom/novage/p2pml/core/LiveDelay;
+	public static synthetic fun copy$default (Lcom/novage/p2pml/core/LiveDelay;DDDDILjava/lang/Object;)Lcom/novage/p2pml/core/LiveDelay;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getDelay ()D
+	public final fun getMaxLiveLatency ()D
+	public final fun getPlayerBuffer ()D
+	public final fun getSegment ()D
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/novage/p2pml/core/ManifestInfo {
+	public fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/util/List;)V
+	public final fun component1 ()Ljava/lang/String;
+	public final fun component2 ()Ljava/lang/String;
+	public final fun component3 ()Ljava/util/List;
+	public final fun copy (Ljava/lang/String;Ljava/lang/String;Ljava/util/List;)Lcom/novage/p2pml/core/ManifestInfo;
+	public static synthetic fun copy$default (Lcom/novage/p2pml/core/ManifestInfo;Ljava/lang/String;Ljava/lang/String;Ljava/util/List;ILjava/lang/Object;)Lcom/novage/p2pml/core/ManifestInfo;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getStreams ()Ljava/util/List;
+	public final fun getText ()Ljava/lang/String;
+	public final fun getUrl ()Ljava/lang/String;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/novage/p2pml/core/ManifestStreamInfo {
+	public fun <init> (Ljava/lang/String;Lcom/novage/p2pml/core/StreamType;Ljava/lang/String;Ljava/lang/Integer;Lcom/novage/p2pml/core/StreamProperties;)V
+	public final fun component1 ()Ljava/lang/String;
+	public final fun component2 ()Lcom/novage/p2pml/core/StreamType;
+	public final fun component3 ()Ljava/lang/String;
+	public final fun component4 ()Ljava/lang/Integer;
+	public final fun component5 ()Lcom/novage/p2pml/core/StreamProperties;
+	public final fun copy (Ljava/lang/String;Lcom/novage/p2pml/core/StreamType;Ljava/lang/String;Ljava/lang/Integer;Lcom/novage/p2pml/core/StreamProperties;)Lcom/novage/p2pml/core/ManifestStreamInfo;
+	public static synthetic fun copy$default (Lcom/novage/p2pml/core/ManifestStreamInfo;Ljava/lang/String;Lcom/novage/p2pml/core/StreamType;Ljava/lang/String;Ljava/lang/Integer;Lcom/novage/p2pml/core/StreamProperties;ILjava/lang/Object;)Lcom/novage/p2pml/core/ManifestStreamInfo;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getDefaultStreamId ()Ljava/lang/String;
+	public final fun getIndex ()Ljava/lang/Integer;
+	public final fun getProperties ()Lcom/novage/p2pml/core/StreamProperties;
+	public final fun getRuntimeId ()Ljava/lang/String;
+	public final fun getStreamType ()Lcom/novage/p2pml/core/StreamType;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/novage/p2pml/core/P2PSegmentContext {
+	public fun <init> (Ljava/lang/String;Lcom/novage/p2pml/core/ByteRange;[B)V
+	public final fun getByteRange ()Lcom/novage/p2pml/core/ByteRange;
+	public final fun getData ()[B
+	public final fun getUrl ()Ljava/lang/String;
+}
+
+public abstract interface class com/novage/p2pml/core/P2PSegmentValidator {
+	public abstract fun isValid (Lcom/novage/p2pml/core/P2PSegmentContext;)Z
+}
+
+public final class com/novage/p2pml/core/P2pMediaLoader {
+	public static final field INSTANCE Lcom/novage/p2pml/core/P2pMediaLoader;
+	public final fun getVersion ()Ljava/lang/String;
+}
+
+public final class com/novage/p2pml/core/PeerConnectErrorDetails {
+	public fun <init> (Ljava/lang/String;Ljava/lang/String;Lcom/novage/p2pml/core/StreamType;Ljava/lang/String;Lcom/novage/p2pml/core/EventError;)V
+	public final fun component1 ()Ljava/lang/String;
+	public final fun component2 ()Ljava/lang/String;
+	public final fun component3 ()Lcom/novage/p2pml/core/StreamType;
+	public final fun component4 ()Ljava/lang/String;
+	public final fun component5 ()Lcom/novage/p2pml/core/EventError;
+	public final fun copy (Ljava/lang/String;Ljava/lang/String;Lcom/novage/p2pml/core/StreamType;Ljava/lang/String;Lcom/novage/p2pml/core/EventError;)Lcom/novage/p2pml/core/PeerConnectErrorDetails;
+	public static synthetic fun copy$default (Lcom/novage/p2pml/core/PeerConnectErrorDetails;Ljava/lang/String;Ljava/lang/String;Lcom/novage/p2pml/core/StreamType;Ljava/lang/String;Lcom/novage/p2pml/core/EventError;ILjava/lang/Object;)Lcom/novage/p2pml/core/PeerConnectErrorDetails;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getError ()Lcom/novage/p2pml/core/EventError;
+	public final fun getInfoHash ()Ljava/lang/String;
+	public final fun getPeerId ()Ljava/lang/String;
+	public final fun getStreamType ()Lcom/novage/p2pml/core/StreamType;
+	public final fun getTrackerUrl ()Ljava/lang/String;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/novage/p2pml/core/PeerDetails {
+	public fun <init> (Ljava/lang/String;Ljava/lang/String;Lcom/novage/p2pml/core/StreamType;Ljava/lang/String;)V
+	public final fun component1 ()Ljava/lang/String;
+	public final fun component2 ()Ljava/lang/String;
+	public final fun component3 ()Lcom/novage/p2pml/core/StreamType;
+	public final fun component4 ()Ljava/lang/String;
+	public final fun copy (Ljava/lang/String;Ljava/lang/String;Lcom/novage/p2pml/core/StreamType;Ljava/lang/String;)Lcom/novage/p2pml/core/PeerDetails;
+	public static synthetic fun copy$default (Lcom/novage/p2pml/core/PeerDetails;Ljava/lang/String;Ljava/lang/String;Lcom/novage/p2pml/core/StreamType;Ljava/lang/String;ILjava/lang/Object;)Lcom/novage/p2pml/core/PeerDetails;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getInfoHash ()Ljava/lang/String;
+	public final fun getPeerId ()Ljava/lang/String;
+	public final fun getStreamType ()Lcom/novage/p2pml/core/StreamType;
+	public final fun getTrackerUrl ()Ljava/lang/String;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/novage/p2pml/core/PeerErrorDetails {
+	public fun <init> (Ljava/lang/String;Ljava/lang/String;Lcom/novage/p2pml/core/StreamType;Ljava/lang/String;Lcom/novage/p2pml/core/EventError;)V
+	public final fun component1 ()Ljava/lang/String;
+	public final fun component2 ()Ljava/lang/String;
+	public final fun component3 ()Lcom/novage/p2pml/core/StreamType;
+	public final fun component4 ()Ljava/lang/String;
+	public final fun component5 ()Lcom/novage/p2pml/core/EventError;
+	public final fun copy (Ljava/lang/String;Ljava/lang/String;Lcom/novage/p2pml/core/StreamType;Ljava/lang/String;Lcom/novage/p2pml/core/EventError;)Lcom/novage/p2pml/core/PeerErrorDetails;
+	public static synthetic fun copy$default (Lcom/novage/p2pml/core/PeerErrorDetails;Ljava/lang/String;Ljava/lang/String;Lcom/novage/p2pml/core/StreamType;Ljava/lang/String;Lcom/novage/p2pml/core/EventError;ILjava/lang/Object;)Lcom/novage/p2pml/core/PeerErrorDetails;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getError ()Lcom/novage/p2pml/core/EventError;
+	public final fun getInfoHash ()Ljava/lang/String;
+	public final fun getPeerId ()Ljava/lang/String;
+	public final fun getStreamType ()Lcom/novage/p2pml/core/StreamType;
+	public final fun getTrackerUrl ()Ljava/lang/String;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/novage/p2pml/core/PeerWarningDetails {
+	public fun <init> (Ljava/lang/String;Ljava/lang/String;Lcom/novage/p2pml/core/StreamType;Ljava/lang/String;Lcom/novage/p2pml/core/EventError;)V
+	public final fun component1 ()Ljava/lang/String;
+	public final fun component2 ()Ljava/lang/String;
+	public final fun component3 ()Lcom/novage/p2pml/core/StreamType;
+	public final fun component4 ()Ljava/lang/String;
+	public final fun component5 ()Lcom/novage/p2pml/core/EventError;
+	public final fun copy (Ljava/lang/String;Ljava/lang/String;Lcom/novage/p2pml/core/StreamType;Ljava/lang/String;Lcom/novage/p2pml/core/EventError;)Lcom/novage/p2pml/core/PeerWarningDetails;
+	public static synthetic fun copy$default (Lcom/novage/p2pml/core/PeerWarningDetails;Ljava/lang/String;Ljava/lang/String;Lcom/novage/p2pml/core/StreamType;Ljava/lang/String;Lcom/novage/p2pml/core/EventError;ILjava/lang/Object;)Lcom/novage/p2pml/core/PeerWarningDetails;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getInfoHash ()Ljava/lang/String;
+	public final fun getPeerId ()Ljava/lang/String;
+	public final fun getStreamType ()Lcom/novage/p2pml/core/StreamType;
+	public final fun getTrackerUrl ()Ljava/lang/String;
+	public final fun getWarning ()Lcom/novage/p2pml/core/EventError;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/novage/p2pml/core/PlaybackState {
+	public fun <init> (DD)V
+	public final fun component1 ()D
+	public final fun component2 ()D
+	public final fun copy (DD)Lcom/novage/p2pml/core/PlaybackState;
+	public static synthetic fun copy$default (Lcom/novage/p2pml/core/PlaybackState;DDILjava/lang/Object;)Lcom/novage/p2pml/core/PlaybackState;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getBufferAhead ()D
+	public final fun getRate ()D
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/novage/p2pml/core/ProcessedManifest {
+	public fun <init> (Ljava/util/List;Lcom/novage/p2pml/core/LiveDelay;)V
+	public final fun component1 ()Ljava/util/List;
+	public final fun component2 ()Lcom/novage/p2pml/core/LiveDelay;
+	public final fun copy (Ljava/util/List;Lcom/novage/p2pml/core/LiveDelay;)Lcom/novage/p2pml/core/ProcessedManifest;
+	public static synthetic fun copy$default (Lcom/novage/p2pml/core/ProcessedManifest;Ljava/util/List;Lcom/novage/p2pml/core/LiveDelay;ILjava/lang/Object;)Lcom/novage/p2pml/core/ProcessedManifest;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getLiveDelay ()Lcom/novage/p2pml/core/LiveDelay;
+	public final fun getStreams ()Ljava/util/List;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/novage/p2pml/core/ProcessedStream {
+	public fun <init> (Ljava/lang/String;Lcom/novage/p2pml/core/StreamType;ZDDILjava/lang/Double;)V
+	public final fun component1 ()Ljava/lang/String;
+	public final fun component2 ()Lcom/novage/p2pml/core/StreamType;
+	public final fun component3 ()Z
+	public final fun component4 ()D
+	public final fun component5 ()D
+	public final fun component6 ()I
+	public final fun component7 ()Ljava/lang/Double;
+	public final fun copy (Ljava/lang/String;Lcom/novage/p2pml/core/StreamType;ZDDILjava/lang/Double;)Lcom/novage/p2pml/core/ProcessedStream;
+	public static synthetic fun copy$default (Lcom/novage/p2pml/core/ProcessedStream;Ljava/lang/String;Lcom/novage/p2pml/core/StreamType;ZDDILjava/lang/Double;ILjava/lang/Object;)Lcom/novage/p2pml/core/ProcessedStream;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getDeclaredWindow ()Ljava/lang/Double;
+	public final fun getEnd ()D
+	public final fun getKey ()Ljava/lang/String;
+	public final fun getSegmentCount ()I
+	public final fun getStart ()D
+	public final fun getType ()Lcom/novage/p2pml/core/StreamType;
+	public fun hashCode ()I
+	public final fun isLive ()Z
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/novage/p2pml/core/RequestByteRange {
+	public fun <init> (JLjava/lang/Long;)V
+	public final fun component1 ()J
+	public final fun component2 ()Ljava/lang/Long;
+	public final fun copy (JLjava/lang/Long;)Lcom/novage/p2pml/core/RequestByteRange;
+	public static synthetic fun copy$default (Lcom/novage/p2pml/core/RequestByteRange;JLjava/lang/Long;ILjava/lang/Object;)Lcom/novage/p2pml/core/RequestByteRange;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getEnd ()Ljava/lang/Long;
+	public final fun getStart ()J
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/novage/p2pml/core/RtcConfig {
+	public fun <init> (Ljava/util/List;)V
+	public final fun getIceServers ()Ljava/util/List;
+}
+
+public final class com/novage/p2pml/core/Segment {
+	public fun <init> (Ljava/lang/String;JLjava/lang/String;Lcom/novage/p2pml/core/ByteRange;DD)V
+	public final fun component1 ()Ljava/lang/String;
+	public final fun component2 ()J
+	public final fun component3 ()Ljava/lang/String;
+	public final fun component4 ()Lcom/novage/p2pml/core/ByteRange;
+	public final fun component5 ()D
+	public final fun component6 ()D
+	public final fun copy (Ljava/lang/String;JLjava/lang/String;Lcom/novage/p2pml/core/ByteRange;DD)Lcom/novage/p2pml/core/Segment;
+	public static synthetic fun copy$default (Lcom/novage/p2pml/core/Segment;Ljava/lang/String;JLjava/lang/String;Lcom/novage/p2pml/core/ByteRange;DDILjava/lang/Object;)Lcom/novage/p2pml/core/Segment;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getByteRange ()Lcom/novage/p2pml/core/ByteRange;
+	public final fun getEndTime ()D
+	public final fun getExternalId ()J
+	public final fun getRuntimeId ()Ljava/lang/String;
+	public final fun getStartTime ()D
+	public final fun getUrl ()Ljava/lang/String;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/novage/p2pml/core/SegmentAbortDetails {
+	public fun <init> (Lcom/novage/p2pml/core/Segment;Lcom/novage/p2pml/core/DownloadSource;Ljava/lang/String;Ljava/lang/String;Lcom/novage/p2pml/core/StreamType;)V
+	public final fun component1 ()Lcom/novage/p2pml/core/Segment;
+	public final fun component2 ()Lcom/novage/p2pml/core/DownloadSource;
+	public final fun component3 ()Ljava/lang/String;
+	public final fun component4 ()Ljava/lang/String;
+	public final fun component5 ()Lcom/novage/p2pml/core/StreamType;
+	public final fun copy (Lcom/novage/p2pml/core/Segment;Lcom/novage/p2pml/core/DownloadSource;Ljava/lang/String;Ljava/lang/String;Lcom/novage/p2pml/core/StreamType;)Lcom/novage/p2pml/core/SegmentAbortDetails;
+	public static synthetic fun copy$default (Lcom/novage/p2pml/core/SegmentAbortDetails;Lcom/novage/p2pml/core/Segment;Lcom/novage/p2pml/core/DownloadSource;Ljava/lang/String;Ljava/lang/String;Lcom/novage/p2pml/core/StreamType;ILjava/lang/Object;)Lcom/novage/p2pml/core/SegmentAbortDetails;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getDownloadSource ()Lcom/novage/p2pml/core/DownloadSource;
+	public final fun getInfoHash ()Ljava/lang/String;
+	public final fun getPeerId ()Ljava/lang/String;
+	public final fun getSegment ()Lcom/novage/p2pml/core/Segment;
+	public final fun getStreamType ()Lcom/novage/p2pml/core/StreamType;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/novage/p2pml/core/SegmentErrorDetails {
+	public fun <init> (Lcom/novage/p2pml/core/Segment;Lcom/novage/p2pml/core/DownloadSource;Ljava/lang/String;Ljava/lang/String;Lcom/novage/p2pml/core/StreamType;Lcom/novage/p2pml/core/EventError;)V
+	public final fun component1 ()Lcom/novage/p2pml/core/Segment;
+	public final fun component2 ()Lcom/novage/p2pml/core/DownloadSource;
+	public final fun component3 ()Ljava/lang/String;
+	public final fun component4 ()Ljava/lang/String;
+	public final fun component5 ()Lcom/novage/p2pml/core/StreamType;
+	public final fun component6 ()Lcom/novage/p2pml/core/EventError;
+	public final fun copy (Lcom/novage/p2pml/core/Segment;Lcom/novage/p2pml/core/DownloadSource;Ljava/lang/String;Ljava/lang/String;Lcom/novage/p2pml/core/StreamType;Lcom/novage/p2pml/core/EventError;)Lcom/novage/p2pml/core/SegmentErrorDetails;
+	public static synthetic fun copy$default (Lcom/novage/p2pml/core/SegmentErrorDetails;Lcom/novage/p2pml/core/Segment;Lcom/novage/p2pml/core/DownloadSource;Ljava/lang/String;Ljava/lang/String;Lcom/novage/p2pml/core/StreamType;Lcom/novage/p2pml/core/EventError;ILjava/lang/Object;)Lcom/novage/p2pml/core/SegmentErrorDetails;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getDownloadSource ()Lcom/novage/p2pml/core/DownloadSource;
+	public final fun getError ()Lcom/novage/p2pml/core/EventError;
+	public final fun getInfoHash ()Ljava/lang/String;
+	public final fun getPeerId ()Ljava/lang/String;
+	public final fun getSegment ()Lcom/novage/p2pml/core/Segment;
+	public final fun getStreamType ()Lcom/novage/p2pml/core/StreamType;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public abstract interface class com/novage/p2pml/core/SegmentFilter {
+	public abstract fun isShared (Lcom/novage/p2pml/core/SegmentFilterContext;)Z
+}
+
+public final class com/novage/p2pml/core/SegmentFilterContext {
+	public fun <init> (Lcom/novage/p2pml/core/StreamType;Ljava/lang/String;Ljava/lang/String;Lcom/novage/p2pml/core/ByteRange;DDLcom/novage/p2pml/core/HlsSegmentMarkers;Lcom/novage/p2pml/core/DashSegmentMarkers;)V
+	public final fun component1 ()Lcom/novage/p2pml/core/StreamType;
+	public final fun component2 ()Ljava/lang/String;
+	public final fun component3 ()Ljava/lang/String;
+	public final fun component4 ()Lcom/novage/p2pml/core/ByteRange;
+	public final fun component5 ()D
+	public final fun component6 ()D
+	public final fun component7 ()Lcom/novage/p2pml/core/HlsSegmentMarkers;
+	public final fun component8 ()Lcom/novage/p2pml/core/DashSegmentMarkers;
+	public final fun copy (Lcom/novage/p2pml/core/StreamType;Ljava/lang/String;Ljava/lang/String;Lcom/novage/p2pml/core/ByteRange;DDLcom/novage/p2pml/core/HlsSegmentMarkers;Lcom/novage/p2pml/core/DashSegmentMarkers;)Lcom/novage/p2pml/core/SegmentFilterContext;
+	public static synthetic fun copy$default (Lcom/novage/p2pml/core/SegmentFilterContext;Lcom/novage/p2pml/core/StreamType;Ljava/lang/String;Ljava/lang/String;Lcom/novage/p2pml/core/ByteRange;DDLcom/novage/p2pml/core/HlsSegmentMarkers;Lcom/novage/p2pml/core/DashSegmentMarkers;ILjava/lang/Object;)Lcom/novage/p2pml/core/SegmentFilterContext;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getByteRange ()Lcom/novage/p2pml/core/ByteRange;
+	public final fun getDash ()Lcom/novage/p2pml/core/DashSegmentMarkers;
+	public final fun getEndTime ()D
+	public final fun getHls ()Lcom/novage/p2pml/core/HlsSegmentMarkers;
+	public final fun getRuntimeId ()Ljava/lang/String;
+	public final fun getStartTime ()D
+	public final fun getStreamType ()Lcom/novage/p2pml/core/StreamType;
+	public final fun getUrl ()Ljava/lang/String;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/novage/p2pml/core/SegmentLoadDetails {
+	public fun <init> (Lcom/novage/p2pml/core/Segment;Lcom/novage/p2pml/core/DownloadSource;Ljava/lang/String;Ljava/lang/String;Lcom/novage/p2pml/core/StreamType;J)V
+	public final fun component1 ()Lcom/novage/p2pml/core/Segment;
+	public final fun component2 ()Lcom/novage/p2pml/core/DownloadSource;
+	public final fun component3 ()Ljava/lang/String;
+	public final fun component4 ()Ljava/lang/String;
+	public final fun component5 ()Lcom/novage/p2pml/core/StreamType;
+	public final fun component6 ()J
+	public final fun copy (Lcom/novage/p2pml/core/Segment;Lcom/novage/p2pml/core/DownloadSource;Ljava/lang/String;Ljava/lang/String;Lcom/novage/p2pml/core/StreamType;J)Lcom/novage/p2pml/core/SegmentLoadDetails;
+	public static synthetic fun copy$default (Lcom/novage/p2pml/core/SegmentLoadDetails;Lcom/novage/p2pml/core/Segment;Lcom/novage/p2pml/core/DownloadSource;Ljava/lang/String;Ljava/lang/String;Lcom/novage/p2pml/core/StreamType;JILjava/lang/Object;)Lcom/novage/p2pml/core/SegmentLoadDetails;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getBytesLength ()J
+	public final fun getDownloadSource ()Lcom/novage/p2pml/core/DownloadSource;
+	public final fun getInfoHash ()Ljava/lang/String;
+	public final fun getPeerId ()Ljava/lang/String;
+	public final fun getSegment ()Lcom/novage/p2pml/core/Segment;
+	public final fun getStreamType ()Lcom/novage/p2pml/core/StreamType;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/novage/p2pml/core/SegmentRegistryMissDetails {
+	public fun <init> (Ljava/lang/String;Lcom/novage/p2pml/core/ByteRange;)V
+	public final fun component1 ()Ljava/lang/String;
+	public final fun component2 ()Lcom/novage/p2pml/core/ByteRange;
+	public final fun copy (Ljava/lang/String;Lcom/novage/p2pml/core/ByteRange;)Lcom/novage/p2pml/core/SegmentRegistryMissDetails;
+	public static synthetic fun copy$default (Lcom/novage/p2pml/core/SegmentRegistryMissDetails;Ljava/lang/String;Lcom/novage/p2pml/core/ByteRange;ILjava/lang/Object;)Lcom/novage/p2pml/core/SegmentRegistryMissDetails;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getByteRange ()Lcom/novage/p2pml/core/ByteRange;
+	public final fun getUrl ()Ljava/lang/String;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/novage/p2pml/core/SegmentResponse {
+	public fun <init> ([BDLcom/novage/p2pml/core/StreamType;)V
+	public final fun getBandwidth ()D
+	public final fun getData ()[B
+	public final fun getStreamType ()Lcom/novage/p2pml/core/StreamType;
+}
+
+public final class com/novage/p2pml/core/SegmentStartDetails {
+	public fun <init> (Lcom/novage/p2pml/core/Segment;Lcom/novage/p2pml/core/DownloadSource;Ljava/lang/String;Ljava/lang/String;Lcom/novage/p2pml/core/StreamType;)V
+	public final fun component1 ()Lcom/novage/p2pml/core/Segment;
+	public final fun component2 ()Lcom/novage/p2pml/core/DownloadSource;
+	public final fun component3 ()Ljava/lang/String;
+	public final fun component4 ()Ljava/lang/String;
+	public final fun component5 ()Lcom/novage/p2pml/core/StreamType;
+	public final fun copy (Lcom/novage/p2pml/core/Segment;Lcom/novage/p2pml/core/DownloadSource;Ljava/lang/String;Ljava/lang/String;Lcom/novage/p2pml/core/StreamType;)Lcom/novage/p2pml/core/SegmentStartDetails;
+	public static synthetic fun copy$default (Lcom/novage/p2pml/core/SegmentStartDetails;Lcom/novage/p2pml/core/Segment;Lcom/novage/p2pml/core/DownloadSource;Ljava/lang/String;Ljava/lang/String;Lcom/novage/p2pml/core/StreamType;ILjava/lang/Object;)Lcom/novage/p2pml/core/SegmentStartDetails;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getDownloadSource ()Lcom/novage/p2pml/core/DownloadSource;
+	public final fun getInfoHash ()Ljava/lang/String;
+	public final fun getPeerId ()Ljava/lang/String;
+	public final fun getSegment ()Lcom/novage/p2pml/core/Segment;
+	public final fun getStreamType ()Lcom/novage/p2pml/core/StreamType;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/novage/p2pml/core/Stream {
+	public fun <init> (Ljava/lang/String;Lcom/novage/p2pml/core/StreamType;Lcom/novage/p2pml/core/StreamProperties;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)V
+	public final fun component1 ()Ljava/lang/String;
+	public final fun component2 ()Lcom/novage/p2pml/core/StreamType;
+	public final fun component3 ()Lcom/novage/p2pml/core/StreamProperties;
+	public final fun component4 ()Ljava/lang/String;
+	public final fun component5 ()Ljava/lang/String;
+	public final fun component6 ()Ljava/lang/String;
+	public final fun component7 ()Ljava/lang/String;
+	public final fun copy (Ljava/lang/String;Lcom/novage/p2pml/core/StreamType;Lcom/novage/p2pml/core/StreamProperties;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)Lcom/novage/p2pml/core/Stream;
+	public static synthetic fun copy$default (Lcom/novage/p2pml/core/Stream;Ljava/lang/String;Lcom/novage/p2pml/core/StreamType;Lcom/novage/p2pml/core/StreamProperties;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;ILjava/lang/Object;)Lcom/novage/p2pml/core/Stream;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getInfoHash ()Ljava/lang/String;
+	public final fun getProperties ()Lcom/novage/p2pml/core/StreamProperties;
+	public final fun getRuntimeId ()Ljava/lang/String;
+	public final fun getStreamId ()Ljava/lang/String;
+	public final fun getStreamSwarmId ()Ljava/lang/String;
+	public final fun getSwarmId ()Ljava/lang/String;
+	public final fun getType ()Lcom/novage/p2pml/core/StreamType;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/novage/p2pml/core/StreamAddedDetails {
+	public fun <init> (Lcom/novage/p2pml/core/Stream;)V
+	public final fun component1 ()Lcom/novage/p2pml/core/Stream;
+	public final fun copy (Lcom/novage/p2pml/core/Stream;)Lcom/novage/p2pml/core/StreamAddedDetails;
+	public static synthetic fun copy$default (Lcom/novage/p2pml/core/StreamAddedDetails;Lcom/novage/p2pml/core/Stream;ILjava/lang/Object;)Lcom/novage/p2pml/core/StreamAddedDetails;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getStream ()Lcom/novage/p2pml/core/Stream;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public class com/novage/p2pml/core/StreamConfig : com/novage/p2pml/core/DynamicStreamConfig {
+	public fun <init> ()V
+	public final fun getAnnounceTrackers ()Ljava/util/List;
+	public final fun getSegmentFilter ()Lcom/novage/p2pml/core/SegmentFilter;
+	public final fun getStreamIdBuilder ()Lcom/novage/p2pml/core/StreamIdBuilder;
+	public final fun getSwarmId ()Ljava/lang/String;
+	public final fun getSwarmIdFunction ()Lcom/novage/p2pml/core/SwarmIdFunction;
+	public final fun setAnnounceTrackers (Ljava/util/List;)V
+	public final fun setSegmentFilter (Lcom/novage/p2pml/core/SegmentFilter;)V
+	public final fun setStreamIdBuilder (Lcom/novage/p2pml/core/StreamIdBuilder;)V
+	public final fun setSwarmId (Ljava/lang/String;)V
+	public final fun setSwarmIdFunction (Lcom/novage/p2pml/core/SwarmIdFunction;)V
+}
+
+public abstract interface class com/novage/p2pml/core/StreamIdBuilder {
+	public abstract fun streamId (Lcom/novage/p2pml/core/StreamIdBuilderContext;)Ljava/lang/String;
+}
+
+public final class com/novage/p2pml/core/StreamIdBuilderContext {
+	public fun <init> (Ljava/lang/String;Ljava/lang/String;Lcom/novage/p2pml/core/StreamType;Lcom/novage/p2pml/core/StreamProperties;Ljava/lang/String;Ljava/lang/Integer;Lcom/novage/p2pml/core/ManifestInfo;)V
+	public final fun component1 ()Ljava/lang/String;
+	public final fun component2 ()Ljava/lang/String;
+	public final fun component3 ()Lcom/novage/p2pml/core/StreamType;
+	public final fun component4 ()Lcom/novage/p2pml/core/StreamProperties;
+	public final fun component5 ()Ljava/lang/String;
+	public final fun component6 ()Ljava/lang/Integer;
+	public final fun component7 ()Lcom/novage/p2pml/core/ManifestInfo;
+	public final fun copy (Ljava/lang/String;Ljava/lang/String;Lcom/novage/p2pml/core/StreamType;Lcom/novage/p2pml/core/StreamProperties;Ljava/lang/String;Ljava/lang/Integer;Lcom/novage/p2pml/core/ManifestInfo;)Lcom/novage/p2pml/core/StreamIdBuilderContext;
+	public static synthetic fun copy$default (Lcom/novage/p2pml/core/StreamIdBuilderContext;Ljava/lang/String;Ljava/lang/String;Lcom/novage/p2pml/core/StreamType;Lcom/novage/p2pml/core/StreamProperties;Ljava/lang/String;Ljava/lang/Integer;Lcom/novage/p2pml/core/ManifestInfo;ILjava/lang/Object;)Lcom/novage/p2pml/core/StreamIdBuilderContext;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getDefaultStreamId ()Ljava/lang/String;
+	public final fun getIndex ()Ljava/lang/Integer;
+	public final fun getManifest ()Lcom/novage/p2pml/core/ManifestInfo;
+	public final fun getProperties ()Lcom/novage/p2pml/core/StreamProperties;
+	public final fun getRuntimeId ()Ljava/lang/String;
+	public final fun getStreamType ()Lcom/novage/p2pml/core/StreamType;
+	public final fun getSwarmId ()Ljava/lang/String;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/novage/p2pml/core/StreamProperties {
+	public fun <init> (Ljava/lang/Double;Ljava/lang/String;Ljava/lang/Integer;Ljava/lang/Integer;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)V
+	public final fun component1 ()Ljava/lang/Double;
+	public final fun component2 ()Ljava/lang/String;
+	public final fun component3 ()Ljava/lang/Integer;
+	public final fun component4 ()Ljava/lang/Integer;
+	public final fun component5 ()Ljava/lang/String;
+	public final fun component6 ()Ljava/lang/String;
+	public final fun component7 ()Ljava/lang/String;
+	public final fun component8 ()Ljava/lang/String;
+	public final fun component9 ()Ljava/lang/String;
+	public final fun copy (Ljava/lang/Double;Ljava/lang/String;Ljava/lang/Integer;Ljava/lang/Integer;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)Lcom/novage/p2pml/core/StreamProperties;
+	public static synthetic fun copy$default (Lcom/novage/p2pml/core/StreamProperties;Ljava/lang/Double;Ljava/lang/String;Ljava/lang/Integer;Ljava/lang/Integer;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;ILjava/lang/Object;)Lcom/novage/p2pml/core/StreamProperties;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getBitrate ()Ljava/lang/Double;
+	public final fun getChannels ()Ljava/lang/String;
+	public final fun getCodecs ()Ljava/lang/String;
+	public final fun getFrameRate ()Ljava/lang/String;
+	public final fun getHeight ()Ljava/lang/Integer;
+	public final fun getLanguage ()Ljava/lang/String;
+	public final fun getName ()Ljava/lang/String;
+	public final fun getVideoRange ()Ljava/lang/String;
+	public final fun getWidth ()Ljava/lang/Integer;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/novage/p2pml/core/StreamRegistrationErrorDetails {
+	public fun <init> (Ljava/lang/String;Lcom/novage/p2pml/core/StreamType;Lcom/novage/p2pml/core/StreamProperties;Lcom/novage/p2pml/core/EventError;)V
+	public final fun component1 ()Ljava/lang/String;
+	public final fun component2 ()Lcom/novage/p2pml/core/StreamType;
+	public final fun component3 ()Lcom/novage/p2pml/core/StreamProperties;
+	public final fun component4 ()Lcom/novage/p2pml/core/EventError;
+	public final fun copy (Ljava/lang/String;Lcom/novage/p2pml/core/StreamType;Lcom/novage/p2pml/core/StreamProperties;Lcom/novage/p2pml/core/EventError;)Lcom/novage/p2pml/core/StreamRegistrationErrorDetails;
+	public static synthetic fun copy$default (Lcom/novage/p2pml/core/StreamRegistrationErrorDetails;Ljava/lang/String;Lcom/novage/p2pml/core/StreamType;Lcom/novage/p2pml/core/StreamProperties;Lcom/novage/p2pml/core/EventError;ILjava/lang/Object;)Lcom/novage/p2pml/core/StreamRegistrationErrorDetails;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getError ()Lcom/novage/p2pml/core/EventError;
+	public final fun getProperties ()Lcom/novage/p2pml/core/StreamProperties;
+	public final fun getRuntimeId ()Ljava/lang/String;
+	public final fun getStreamType ()Lcom/novage/p2pml/core/StreamType;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/novage/p2pml/core/StreamType : java/lang/Enum {
+	public static final field MAIN Lcom/novage/p2pml/core/StreamType;
+	public static final field SECONDARY Lcom/novage/p2pml/core/StreamType;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public static fun valueOf (Ljava/lang/String;)Lcom/novage/p2pml/core/StreamType;
+	public static fun values ()[Lcom/novage/p2pml/core/StreamType;
+}
+
+public final class com/novage/p2pml/core/SwarmIdContext {
+	public fun <init> (Ljava/lang/String;Ljava/lang/String;)V
+	public final fun component1 ()Ljava/lang/String;
+	public final fun component2 ()Ljava/lang/String;
+	public final fun copy (Ljava/lang/String;Ljava/lang/String;)Lcom/novage/p2pml/core/SwarmIdContext;
+	public static synthetic fun copy$default (Lcom/novage/p2pml/core/SwarmIdContext;Ljava/lang/String;Ljava/lang/String;ILjava/lang/Object;)Lcom/novage/p2pml/core/SwarmIdContext;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getManifestUrl ()Ljava/lang/String;
+	public final fun getRequestedUrl ()Ljava/lang/String;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public abstract interface class com/novage/p2pml/core/SwarmIdFunction {
+	public abstract fun swarmId (Lcom/novage/p2pml/core/SwarmIdContext;)Ljava/lang/String;
+}
+
+public final class com/novage/p2pml/core/TrackerErrorDetails {
+	public fun <init> (Ljava/lang/String;Ljava/lang/String;Lcom/novage/p2pml/core/StreamType;Lcom/novage/p2pml/core/EventError;)V
+	public final fun component1 ()Ljava/lang/String;
+	public final fun component2 ()Ljava/lang/String;
+	public final fun component3 ()Lcom/novage/p2pml/core/StreamType;
+	public final fun component4 ()Lcom/novage/p2pml/core/EventError;
+	public final fun copy (Ljava/lang/String;Ljava/lang/String;Lcom/novage/p2pml/core/StreamType;Lcom/novage/p2pml/core/EventError;)Lcom/novage/p2pml/core/TrackerErrorDetails;
+	public static synthetic fun copy$default (Lcom/novage/p2pml/core/TrackerErrorDetails;Ljava/lang/String;Ljava/lang/String;Lcom/novage/p2pml/core/StreamType;Lcom/novage/p2pml/core/EventError;ILjava/lang/Object;)Lcom/novage/p2pml/core/TrackerErrorDetails;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getError ()Lcom/novage/p2pml/core/EventError;
+	public final fun getInfoHash ()Ljava/lang/String;
+	public final fun getStreamType ()Lcom/novage/p2pml/core/StreamType;
+	public final fun getTrackerUrl ()Ljava/lang/String;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/novage/p2pml/core/TrackerWarningDetails {
+	public fun <init> (Ljava/lang/String;Ljava/lang/String;Lcom/novage/p2pml/core/StreamType;Lcom/novage/p2pml/core/EventError;)V
+	public final fun component1 ()Ljava/lang/String;
+	public final fun component2 ()Ljava/lang/String;
+	public final fun component3 ()Lcom/novage/p2pml/core/StreamType;
+	public final fun component4 ()Lcom/novage/p2pml/core/EventError;
+	public final fun copy (Ljava/lang/String;Ljava/lang/String;Lcom/novage/p2pml/core/StreamType;Lcom/novage/p2pml/core/EventError;)Lcom/novage/p2pml/core/TrackerWarningDetails;
+	public static synthetic fun copy$default (Lcom/novage/p2pml/core/TrackerWarningDetails;Ljava/lang/String;Ljava/lang/String;Lcom/novage/p2pml/core/StreamType;Lcom/novage/p2pml/core/EventError;ILjava/lang/Object;)Lcom/novage/p2pml/core/TrackerWarningDetails;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getInfoHash ()Ljava/lang/String;
+	public final fun getStreamType ()Lcom/novage/p2pml/core/StreamType;
+	public final fun getTrackerUrl ()Ljava/lang/String;
+	public final fun getWarning ()Lcom/novage/p2pml/core/EventError;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public abstract interface annotation class com/novage/p2pml/internal/InternalP2pmlApi : java/lang/annotation/Annotation {
+}
+

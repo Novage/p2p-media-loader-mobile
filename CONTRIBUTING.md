@@ -88,6 +88,16 @@ warning from the compilers, Android lint, detekt (with type resolution),
 clang-tidy or the format checks. The last command installs the sample on a
 connected device or a running emulator.
 
+When `checkKotlinAbi` fails, the public API of `core` or `proxy` changed. If you want the change, this
+writes the files in `core/api` and `proxy/api` again, for the same commit:
+
+```bash
+./gradlew updateKotlinAbi
+```
+
+Run it on a Mac with Xcode. On other computers it writes only the files for Android (`api/android`),
+and the check on a Mac then fails.
+
 ### The sample in a test swarm
 
 The sample shows the video, where the bytes come from, the peers, the buffer, the

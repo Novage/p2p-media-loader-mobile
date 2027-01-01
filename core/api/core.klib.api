@@ -1,0 +1,1162 @@
+// Klib ABI Dump
+// Targets: [iosArm64, iosSimulatorArm64, macosArm64, tvosArm64, tvosSimulatorArm64]
+// Rendering settings:
+// - Signature version: 2
+// - Show manifest properties: true
+// - Show declarations: true
+
+// Library unique name: <p2p-media-loader-native:core>
+open annotation class com.novage.p2pml.internal/InternalP2pmlApi : kotlin/Annotation { // com.novage.p2pml.internal/InternalP2pmlApi|null[0]
+    constructor <init>() // com.novage.p2pml.internal/InternalP2pmlApi.<init>|<init>(){}[0]
+}
+
+final enum class com.novage.p2pml.core/DownloadSource : kotlin/Enum<com.novage.p2pml.core/DownloadSource> { // com.novage.p2pml.core/DownloadSource|null[0]
+    enum entry HTTP // com.novage.p2pml.core/DownloadSource.HTTP|null[0]
+    enum entry P2P // com.novage.p2pml.core/DownloadSource.P2P|null[0]
+
+    final val entries // com.novage.p2pml.core/DownloadSource.entries|#static{}entries[0]
+        final fun <get-entries>(): kotlin.enums/EnumEntries<com.novage.p2pml.core/DownloadSource> // com.novage.p2pml.core/DownloadSource.entries.<get-entries>|<get-entries>#static(){}[0]
+
+    final fun valueOf(kotlin/String): com.novage.p2pml.core/DownloadSource // com.novage.p2pml.core/DownloadSource.valueOf|valueOf#static(kotlin.String){}[0]
+    final fun values(): kotlin/Array<com.novage.p2pml.core/DownloadSource> // com.novage.p2pml.core/DownloadSource.values|values#static(){}[0]
+}
+
+final enum class com.novage.p2pml.core/StreamType : kotlin/Enum<com.novage.p2pml.core/StreamType> { // com.novage.p2pml.core/StreamType|null[0]
+    enum entry MAIN // com.novage.p2pml.core/StreamType.MAIN|null[0]
+    enum entry SECONDARY // com.novage.p2pml.core/StreamType.SECONDARY|null[0]
+
+    final val entries // com.novage.p2pml.core/StreamType.entries|#static{}entries[0]
+        final fun <get-entries>(): kotlin.enums/EnumEntries<com.novage.p2pml.core/StreamType> // com.novage.p2pml.core/StreamType.entries.<get-entries>|<get-entries>#static(){}[0]
+
+    final fun valueOf(kotlin/String): com.novage.p2pml.core/StreamType // com.novage.p2pml.core/StreamType.valueOf|valueOf#static(kotlin.String){}[0]
+    final fun values(): kotlin/Array<com.novage.p2pml.core/StreamType> // com.novage.p2pml.core/StreamType.values|values#static(){}[0]
+}
+
+abstract fun interface <#A: kotlin/Any?> com.novage.p2pml.core/CoreEventListener { // com.novage.p2pml.core/CoreEventListener|null[0]
+    abstract fun onEvent(#A) // com.novage.p2pml.core/CoreEventListener.onEvent|onEvent(1:0){}[0]
+}
+
+abstract fun interface com.novage.p2pml.core/HttpRequestSetup { // com.novage.p2pml.core/HttpRequestSetup|null[0]
+    abstract fun setUp(com.novage.p2pml.core/HttpRequestSetupContext): com.novage.p2pml.core/HttpRequest? // com.novage.p2pml.core/HttpRequestSetup.setUp|setUp(com.novage.p2pml.core.HttpRequestSetupContext){}[0]
+}
+
+abstract fun interface com.novage.p2pml.core/P2PSegmentValidator { // com.novage.p2pml.core/P2PSegmentValidator|null[0]
+    abstract fun isValid(com.novage.p2pml.core/P2PSegmentContext): kotlin/Boolean // com.novage.p2pml.core/P2PSegmentValidator.isValid|isValid(com.novage.p2pml.core.P2PSegmentContext){}[0]
+}
+
+abstract fun interface com.novage.p2pml.core/SegmentFilter { // com.novage.p2pml.core/SegmentFilter|null[0]
+    abstract fun isShared(com.novage.p2pml.core/SegmentFilterContext): kotlin/Boolean // com.novage.p2pml.core/SegmentFilter.isShared|isShared(com.novage.p2pml.core.SegmentFilterContext){}[0]
+}
+
+abstract fun interface com.novage.p2pml.core/StreamIdBuilder { // com.novage.p2pml.core/StreamIdBuilder|null[0]
+    abstract fun streamId(com.novage.p2pml.core/StreamIdBuilderContext): kotlin/String? // com.novage.p2pml.core/StreamIdBuilder.streamId|streamId(com.novage.p2pml.core.StreamIdBuilderContext){}[0]
+}
+
+abstract fun interface com.novage.p2pml.core/SwarmIdFunction { // com.novage.p2pml.core/SwarmIdFunction|null[0]
+    abstract fun swarmId(com.novage.p2pml.core/SwarmIdContext): kotlin/String // com.novage.p2pml.core/SwarmIdFunction.swarmId|swarmId(com.novage.p2pml.core.SwarmIdContext){}[0]
+}
+
+abstract class com.novage.p2pml.core/AnyEventListener // com.novage.p2pml.core/AnyEventListener|null[0]
+
+final class <#A: kotlin/Any> com.novage.p2pml.core/EventListener : com.novage.p2pml.core/AnyEventListener { // com.novage.p2pml.core/EventListener|null[0]
+    constructor <init>(com.novage.p2pml.core/CoreEvent<#A>, kotlin/Function1<#A, kotlin/Unit>) // com.novage.p2pml.core/EventListener.<init>|<init>(com.novage.p2pml.core.CoreEvent<1:0>;kotlin.Function1<1:0,kotlin.Unit>){}[0]
+}
+
+final class com.novage.p2pml.core/ByteRange { // com.novage.p2pml.core/ByteRange|null[0]
+    constructor <init>(kotlin/Long, kotlin/Long) // com.novage.p2pml.core/ByteRange.<init>|<init>(kotlin.Long;kotlin.Long){}[0]
+
+    final val end // com.novage.p2pml.core/ByteRange.end|{}end[0]
+        final fun <get-end>(): kotlin/Long // com.novage.p2pml.core/ByteRange.end.<get-end>|<get-end>(){}[0]
+    final val start // com.novage.p2pml.core/ByteRange.start|{}start[0]
+        final fun <get-start>(): kotlin/Long // com.novage.p2pml.core/ByteRange.start.<get-start>|<get-start>(){}[0]
+
+    final fun component1(): kotlin/Long // com.novage.p2pml.core/ByteRange.component1|component1(){}[0]
+    final fun component2(): kotlin/Long // com.novage.p2pml.core/ByteRange.component2|component2(){}[0]
+    final fun copy(kotlin/Long = ..., kotlin/Long = ...): com.novage.p2pml.core/ByteRange // com.novage.p2pml.core/ByteRange.copy|copy(kotlin.Long;kotlin.Long){}[0]
+    final fun equals(kotlin/Any?): kotlin/Boolean // com.novage.p2pml.core/ByteRange.equals|equals(kotlin.Any?){}[0]
+    final fun hashCode(): kotlin/Int // com.novage.p2pml.core/ByteRange.hashCode|hashCode(){}[0]
+    final fun toString(): kotlin/String // com.novage.p2pml.core/ByteRange.toString|toString(){}[0]
+}
+
+final class com.novage.p2pml.core/ChunkDownloadedDetails { // com.novage.p2pml.core/ChunkDownloadedDetails|null[0]
+    constructor <init>(kotlin/Long, com.novage.p2pml.core/DownloadSource, kotlin/String?, com.novage.p2pml.core/StreamType, kotlin/String) // com.novage.p2pml.core/ChunkDownloadedDetails.<init>|<init>(kotlin.Long;com.novage.p2pml.core.DownloadSource;kotlin.String?;com.novage.p2pml.core.StreamType;kotlin.String){}[0]
+
+    final val bytesLength // com.novage.p2pml.core/ChunkDownloadedDetails.bytesLength|{}bytesLength[0]
+        final fun <get-bytesLength>(): kotlin/Long // com.novage.p2pml.core/ChunkDownloadedDetails.bytesLength.<get-bytesLength>|<get-bytesLength>(){}[0]
+    final val downloadSource // com.novage.p2pml.core/ChunkDownloadedDetails.downloadSource|{}downloadSource[0]
+        final fun <get-downloadSource>(): com.novage.p2pml.core/DownloadSource // com.novage.p2pml.core/ChunkDownloadedDetails.downloadSource.<get-downloadSource>|<get-downloadSource>(){}[0]
+    final val infoHash // com.novage.p2pml.core/ChunkDownloadedDetails.infoHash|{}infoHash[0]
+        final fun <get-infoHash>(): kotlin/String // com.novage.p2pml.core/ChunkDownloadedDetails.infoHash.<get-infoHash>|<get-infoHash>(){}[0]
+    final val peerId // com.novage.p2pml.core/ChunkDownloadedDetails.peerId|{}peerId[0]
+        final fun <get-peerId>(): kotlin/String? // com.novage.p2pml.core/ChunkDownloadedDetails.peerId.<get-peerId>|<get-peerId>(){}[0]
+    final val streamType // com.novage.p2pml.core/ChunkDownloadedDetails.streamType|{}streamType[0]
+        final fun <get-streamType>(): com.novage.p2pml.core/StreamType // com.novage.p2pml.core/ChunkDownloadedDetails.streamType.<get-streamType>|<get-streamType>(){}[0]
+
+    final fun component1(): kotlin/Long // com.novage.p2pml.core/ChunkDownloadedDetails.component1|component1(){}[0]
+    final fun component2(): com.novage.p2pml.core/DownloadSource // com.novage.p2pml.core/ChunkDownloadedDetails.component2|component2(){}[0]
+    final fun component3(): kotlin/String? // com.novage.p2pml.core/ChunkDownloadedDetails.component3|component3(){}[0]
+    final fun component4(): com.novage.p2pml.core/StreamType // com.novage.p2pml.core/ChunkDownloadedDetails.component4|component4(){}[0]
+    final fun component5(): kotlin/String // com.novage.p2pml.core/ChunkDownloadedDetails.component5|component5(){}[0]
+    final fun copy(kotlin/Long = ..., com.novage.p2pml.core/DownloadSource = ..., kotlin/String? = ..., com.novage.p2pml.core/StreamType = ..., kotlin/String = ...): com.novage.p2pml.core/ChunkDownloadedDetails // com.novage.p2pml.core/ChunkDownloadedDetails.copy|copy(kotlin.Long;com.novage.p2pml.core.DownloadSource;kotlin.String?;com.novage.p2pml.core.StreamType;kotlin.String){}[0]
+    final fun equals(kotlin/Any?): kotlin/Boolean // com.novage.p2pml.core/ChunkDownloadedDetails.equals|equals(kotlin.Any?){}[0]
+    final fun hashCode(): kotlin/Int // com.novage.p2pml.core/ChunkDownloadedDetails.hashCode|hashCode(){}[0]
+    final fun toString(): kotlin/String // com.novage.p2pml.core/ChunkDownloadedDetails.toString|toString(){}[0]
+}
+
+final class com.novage.p2pml.core/ChunkUploadedDetails { // com.novage.p2pml.core/ChunkUploadedDetails|null[0]
+    constructor <init>(kotlin/Long, kotlin/String, com.novage.p2pml.core/StreamType, kotlin/String) // com.novage.p2pml.core/ChunkUploadedDetails.<init>|<init>(kotlin.Long;kotlin.String;com.novage.p2pml.core.StreamType;kotlin.String){}[0]
+
+    final val bytesLength // com.novage.p2pml.core/ChunkUploadedDetails.bytesLength|{}bytesLength[0]
+        final fun <get-bytesLength>(): kotlin/Long // com.novage.p2pml.core/ChunkUploadedDetails.bytesLength.<get-bytesLength>|<get-bytesLength>(){}[0]
+    final val infoHash // com.novage.p2pml.core/ChunkUploadedDetails.infoHash|{}infoHash[0]
+        final fun <get-infoHash>(): kotlin/String // com.novage.p2pml.core/ChunkUploadedDetails.infoHash.<get-infoHash>|<get-infoHash>(){}[0]
+    final val peerId // com.novage.p2pml.core/ChunkUploadedDetails.peerId|{}peerId[0]
+        final fun <get-peerId>(): kotlin/String // com.novage.p2pml.core/ChunkUploadedDetails.peerId.<get-peerId>|<get-peerId>(){}[0]
+    final val streamType // com.novage.p2pml.core/ChunkUploadedDetails.streamType|{}streamType[0]
+        final fun <get-streamType>(): com.novage.p2pml.core/StreamType // com.novage.p2pml.core/ChunkUploadedDetails.streamType.<get-streamType>|<get-streamType>(){}[0]
+
+    final fun component1(): kotlin/Long // com.novage.p2pml.core/ChunkUploadedDetails.component1|component1(){}[0]
+    final fun component2(): kotlin/String // com.novage.p2pml.core/ChunkUploadedDetails.component2|component2(){}[0]
+    final fun component3(): com.novage.p2pml.core/StreamType // com.novage.p2pml.core/ChunkUploadedDetails.component3|component3(){}[0]
+    final fun component4(): kotlin/String // com.novage.p2pml.core/ChunkUploadedDetails.component4|component4(){}[0]
+    final fun copy(kotlin/Long = ..., kotlin/String = ..., com.novage.p2pml.core/StreamType = ..., kotlin/String = ...): com.novage.p2pml.core/ChunkUploadedDetails // com.novage.p2pml.core/ChunkUploadedDetails.copy|copy(kotlin.Long;kotlin.String;com.novage.p2pml.core.StreamType;kotlin.String){}[0]
+    final fun equals(kotlin/Any?): kotlin/Boolean // com.novage.p2pml.core/ChunkUploadedDetails.equals|equals(kotlin.Any?){}[0]
+    final fun hashCode(): kotlin/Int // com.novage.p2pml.core/ChunkUploadedDetails.hashCode|hashCode(){}[0]
+    final fun toString(): kotlin/String // com.novage.p2pml.core/ChunkUploadedDetails.toString|toString(){}[0]
+}
+
+final class com.novage.p2pml.core/Core : kotlin/AutoCloseable { // com.novage.p2pml.core/Core|null[0]
+    constructor <init>(com.novage.p2pml.core/CoreConfig = ...) // com.novage.p2pml.core/Core.<init>|<init>(com.novage.p2pml.core.CoreConfig){}[0]
+
+    final fun <#A1: kotlin/Any?> addEventListener(com.novage.p2pml.core/CoreEvent<#A1>, com.novage.p2pml.core/CoreEventListener<#A1>) // com.novage.p2pml.core/Core.addEventListener|addEventListener(com.novage.p2pml.core.CoreEvent<0:0>;com.novage.p2pml.core.CoreEventListener<0:0>){0§<kotlin.Any?>}[0]
+    final fun <#A1: kotlin/Any?> removeEventListener(com.novage.p2pml.core/CoreEvent<#A1>, com.novage.p2pml.core/CoreEventListener<#A1>) // com.novage.p2pml.core/Core.removeEventListener|removeEventListener(com.novage.p2pml.core.CoreEvent<0:0>;com.novage.p2pml.core.CoreEventListener<0:0>){0§<kotlin.Any?>}[0]
+    final fun abortSegmentLoading(kotlin/String, com.novage.p2pml.core/ByteRange? = ...) // com.novage.p2pml.core/Core.abortSegmentLoading|abortSegmentLoading(kotlin.String;com.novage.p2pml.core.ByteRange?){}[0]
+    final fun applyDynamicConfig(com.novage.p2pml.core/DynamicCoreConfig) // com.novage.p2pml.core/Core.applyDynamicConfig|applyDynamicConfig(com.novage.p2pml.core.DynamicCoreConfig){}[0]
+    final fun close() // com.novage.p2pml.core/Core.close|close(){}[0]
+    final fun destroy() // com.novage.p2pml.core/Core.destroy|destroy(){}[0]
+    final fun setManifestResponseUrl(kotlin/String) // com.novage.p2pml.core/Core.setManifestResponseUrl|setManifestResponseUrl(kotlin.String){}[0]
+    final fun updatePlayback(com.novage.p2pml.core/PlaybackState) // com.novage.p2pml.core/Core.updatePlayback|updatePlayback(com.novage.p2pml.core.PlaybackState){}[0]
+    final suspend fun getConfig(): com.novage.p2pml.core/CoreConfig // com.novage.p2pml.core/Core.getConfig|getConfig(){}[0]
+    final suspend fun getStream(kotlin/String): com.novage.p2pml.core/Stream? // com.novage.p2pml.core/Core.getStream|getStream(kotlin.String){}[0]
+    final suspend fun getStreams(): kotlin.collections/List<com.novage.p2pml.core/Stream> // com.novage.p2pml.core/Core.getStreams|getStreams(){}[0]
+    final suspend fun hasSegment(kotlin/String, com.novage.p2pml.core/ByteRange? = ...): kotlin/Boolean // com.novage.p2pml.core/Core.hasSegment|hasSegment(kotlin.String;com.novage.p2pml.core.ByteRange?){}[0]
+    final suspend fun isSegmentIndex(kotlin/String, com.novage.p2pml.core/ByteRange? = ...): kotlin/Boolean // com.novage.p2pml.core/Core.isSegmentIndex|isSegmentIndex(kotlin.String;com.novage.p2pml.core.ByteRange?){}[0]
+    final suspend fun isSegmentLoadable(kotlin/String, com.novage.p2pml.core/ByteRange? = ...): kotlin/Boolean // com.novage.p2pml.core/Core.isSegmentLoadable|isSegmentLoadable(kotlin.String;com.novage.p2pml.core.ByteRange?){}[0]
+    final suspend fun loadSegment(kotlin/String, com.novage.p2pml.core/ByteRange? = ...): com.novage.p2pml.core/SegmentResponse // com.novage.p2pml.core/Core.loadSegment|loadSegment(kotlin.String;com.novage.p2pml.core.ByteRange?){}[0]
+    final suspend fun processManifest(kotlin/String, kotlin/String? = ..., kotlin/String): com.novage.p2pml.core/ProcessedManifest? // com.novage.p2pml.core/Core.processManifest|processManifest(kotlin.String;kotlin.String?;kotlin.String){}[0]
+    final suspend fun processSegmentIndex(kotlin/String, com.novage.p2pml.core/ByteRange?, kotlin/ByteArray): com.novage.p2pml.core/ProcessedManifest? // com.novage.p2pml.core/Core.processSegmentIndex|processSegmentIndex(kotlin.String;com.novage.p2pml.core.ByteRange?;kotlin.ByteArray){}[0]
+}
+
+final class com.novage.p2pml.core/CoreConfig : com.novage.p2pml.core/StreamConfig { // com.novage.p2pml.core/CoreConfig|null[0]
+    constructor <init>() // com.novage.p2pml.core/CoreConfig.<init>|<init>(){}[0]
+
+    final var mainStream // com.novage.p2pml.core/CoreConfig.mainStream|{}mainStream[0]
+        final fun <get-mainStream>(): com.novage.p2pml.core/StreamConfig? // com.novage.p2pml.core/CoreConfig.mainStream.<get-mainStream>|<get-mainStream>(){}[0]
+        final fun <set-mainStream>(com.novage.p2pml.core/StreamConfig?) // com.novage.p2pml.core/CoreConfig.mainStream.<set-mainStream>|<set-mainStream>(com.novage.p2pml.core.StreamConfig?){}[0]
+    final var secondaryStream // com.novage.p2pml.core/CoreConfig.secondaryStream|{}secondaryStream[0]
+        final fun <get-secondaryStream>(): com.novage.p2pml.core/StreamConfig? // com.novage.p2pml.core/CoreConfig.secondaryStream.<get-secondaryStream>|<get-secondaryStream>(){}[0]
+        final fun <set-secondaryStream>(com.novage.p2pml.core/StreamConfig?) // com.novage.p2pml.core/CoreConfig.secondaryStream.<set-secondaryStream>|<set-secondaryStream>(com.novage.p2pml.core.StreamConfig?){}[0]
+    final var segmentMemoryStorageLimit // com.novage.p2pml.core/CoreConfig.segmentMemoryStorageLimit|{}segmentMemoryStorageLimit[0]
+        final fun <get-segmentMemoryStorageLimit>(): kotlin/Double? // com.novage.p2pml.core/CoreConfig.segmentMemoryStorageLimit.<get-segmentMemoryStorageLimit>|<get-segmentMemoryStorageLimit>(){}[0]
+        final fun <set-segmentMemoryStorageLimit>(kotlin/Double?) // com.novage.p2pml.core/CoreConfig.segmentMemoryStorageLimit.<set-segmentMemoryStorageLimit>|<set-segmentMemoryStorageLimit>(kotlin.Double?){}[0]
+    final var trackerClientVersionPrefix // com.novage.p2pml.core/CoreConfig.trackerClientVersionPrefix|{}trackerClientVersionPrefix[0]
+        final fun <get-trackerClientVersionPrefix>(): kotlin/String? // com.novage.p2pml.core/CoreConfig.trackerClientVersionPrefix.<get-trackerClientVersionPrefix>|<get-trackerClientVersionPrefix>(){}[0]
+        final fun <set-trackerClientVersionPrefix>(kotlin/String?) // com.novage.p2pml.core/CoreConfig.trackerClientVersionPrefix.<set-trackerClientVersionPrefix>|<set-trackerClientVersionPrefix>(kotlin.String?){}[0]
+}
+
+final class com.novage.p2pml.core/CoreRequestError : kotlin/Exception { // com.novage.p2pml.core/CoreRequestError|null[0]
+    constructor <init>(kotlin/String, kotlin/String) // com.novage.p2pml.core/CoreRequestError.<init>|<init>(kotlin.String;kotlin.String){}[0]
+
+    final val type // com.novage.p2pml.core/CoreRequestError.type|{}type[0]
+        final fun <get-type>(): kotlin/String // com.novage.p2pml.core/CoreRequestError.type.<get-type>|<get-type>(){}[0]
+}
+
+final class com.novage.p2pml.core/DashSegmentMarkers { // com.novage.p2pml.core/DashSegmentMarkers|null[0]
+    constructor <init>(kotlin/Double) // com.novage.p2pml.core/DashSegmentMarkers.<init>|<init>(kotlin.Double){}[0]
+
+    final val periodStart // com.novage.p2pml.core/DashSegmentMarkers.periodStart|{}periodStart[0]
+        final fun <get-periodStart>(): kotlin/Double // com.novage.p2pml.core/DashSegmentMarkers.periodStart.<get-periodStart>|<get-periodStart>(){}[0]
+
+    final fun component1(): kotlin/Double // com.novage.p2pml.core/DashSegmentMarkers.component1|component1(){}[0]
+    final fun copy(kotlin/Double = ...): com.novage.p2pml.core/DashSegmentMarkers // com.novage.p2pml.core/DashSegmentMarkers.copy|copy(kotlin.Double){}[0]
+    final fun equals(kotlin/Any?): kotlin/Boolean // com.novage.p2pml.core/DashSegmentMarkers.equals|equals(kotlin.Any?){}[0]
+    final fun hashCode(): kotlin/Int // com.novage.p2pml.core/DashSegmentMarkers.hashCode|hashCode(){}[0]
+    final fun toString(): kotlin/String // com.novage.p2pml.core/DashSegmentMarkers.toString|toString(){}[0]
+}
+
+final class com.novage.p2pml.core/DynamicCoreConfig : com.novage.p2pml.core/DynamicStreamConfig { // com.novage.p2pml.core/DynamicCoreConfig|null[0]
+    constructor <init>() // com.novage.p2pml.core/DynamicCoreConfig.<init>|<init>(){}[0]
+
+    final var mainStream // com.novage.p2pml.core/DynamicCoreConfig.mainStream|{}mainStream[0]
+        final fun <get-mainStream>(): com.novage.p2pml.core/DynamicStreamConfig? // com.novage.p2pml.core/DynamicCoreConfig.mainStream.<get-mainStream>|<get-mainStream>(){}[0]
+        final fun <set-mainStream>(com.novage.p2pml.core/DynamicStreamConfig?) // com.novage.p2pml.core/DynamicCoreConfig.mainStream.<set-mainStream>|<set-mainStream>(com.novage.p2pml.core.DynamicStreamConfig?){}[0]
+    final var secondaryStream // com.novage.p2pml.core/DynamicCoreConfig.secondaryStream|{}secondaryStream[0]
+        final fun <get-secondaryStream>(): com.novage.p2pml.core/DynamicStreamConfig? // com.novage.p2pml.core/DynamicCoreConfig.secondaryStream.<get-secondaryStream>|<get-secondaryStream>(){}[0]
+        final fun <set-secondaryStream>(com.novage.p2pml.core/DynamicStreamConfig?) // com.novage.p2pml.core/DynamicCoreConfig.secondaryStream.<set-secondaryStream>|<set-secondaryStream>(com.novage.p2pml.core.DynamicStreamConfig?){}[0]
+    final var segmentMemoryStorageLimit // com.novage.p2pml.core/DynamicCoreConfig.segmentMemoryStorageLimit|{}segmentMemoryStorageLimit[0]
+        final fun <get-segmentMemoryStorageLimit>(): kotlin/Double? // com.novage.p2pml.core/DynamicCoreConfig.segmentMemoryStorageLimit.<get-segmentMemoryStorageLimit>|<get-segmentMemoryStorageLimit>(){}[0]
+        final fun <set-segmentMemoryStorageLimit>(kotlin/Double?) // com.novage.p2pml.core/DynamicCoreConfig.segmentMemoryStorageLimit.<set-segmentMemoryStorageLimit>|<set-segmentMemoryStorageLimit>(kotlin.Double?){}[0]
+    final var trackerClientVersionPrefix // com.novage.p2pml.core/DynamicCoreConfig.trackerClientVersionPrefix|{}trackerClientVersionPrefix[0]
+        final fun <get-trackerClientVersionPrefix>(): kotlin/String? // com.novage.p2pml.core/DynamicCoreConfig.trackerClientVersionPrefix.<get-trackerClientVersionPrefix>|<get-trackerClientVersionPrefix>(){}[0]
+        final fun <set-trackerClientVersionPrefix>(kotlin/String?) // com.novage.p2pml.core/DynamicCoreConfig.trackerClientVersionPrefix.<set-trackerClientVersionPrefix>|<set-trackerClientVersionPrefix>(kotlin.String?){}[0]
+}
+
+final class com.novage.p2pml.core/EventError { // com.novage.p2pml.core/EventError|null[0]
+    constructor <init>(kotlin/String, kotlin/String?, kotlin/String, kotlin/Double?, com.novage.p2pml.core/EventError?) // com.novage.p2pml.core/EventError.<init>|<init>(kotlin.String;kotlin.String?;kotlin.String;kotlin.Double?;com.novage.p2pml.core.EventError?){}[0]
+
+    final val cause // com.novage.p2pml.core/EventError.cause|{}cause[0]
+        final fun <get-cause>(): com.novage.p2pml.core/EventError? // com.novage.p2pml.core/EventError.cause.<get-cause>|<get-cause>(){}[0]
+    final val message // com.novage.p2pml.core/EventError.message|{}message[0]
+        final fun <get-message>(): kotlin/String // com.novage.p2pml.core/EventError.message.<get-message>|<get-message>(){}[0]
+    final val name // com.novage.p2pml.core/EventError.name|{}name[0]
+        final fun <get-name>(): kotlin/String // com.novage.p2pml.core/EventError.name.<get-name>|<get-name>(){}[0]
+    final val timestamp // com.novage.p2pml.core/EventError.timestamp|{}timestamp[0]
+        final fun <get-timestamp>(): kotlin/Double? // com.novage.p2pml.core/EventError.timestamp.<get-timestamp>|<get-timestamp>(){}[0]
+    final val type // com.novage.p2pml.core/EventError.type|{}type[0]
+        final fun <get-type>(): kotlin/String? // com.novage.p2pml.core/EventError.type.<get-type>|<get-type>(){}[0]
+
+    final fun component1(): kotlin/String // com.novage.p2pml.core/EventError.component1|component1(){}[0]
+    final fun component2(): kotlin/String? // com.novage.p2pml.core/EventError.component2|component2(){}[0]
+    final fun component3(): kotlin/String // com.novage.p2pml.core/EventError.component3|component3(){}[0]
+    final fun component4(): kotlin/Double? // com.novage.p2pml.core/EventError.component4|component4(){}[0]
+    final fun component5(): com.novage.p2pml.core/EventError? // com.novage.p2pml.core/EventError.component5|component5(){}[0]
+    final fun copy(kotlin/String = ..., kotlin/String? = ..., kotlin/String = ..., kotlin/Double? = ..., com.novage.p2pml.core/EventError? = ...): com.novage.p2pml.core/EventError // com.novage.p2pml.core/EventError.copy|copy(kotlin.String;kotlin.String?;kotlin.String;kotlin.Double?;com.novage.p2pml.core.EventError?){}[0]
+    final fun equals(kotlin/Any?): kotlin/Boolean // com.novage.p2pml.core/EventError.equals|equals(kotlin.Any?){}[0]
+    final fun hashCode(): kotlin/Int // com.novage.p2pml.core/EventError.hashCode|hashCode(){}[0]
+    final fun toString(): kotlin/String // com.novage.p2pml.core/EventError.toString|toString(){}[0]
+}
+
+final class com.novage.p2pml.core/HlsSegmentMarkers { // com.novage.p2pml.core/HlsSegmentMarkers|null[0]
+    constructor <init>(kotlin/Boolean, kotlin/String?, kotlin/String?, kotlin/String?) // com.novage.p2pml.core/HlsSegmentMarkers.<init>|<init>(kotlin.Boolean;kotlin.String?;kotlin.String?;kotlin.String?){}[0]
+
+    final val cueIn // com.novage.p2pml.core/HlsSegmentMarkers.cueIn|{}cueIn[0]
+        final fun <get-cueIn>(): kotlin/String? // com.novage.p2pml.core/HlsSegmentMarkers.cueIn.<get-cueIn>|<get-cueIn>(){}[0]
+    final val cueOut // com.novage.p2pml.core/HlsSegmentMarkers.cueOut|{}cueOut[0]
+        final fun <get-cueOut>(): kotlin/String? // com.novage.p2pml.core/HlsSegmentMarkers.cueOut.<get-cueOut>|<get-cueOut>(){}[0]
+    final val cueOutCont // com.novage.p2pml.core/HlsSegmentMarkers.cueOutCont|{}cueOutCont[0]
+        final fun <get-cueOutCont>(): kotlin/String? // com.novage.p2pml.core/HlsSegmentMarkers.cueOutCont.<get-cueOutCont>|<get-cueOutCont>(){}[0]
+    final val discontinuity // com.novage.p2pml.core/HlsSegmentMarkers.discontinuity|{}discontinuity[0]
+        final fun <get-discontinuity>(): kotlin/Boolean // com.novage.p2pml.core/HlsSegmentMarkers.discontinuity.<get-discontinuity>|<get-discontinuity>(){}[0]
+
+    final fun component1(): kotlin/Boolean // com.novage.p2pml.core/HlsSegmentMarkers.component1|component1(){}[0]
+    final fun component2(): kotlin/String? // com.novage.p2pml.core/HlsSegmentMarkers.component2|component2(){}[0]
+    final fun component3(): kotlin/String? // com.novage.p2pml.core/HlsSegmentMarkers.component3|component3(){}[0]
+    final fun component4(): kotlin/String? // com.novage.p2pml.core/HlsSegmentMarkers.component4|component4(){}[0]
+    final fun copy(kotlin/Boolean = ..., kotlin/String? = ..., kotlin/String? = ..., kotlin/String? = ...): com.novage.p2pml.core/HlsSegmentMarkers // com.novage.p2pml.core/HlsSegmentMarkers.copy|copy(kotlin.Boolean;kotlin.String?;kotlin.String?;kotlin.String?){}[0]
+    final fun equals(kotlin/Any?): kotlin/Boolean // com.novage.p2pml.core/HlsSegmentMarkers.equals|equals(kotlin.Any?){}[0]
+    final fun hashCode(): kotlin/Int // com.novage.p2pml.core/HlsSegmentMarkers.hashCode|hashCode(){}[0]
+    final fun toString(): kotlin/String // com.novage.p2pml.core/HlsSegmentMarkers.toString|toString(){}[0]
+}
+
+final class com.novage.p2pml.core/HttpRequest { // com.novage.p2pml.core/HttpRequest|null[0]
+    constructor <init>(kotlin/String, kotlin.collections/Map<kotlin/String, kotlin/String> = ...) // com.novage.p2pml.core/HttpRequest.<init>|<init>(kotlin.String;kotlin.collections.Map<kotlin.String,kotlin.String>){}[0]
+
+    final val headers // com.novage.p2pml.core/HttpRequest.headers|{}headers[0]
+        final fun <get-headers>(): kotlin.collections/Map<kotlin/String, kotlin/String> // com.novage.p2pml.core/HttpRequest.headers.<get-headers>|<get-headers>(){}[0]
+    final val url // com.novage.p2pml.core/HttpRequest.url|{}url[0]
+        final fun <get-url>(): kotlin/String // com.novage.p2pml.core/HttpRequest.url.<get-url>|<get-url>(){}[0]
+
+    final fun component1(): kotlin/String // com.novage.p2pml.core/HttpRequest.component1|component1(){}[0]
+    final fun component2(): kotlin.collections/Map<kotlin/String, kotlin/String> // com.novage.p2pml.core/HttpRequest.component2|component2(){}[0]
+    final fun copy(kotlin/String = ..., kotlin.collections/Map<kotlin/String, kotlin/String> = ...): com.novage.p2pml.core/HttpRequest // com.novage.p2pml.core/HttpRequest.copy|copy(kotlin.String;kotlin.collections.Map<kotlin.String,kotlin.String>){}[0]
+    final fun equals(kotlin/Any?): kotlin/Boolean // com.novage.p2pml.core/HttpRequest.equals|equals(kotlin.Any?){}[0]
+    final fun hashCode(): kotlin/Int // com.novage.p2pml.core/HttpRequest.hashCode|hashCode(){}[0]
+    final fun toString(): kotlin/String // com.novage.p2pml.core/HttpRequest.toString|toString(){}[0]
+}
+
+final class com.novage.p2pml.core/HttpRequestSetupContext { // com.novage.p2pml.core/HttpRequestSetupContext|null[0]
+    constructor <init>(kotlin/String, com.novage.p2pml.core/ByteRange?, com.novage.p2pml.core/RequestByteRange?) // com.novage.p2pml.core/HttpRequestSetupContext.<init>|<init>(kotlin.String;com.novage.p2pml.core.ByteRange?;com.novage.p2pml.core.RequestByteRange?){}[0]
+
+    final val requestByteRange // com.novage.p2pml.core/HttpRequestSetupContext.requestByteRange|{}requestByteRange[0]
+        final fun <get-requestByteRange>(): com.novage.p2pml.core/RequestByteRange? // com.novage.p2pml.core/HttpRequestSetupContext.requestByteRange.<get-requestByteRange>|<get-requestByteRange>(){}[0]
+    final val segmentByteRange // com.novage.p2pml.core/HttpRequestSetupContext.segmentByteRange|{}segmentByteRange[0]
+        final fun <get-segmentByteRange>(): com.novage.p2pml.core/ByteRange? // com.novage.p2pml.core/HttpRequestSetupContext.segmentByteRange.<get-segmentByteRange>|<get-segmentByteRange>(){}[0]
+    final val segmentUrl // com.novage.p2pml.core/HttpRequestSetupContext.segmentUrl|{}segmentUrl[0]
+        final fun <get-segmentUrl>(): kotlin/String // com.novage.p2pml.core/HttpRequestSetupContext.segmentUrl.<get-segmentUrl>|<get-segmentUrl>(){}[0]
+
+    final fun component1(): kotlin/String // com.novage.p2pml.core/HttpRequestSetupContext.component1|component1(){}[0]
+    final fun component2(): com.novage.p2pml.core/ByteRange? // com.novage.p2pml.core/HttpRequestSetupContext.component2|component2(){}[0]
+    final fun component3(): com.novage.p2pml.core/RequestByteRange? // com.novage.p2pml.core/HttpRequestSetupContext.component3|component3(){}[0]
+    final fun copy(kotlin/String = ..., com.novage.p2pml.core/ByteRange? = ..., com.novage.p2pml.core/RequestByteRange? = ...): com.novage.p2pml.core/HttpRequestSetupContext // com.novage.p2pml.core/HttpRequestSetupContext.copy|copy(kotlin.String;com.novage.p2pml.core.ByteRange?;com.novage.p2pml.core.RequestByteRange?){}[0]
+    final fun equals(kotlin/Any?): kotlin/Boolean // com.novage.p2pml.core/HttpRequestSetupContext.equals|equals(kotlin.Any?){}[0]
+    final fun hashCode(): kotlin/Int // com.novage.p2pml.core/HttpRequestSetupContext.hashCode|hashCode(){}[0]
+    final fun toString(): kotlin/String // com.novage.p2pml.core/HttpRequestSetupContext.toString|toString(){}[0]
+}
+
+final class com.novage.p2pml.core/IceServer { // com.novage.p2pml.core/IceServer|null[0]
+    constructor <init>(kotlin.collections/List<kotlin/String>, kotlin/String? = ..., kotlin/String? = ...) // com.novage.p2pml.core/IceServer.<init>|<init>(kotlin.collections.List<kotlin.String>;kotlin.String?;kotlin.String?){}[0]
+
+    final val credential // com.novage.p2pml.core/IceServer.credential|{}credential[0]
+        final fun <get-credential>(): kotlin/String? // com.novage.p2pml.core/IceServer.credential.<get-credential>|<get-credential>(){}[0]
+    final val urls // com.novage.p2pml.core/IceServer.urls|{}urls[0]
+        final fun <get-urls>(): kotlin.collections/List<kotlin/String> // com.novage.p2pml.core/IceServer.urls.<get-urls>|<get-urls>(){}[0]
+    final val username // com.novage.p2pml.core/IceServer.username|{}username[0]
+        final fun <get-username>(): kotlin/String? // com.novage.p2pml.core/IceServer.username.<get-username>|<get-username>(){}[0]
+}
+
+final class com.novage.p2pml.core/LiveDelay { // com.novage.p2pml.core/LiveDelay|null[0]
+    constructor <init>(kotlin/Double, kotlin/Double, kotlin/Double, kotlin/Double) // com.novage.p2pml.core/LiveDelay.<init>|<init>(kotlin.Double;kotlin.Double;kotlin.Double;kotlin.Double){}[0]
+
+    final val delay // com.novage.p2pml.core/LiveDelay.delay|{}delay[0]
+        final fun <get-delay>(): kotlin/Double // com.novage.p2pml.core/LiveDelay.delay.<get-delay>|<get-delay>(){}[0]
+    final val maxLiveLatency // com.novage.p2pml.core/LiveDelay.maxLiveLatency|{}maxLiveLatency[0]
+        final fun <get-maxLiveLatency>(): kotlin/Double // com.novage.p2pml.core/LiveDelay.maxLiveLatency.<get-maxLiveLatency>|<get-maxLiveLatency>(){}[0]
+    final val playerBuffer // com.novage.p2pml.core/LiveDelay.playerBuffer|{}playerBuffer[0]
+        final fun <get-playerBuffer>(): kotlin/Double // com.novage.p2pml.core/LiveDelay.playerBuffer.<get-playerBuffer>|<get-playerBuffer>(){}[0]
+    final val segment // com.novage.p2pml.core/LiveDelay.segment|{}segment[0]
+        final fun <get-segment>(): kotlin/Double // com.novage.p2pml.core/LiveDelay.segment.<get-segment>|<get-segment>(){}[0]
+
+    final fun component1(): kotlin/Double // com.novage.p2pml.core/LiveDelay.component1|component1(){}[0]
+    final fun component2(): kotlin/Double // com.novage.p2pml.core/LiveDelay.component2|component2(){}[0]
+    final fun component3(): kotlin/Double // com.novage.p2pml.core/LiveDelay.component3|component3(){}[0]
+    final fun component4(): kotlin/Double // com.novage.p2pml.core/LiveDelay.component4|component4(){}[0]
+    final fun copy(kotlin/Double = ..., kotlin/Double = ..., kotlin/Double = ..., kotlin/Double = ...): com.novage.p2pml.core/LiveDelay // com.novage.p2pml.core/LiveDelay.copy|copy(kotlin.Double;kotlin.Double;kotlin.Double;kotlin.Double){}[0]
+    final fun equals(kotlin/Any?): kotlin/Boolean // com.novage.p2pml.core/LiveDelay.equals|equals(kotlin.Any?){}[0]
+    final fun hashCode(): kotlin/Int // com.novage.p2pml.core/LiveDelay.hashCode|hashCode(){}[0]
+    final fun toString(): kotlin/String // com.novage.p2pml.core/LiveDelay.toString|toString(){}[0]
+}
+
+final class com.novage.p2pml.core/ManifestInfo { // com.novage.p2pml.core/ManifestInfo|null[0]
+    constructor <init>(kotlin/String, kotlin/String, kotlin.collections/List<com.novage.p2pml.core/ManifestStreamInfo>) // com.novage.p2pml.core/ManifestInfo.<init>|<init>(kotlin.String;kotlin.String;kotlin.collections.List<com.novage.p2pml.core.ManifestStreamInfo>){}[0]
+
+    final val streams // com.novage.p2pml.core/ManifestInfo.streams|{}streams[0]
+        final fun <get-streams>(): kotlin.collections/List<com.novage.p2pml.core/ManifestStreamInfo> // com.novage.p2pml.core/ManifestInfo.streams.<get-streams>|<get-streams>(){}[0]
+    final val text // com.novage.p2pml.core/ManifestInfo.text|{}text[0]
+        final fun <get-text>(): kotlin/String // com.novage.p2pml.core/ManifestInfo.text.<get-text>|<get-text>(){}[0]
+    final val url // com.novage.p2pml.core/ManifestInfo.url|{}url[0]
+        final fun <get-url>(): kotlin/String // com.novage.p2pml.core/ManifestInfo.url.<get-url>|<get-url>(){}[0]
+
+    final fun component1(): kotlin/String // com.novage.p2pml.core/ManifestInfo.component1|component1(){}[0]
+    final fun component2(): kotlin/String // com.novage.p2pml.core/ManifestInfo.component2|component2(){}[0]
+    final fun component3(): kotlin.collections/List<com.novage.p2pml.core/ManifestStreamInfo> // com.novage.p2pml.core/ManifestInfo.component3|component3(){}[0]
+    final fun copy(kotlin/String = ..., kotlin/String = ..., kotlin.collections/List<com.novage.p2pml.core/ManifestStreamInfo> = ...): com.novage.p2pml.core/ManifestInfo // com.novage.p2pml.core/ManifestInfo.copy|copy(kotlin.String;kotlin.String;kotlin.collections.List<com.novage.p2pml.core.ManifestStreamInfo>){}[0]
+    final fun equals(kotlin/Any?): kotlin/Boolean // com.novage.p2pml.core/ManifestInfo.equals|equals(kotlin.Any?){}[0]
+    final fun hashCode(): kotlin/Int // com.novage.p2pml.core/ManifestInfo.hashCode|hashCode(){}[0]
+    final fun toString(): kotlin/String // com.novage.p2pml.core/ManifestInfo.toString|toString(){}[0]
+}
+
+final class com.novage.p2pml.core/ManifestStreamInfo { // com.novage.p2pml.core/ManifestStreamInfo|null[0]
+    constructor <init>(kotlin/String, com.novage.p2pml.core/StreamType, kotlin/String, kotlin/Int?, com.novage.p2pml.core/StreamProperties) // com.novage.p2pml.core/ManifestStreamInfo.<init>|<init>(kotlin.String;com.novage.p2pml.core.StreamType;kotlin.String;kotlin.Int?;com.novage.p2pml.core.StreamProperties){}[0]
+
+    final val defaultStreamId // com.novage.p2pml.core/ManifestStreamInfo.defaultStreamId|{}defaultStreamId[0]
+        final fun <get-defaultStreamId>(): kotlin/String // com.novage.p2pml.core/ManifestStreamInfo.defaultStreamId.<get-defaultStreamId>|<get-defaultStreamId>(){}[0]
+    final val index // com.novage.p2pml.core/ManifestStreamInfo.index|{}index[0]
+        final fun <get-index>(): kotlin/Int? // com.novage.p2pml.core/ManifestStreamInfo.index.<get-index>|<get-index>(){}[0]
+    final val properties // com.novage.p2pml.core/ManifestStreamInfo.properties|{}properties[0]
+        final fun <get-properties>(): com.novage.p2pml.core/StreamProperties // com.novage.p2pml.core/ManifestStreamInfo.properties.<get-properties>|<get-properties>(){}[0]
+    final val runtimeId // com.novage.p2pml.core/ManifestStreamInfo.runtimeId|{}runtimeId[0]
+        final fun <get-runtimeId>(): kotlin/String // com.novage.p2pml.core/ManifestStreamInfo.runtimeId.<get-runtimeId>|<get-runtimeId>(){}[0]
+    final val streamType // com.novage.p2pml.core/ManifestStreamInfo.streamType|{}streamType[0]
+        final fun <get-streamType>(): com.novage.p2pml.core/StreamType // com.novage.p2pml.core/ManifestStreamInfo.streamType.<get-streamType>|<get-streamType>(){}[0]
+
+    final fun component1(): kotlin/String // com.novage.p2pml.core/ManifestStreamInfo.component1|component1(){}[0]
+    final fun component2(): com.novage.p2pml.core/StreamType // com.novage.p2pml.core/ManifestStreamInfo.component2|component2(){}[0]
+    final fun component3(): kotlin/String // com.novage.p2pml.core/ManifestStreamInfo.component3|component3(){}[0]
+    final fun component4(): kotlin/Int? // com.novage.p2pml.core/ManifestStreamInfo.component4|component4(){}[0]
+    final fun component5(): com.novage.p2pml.core/StreamProperties // com.novage.p2pml.core/ManifestStreamInfo.component5|component5(){}[0]
+    final fun copy(kotlin/String = ..., com.novage.p2pml.core/StreamType = ..., kotlin/String = ..., kotlin/Int? = ..., com.novage.p2pml.core/StreamProperties = ...): com.novage.p2pml.core/ManifestStreamInfo // com.novage.p2pml.core/ManifestStreamInfo.copy|copy(kotlin.String;com.novage.p2pml.core.StreamType;kotlin.String;kotlin.Int?;com.novage.p2pml.core.StreamProperties){}[0]
+    final fun equals(kotlin/Any?): kotlin/Boolean // com.novage.p2pml.core/ManifestStreamInfo.equals|equals(kotlin.Any?){}[0]
+    final fun hashCode(): kotlin/Int // com.novage.p2pml.core/ManifestStreamInfo.hashCode|hashCode(){}[0]
+    final fun toString(): kotlin/String // com.novage.p2pml.core/ManifestStreamInfo.toString|toString(){}[0]
+}
+
+final class com.novage.p2pml.core/P2PSegmentContext { // com.novage.p2pml.core/P2PSegmentContext|null[0]
+    constructor <init>(kotlin/String, com.novage.p2pml.core/ByteRange?, kotlin/ByteArray) // com.novage.p2pml.core/P2PSegmentContext.<init>|<init>(kotlin.String;com.novage.p2pml.core.ByteRange?;kotlin.ByteArray){}[0]
+
+    final val byteRange // com.novage.p2pml.core/P2PSegmentContext.byteRange|{}byteRange[0]
+        final fun <get-byteRange>(): com.novage.p2pml.core/ByteRange? // com.novage.p2pml.core/P2PSegmentContext.byteRange.<get-byteRange>|<get-byteRange>(){}[0]
+    final val data // com.novage.p2pml.core/P2PSegmentContext.data|{}data[0]
+        final fun <get-data>(): kotlin/ByteArray // com.novage.p2pml.core/P2PSegmentContext.data.<get-data>|<get-data>(){}[0]
+    final val url // com.novage.p2pml.core/P2PSegmentContext.url|{}url[0]
+        final fun <get-url>(): kotlin/String // com.novage.p2pml.core/P2PSegmentContext.url.<get-url>|<get-url>(){}[0]
+}
+
+final class com.novage.p2pml.core/PeerConnectErrorDetails { // com.novage.p2pml.core/PeerConnectErrorDetails|null[0]
+    constructor <init>(kotlin/String, kotlin/String, com.novage.p2pml.core/StreamType, kotlin/String, com.novage.p2pml.core/EventError) // com.novage.p2pml.core/PeerConnectErrorDetails.<init>|<init>(kotlin.String;kotlin.String;com.novage.p2pml.core.StreamType;kotlin.String;com.novage.p2pml.core.EventError){}[0]
+
+    final val error // com.novage.p2pml.core/PeerConnectErrorDetails.error|{}error[0]
+        final fun <get-error>(): com.novage.p2pml.core/EventError // com.novage.p2pml.core/PeerConnectErrorDetails.error.<get-error>|<get-error>(){}[0]
+    final val infoHash // com.novage.p2pml.core/PeerConnectErrorDetails.infoHash|{}infoHash[0]
+        final fun <get-infoHash>(): kotlin/String // com.novage.p2pml.core/PeerConnectErrorDetails.infoHash.<get-infoHash>|<get-infoHash>(){}[0]
+    final val peerId // com.novage.p2pml.core/PeerConnectErrorDetails.peerId|{}peerId[0]
+        final fun <get-peerId>(): kotlin/String // com.novage.p2pml.core/PeerConnectErrorDetails.peerId.<get-peerId>|<get-peerId>(){}[0]
+    final val streamType // com.novage.p2pml.core/PeerConnectErrorDetails.streamType|{}streamType[0]
+        final fun <get-streamType>(): com.novage.p2pml.core/StreamType // com.novage.p2pml.core/PeerConnectErrorDetails.streamType.<get-streamType>|<get-streamType>(){}[0]
+    final val trackerUrl // com.novage.p2pml.core/PeerConnectErrorDetails.trackerUrl|{}trackerUrl[0]
+        final fun <get-trackerUrl>(): kotlin/String // com.novage.p2pml.core/PeerConnectErrorDetails.trackerUrl.<get-trackerUrl>|<get-trackerUrl>(){}[0]
+
+    final fun component1(): kotlin/String // com.novage.p2pml.core/PeerConnectErrorDetails.component1|component1(){}[0]
+    final fun component2(): kotlin/String // com.novage.p2pml.core/PeerConnectErrorDetails.component2|component2(){}[0]
+    final fun component3(): com.novage.p2pml.core/StreamType // com.novage.p2pml.core/PeerConnectErrorDetails.component3|component3(){}[0]
+    final fun component4(): kotlin/String // com.novage.p2pml.core/PeerConnectErrorDetails.component4|component4(){}[0]
+    final fun component5(): com.novage.p2pml.core/EventError // com.novage.p2pml.core/PeerConnectErrorDetails.component5|component5(){}[0]
+    final fun copy(kotlin/String = ..., kotlin/String = ..., com.novage.p2pml.core/StreamType = ..., kotlin/String = ..., com.novage.p2pml.core/EventError = ...): com.novage.p2pml.core/PeerConnectErrorDetails // com.novage.p2pml.core/PeerConnectErrorDetails.copy|copy(kotlin.String;kotlin.String;com.novage.p2pml.core.StreamType;kotlin.String;com.novage.p2pml.core.EventError){}[0]
+    final fun equals(kotlin/Any?): kotlin/Boolean // com.novage.p2pml.core/PeerConnectErrorDetails.equals|equals(kotlin.Any?){}[0]
+    final fun hashCode(): kotlin/Int // com.novage.p2pml.core/PeerConnectErrorDetails.hashCode|hashCode(){}[0]
+    final fun toString(): kotlin/String // com.novage.p2pml.core/PeerConnectErrorDetails.toString|toString(){}[0]
+}
+
+final class com.novage.p2pml.core/PeerDetails { // com.novage.p2pml.core/PeerDetails|null[0]
+    constructor <init>(kotlin/String, kotlin/String, com.novage.p2pml.core/StreamType, kotlin/String) // com.novage.p2pml.core/PeerDetails.<init>|<init>(kotlin.String;kotlin.String;com.novage.p2pml.core.StreamType;kotlin.String){}[0]
+
+    final val infoHash // com.novage.p2pml.core/PeerDetails.infoHash|{}infoHash[0]
+        final fun <get-infoHash>(): kotlin/String // com.novage.p2pml.core/PeerDetails.infoHash.<get-infoHash>|<get-infoHash>(){}[0]
+    final val peerId // com.novage.p2pml.core/PeerDetails.peerId|{}peerId[0]
+        final fun <get-peerId>(): kotlin/String // com.novage.p2pml.core/PeerDetails.peerId.<get-peerId>|<get-peerId>(){}[0]
+    final val streamType // com.novage.p2pml.core/PeerDetails.streamType|{}streamType[0]
+        final fun <get-streamType>(): com.novage.p2pml.core/StreamType // com.novage.p2pml.core/PeerDetails.streamType.<get-streamType>|<get-streamType>(){}[0]
+    final val trackerUrl // com.novage.p2pml.core/PeerDetails.trackerUrl|{}trackerUrl[0]
+        final fun <get-trackerUrl>(): kotlin/String // com.novage.p2pml.core/PeerDetails.trackerUrl.<get-trackerUrl>|<get-trackerUrl>(){}[0]
+
+    final fun component1(): kotlin/String // com.novage.p2pml.core/PeerDetails.component1|component1(){}[0]
+    final fun component2(): kotlin/String // com.novage.p2pml.core/PeerDetails.component2|component2(){}[0]
+    final fun component3(): com.novage.p2pml.core/StreamType // com.novage.p2pml.core/PeerDetails.component3|component3(){}[0]
+    final fun component4(): kotlin/String // com.novage.p2pml.core/PeerDetails.component4|component4(){}[0]
+    final fun copy(kotlin/String = ..., kotlin/String = ..., com.novage.p2pml.core/StreamType = ..., kotlin/String = ...): com.novage.p2pml.core/PeerDetails // com.novage.p2pml.core/PeerDetails.copy|copy(kotlin.String;kotlin.String;com.novage.p2pml.core.StreamType;kotlin.String){}[0]
+    final fun equals(kotlin/Any?): kotlin/Boolean // com.novage.p2pml.core/PeerDetails.equals|equals(kotlin.Any?){}[0]
+    final fun hashCode(): kotlin/Int // com.novage.p2pml.core/PeerDetails.hashCode|hashCode(){}[0]
+    final fun toString(): kotlin/String // com.novage.p2pml.core/PeerDetails.toString|toString(){}[0]
+}
+
+final class com.novage.p2pml.core/PeerErrorDetails { // com.novage.p2pml.core/PeerErrorDetails|null[0]
+    constructor <init>(kotlin/String, kotlin/String, com.novage.p2pml.core/StreamType, kotlin/String, com.novage.p2pml.core/EventError) // com.novage.p2pml.core/PeerErrorDetails.<init>|<init>(kotlin.String;kotlin.String;com.novage.p2pml.core.StreamType;kotlin.String;com.novage.p2pml.core.EventError){}[0]
+
+    final val error // com.novage.p2pml.core/PeerErrorDetails.error|{}error[0]
+        final fun <get-error>(): com.novage.p2pml.core/EventError // com.novage.p2pml.core/PeerErrorDetails.error.<get-error>|<get-error>(){}[0]
+    final val infoHash // com.novage.p2pml.core/PeerErrorDetails.infoHash|{}infoHash[0]
+        final fun <get-infoHash>(): kotlin/String // com.novage.p2pml.core/PeerErrorDetails.infoHash.<get-infoHash>|<get-infoHash>(){}[0]
+    final val peerId // com.novage.p2pml.core/PeerErrorDetails.peerId|{}peerId[0]
+        final fun <get-peerId>(): kotlin/String // com.novage.p2pml.core/PeerErrorDetails.peerId.<get-peerId>|<get-peerId>(){}[0]
+    final val streamType // com.novage.p2pml.core/PeerErrorDetails.streamType|{}streamType[0]
+        final fun <get-streamType>(): com.novage.p2pml.core/StreamType // com.novage.p2pml.core/PeerErrorDetails.streamType.<get-streamType>|<get-streamType>(){}[0]
+    final val trackerUrl // com.novage.p2pml.core/PeerErrorDetails.trackerUrl|{}trackerUrl[0]
+        final fun <get-trackerUrl>(): kotlin/String // com.novage.p2pml.core/PeerErrorDetails.trackerUrl.<get-trackerUrl>|<get-trackerUrl>(){}[0]
+
+    final fun component1(): kotlin/String // com.novage.p2pml.core/PeerErrorDetails.component1|component1(){}[0]
+    final fun component2(): kotlin/String // com.novage.p2pml.core/PeerErrorDetails.component2|component2(){}[0]
+    final fun component3(): com.novage.p2pml.core/StreamType // com.novage.p2pml.core/PeerErrorDetails.component3|component3(){}[0]
+    final fun component4(): kotlin/String // com.novage.p2pml.core/PeerErrorDetails.component4|component4(){}[0]
+    final fun component5(): com.novage.p2pml.core/EventError // com.novage.p2pml.core/PeerErrorDetails.component5|component5(){}[0]
+    final fun copy(kotlin/String = ..., kotlin/String = ..., com.novage.p2pml.core/StreamType = ..., kotlin/String = ..., com.novage.p2pml.core/EventError = ...): com.novage.p2pml.core/PeerErrorDetails // com.novage.p2pml.core/PeerErrorDetails.copy|copy(kotlin.String;kotlin.String;com.novage.p2pml.core.StreamType;kotlin.String;com.novage.p2pml.core.EventError){}[0]
+    final fun equals(kotlin/Any?): kotlin/Boolean // com.novage.p2pml.core/PeerErrorDetails.equals|equals(kotlin.Any?){}[0]
+    final fun hashCode(): kotlin/Int // com.novage.p2pml.core/PeerErrorDetails.hashCode|hashCode(){}[0]
+    final fun toString(): kotlin/String // com.novage.p2pml.core/PeerErrorDetails.toString|toString(){}[0]
+}
+
+final class com.novage.p2pml.core/PeerWarningDetails { // com.novage.p2pml.core/PeerWarningDetails|null[0]
+    constructor <init>(kotlin/String, kotlin/String, com.novage.p2pml.core/StreamType, kotlin/String, com.novage.p2pml.core/EventError) // com.novage.p2pml.core/PeerWarningDetails.<init>|<init>(kotlin.String;kotlin.String;com.novage.p2pml.core.StreamType;kotlin.String;com.novage.p2pml.core.EventError){}[0]
+
+    final val infoHash // com.novage.p2pml.core/PeerWarningDetails.infoHash|{}infoHash[0]
+        final fun <get-infoHash>(): kotlin/String // com.novage.p2pml.core/PeerWarningDetails.infoHash.<get-infoHash>|<get-infoHash>(){}[0]
+    final val peerId // com.novage.p2pml.core/PeerWarningDetails.peerId|{}peerId[0]
+        final fun <get-peerId>(): kotlin/String // com.novage.p2pml.core/PeerWarningDetails.peerId.<get-peerId>|<get-peerId>(){}[0]
+    final val streamType // com.novage.p2pml.core/PeerWarningDetails.streamType|{}streamType[0]
+        final fun <get-streamType>(): com.novage.p2pml.core/StreamType // com.novage.p2pml.core/PeerWarningDetails.streamType.<get-streamType>|<get-streamType>(){}[0]
+    final val trackerUrl // com.novage.p2pml.core/PeerWarningDetails.trackerUrl|{}trackerUrl[0]
+        final fun <get-trackerUrl>(): kotlin/String // com.novage.p2pml.core/PeerWarningDetails.trackerUrl.<get-trackerUrl>|<get-trackerUrl>(){}[0]
+    final val warning // com.novage.p2pml.core/PeerWarningDetails.warning|{}warning[0]
+        final fun <get-warning>(): com.novage.p2pml.core/EventError // com.novage.p2pml.core/PeerWarningDetails.warning.<get-warning>|<get-warning>(){}[0]
+
+    final fun component1(): kotlin/String // com.novage.p2pml.core/PeerWarningDetails.component1|component1(){}[0]
+    final fun component2(): kotlin/String // com.novage.p2pml.core/PeerWarningDetails.component2|component2(){}[0]
+    final fun component3(): com.novage.p2pml.core/StreamType // com.novage.p2pml.core/PeerWarningDetails.component3|component3(){}[0]
+    final fun component4(): kotlin/String // com.novage.p2pml.core/PeerWarningDetails.component4|component4(){}[0]
+    final fun component5(): com.novage.p2pml.core/EventError // com.novage.p2pml.core/PeerWarningDetails.component5|component5(){}[0]
+    final fun copy(kotlin/String = ..., kotlin/String = ..., com.novage.p2pml.core/StreamType = ..., kotlin/String = ..., com.novage.p2pml.core/EventError = ...): com.novage.p2pml.core/PeerWarningDetails // com.novage.p2pml.core/PeerWarningDetails.copy|copy(kotlin.String;kotlin.String;com.novage.p2pml.core.StreamType;kotlin.String;com.novage.p2pml.core.EventError){}[0]
+    final fun equals(kotlin/Any?): kotlin/Boolean // com.novage.p2pml.core/PeerWarningDetails.equals|equals(kotlin.Any?){}[0]
+    final fun hashCode(): kotlin/Int // com.novage.p2pml.core/PeerWarningDetails.hashCode|hashCode(){}[0]
+    final fun toString(): kotlin/String // com.novage.p2pml.core/PeerWarningDetails.toString|toString(){}[0]
+}
+
+final class com.novage.p2pml.core/PlaybackState { // com.novage.p2pml.core/PlaybackState|null[0]
+    constructor <init>(kotlin/Double, kotlin/Double) // com.novage.p2pml.core/PlaybackState.<init>|<init>(kotlin.Double;kotlin.Double){}[0]
+
+    final val bufferAhead // com.novage.p2pml.core/PlaybackState.bufferAhead|{}bufferAhead[0]
+        final fun <get-bufferAhead>(): kotlin/Double // com.novage.p2pml.core/PlaybackState.bufferAhead.<get-bufferAhead>|<get-bufferAhead>(){}[0]
+    final val rate // com.novage.p2pml.core/PlaybackState.rate|{}rate[0]
+        final fun <get-rate>(): kotlin/Double // com.novage.p2pml.core/PlaybackState.rate.<get-rate>|<get-rate>(){}[0]
+
+    final fun component1(): kotlin/Double // com.novage.p2pml.core/PlaybackState.component1|component1(){}[0]
+    final fun component2(): kotlin/Double // com.novage.p2pml.core/PlaybackState.component2|component2(){}[0]
+    final fun copy(kotlin/Double = ..., kotlin/Double = ...): com.novage.p2pml.core/PlaybackState // com.novage.p2pml.core/PlaybackState.copy|copy(kotlin.Double;kotlin.Double){}[0]
+    final fun equals(kotlin/Any?): kotlin/Boolean // com.novage.p2pml.core/PlaybackState.equals|equals(kotlin.Any?){}[0]
+    final fun hashCode(): kotlin/Int // com.novage.p2pml.core/PlaybackState.hashCode|hashCode(){}[0]
+    final fun toString(): kotlin/String // com.novage.p2pml.core/PlaybackState.toString|toString(){}[0]
+}
+
+final class com.novage.p2pml.core/ProcessedManifest { // com.novage.p2pml.core/ProcessedManifest|null[0]
+    constructor <init>(kotlin.collections/List<com.novage.p2pml.core/ProcessedStream>, com.novage.p2pml.core/LiveDelay?) // com.novage.p2pml.core/ProcessedManifest.<init>|<init>(kotlin.collections.List<com.novage.p2pml.core.ProcessedStream>;com.novage.p2pml.core.LiveDelay?){}[0]
+
+    final val liveDelay // com.novage.p2pml.core/ProcessedManifest.liveDelay|{}liveDelay[0]
+        final fun <get-liveDelay>(): com.novage.p2pml.core/LiveDelay? // com.novage.p2pml.core/ProcessedManifest.liveDelay.<get-liveDelay>|<get-liveDelay>(){}[0]
+    final val streams // com.novage.p2pml.core/ProcessedManifest.streams|{}streams[0]
+        final fun <get-streams>(): kotlin.collections/List<com.novage.p2pml.core/ProcessedStream> // com.novage.p2pml.core/ProcessedManifest.streams.<get-streams>|<get-streams>(){}[0]
+
+    final fun component1(): kotlin.collections/List<com.novage.p2pml.core/ProcessedStream> // com.novage.p2pml.core/ProcessedManifest.component1|component1(){}[0]
+    final fun component2(): com.novage.p2pml.core/LiveDelay? // com.novage.p2pml.core/ProcessedManifest.component2|component2(){}[0]
+    final fun copy(kotlin.collections/List<com.novage.p2pml.core/ProcessedStream> = ..., com.novage.p2pml.core/LiveDelay? = ...): com.novage.p2pml.core/ProcessedManifest // com.novage.p2pml.core/ProcessedManifest.copy|copy(kotlin.collections.List<com.novage.p2pml.core.ProcessedStream>;com.novage.p2pml.core.LiveDelay?){}[0]
+    final fun equals(kotlin/Any?): kotlin/Boolean // com.novage.p2pml.core/ProcessedManifest.equals|equals(kotlin.Any?){}[0]
+    final fun hashCode(): kotlin/Int // com.novage.p2pml.core/ProcessedManifest.hashCode|hashCode(){}[0]
+    final fun toString(): kotlin/String // com.novage.p2pml.core/ProcessedManifest.toString|toString(){}[0]
+}
+
+final class com.novage.p2pml.core/ProcessedStream { // com.novage.p2pml.core/ProcessedStream|null[0]
+    constructor <init>(kotlin/String, com.novage.p2pml.core/StreamType, kotlin/Boolean, kotlin/Double, kotlin/Double, kotlin/Int, kotlin/Double?) // com.novage.p2pml.core/ProcessedStream.<init>|<init>(kotlin.String;com.novage.p2pml.core.StreamType;kotlin.Boolean;kotlin.Double;kotlin.Double;kotlin.Int;kotlin.Double?){}[0]
+
+    final val declaredWindow // com.novage.p2pml.core/ProcessedStream.declaredWindow|{}declaredWindow[0]
+        final fun <get-declaredWindow>(): kotlin/Double? // com.novage.p2pml.core/ProcessedStream.declaredWindow.<get-declaredWindow>|<get-declaredWindow>(){}[0]
+    final val end // com.novage.p2pml.core/ProcessedStream.end|{}end[0]
+        final fun <get-end>(): kotlin/Double // com.novage.p2pml.core/ProcessedStream.end.<get-end>|<get-end>(){}[0]
+    final val isLive // com.novage.p2pml.core/ProcessedStream.isLive|{}isLive[0]
+        final fun <get-isLive>(): kotlin/Boolean // com.novage.p2pml.core/ProcessedStream.isLive.<get-isLive>|<get-isLive>(){}[0]
+    final val key // com.novage.p2pml.core/ProcessedStream.key|{}key[0]
+        final fun <get-key>(): kotlin/String // com.novage.p2pml.core/ProcessedStream.key.<get-key>|<get-key>(){}[0]
+    final val segmentCount // com.novage.p2pml.core/ProcessedStream.segmentCount|{}segmentCount[0]
+        final fun <get-segmentCount>(): kotlin/Int // com.novage.p2pml.core/ProcessedStream.segmentCount.<get-segmentCount>|<get-segmentCount>(){}[0]
+    final val start // com.novage.p2pml.core/ProcessedStream.start|{}start[0]
+        final fun <get-start>(): kotlin/Double // com.novage.p2pml.core/ProcessedStream.start.<get-start>|<get-start>(){}[0]
+    final val type // com.novage.p2pml.core/ProcessedStream.type|{}type[0]
+        final fun <get-type>(): com.novage.p2pml.core/StreamType // com.novage.p2pml.core/ProcessedStream.type.<get-type>|<get-type>(){}[0]
+
+    final fun component1(): kotlin/String // com.novage.p2pml.core/ProcessedStream.component1|component1(){}[0]
+    final fun component2(): com.novage.p2pml.core/StreamType // com.novage.p2pml.core/ProcessedStream.component2|component2(){}[0]
+    final fun component3(): kotlin/Boolean // com.novage.p2pml.core/ProcessedStream.component3|component3(){}[0]
+    final fun component4(): kotlin/Double // com.novage.p2pml.core/ProcessedStream.component4|component4(){}[0]
+    final fun component5(): kotlin/Double // com.novage.p2pml.core/ProcessedStream.component5|component5(){}[0]
+    final fun component6(): kotlin/Int // com.novage.p2pml.core/ProcessedStream.component6|component6(){}[0]
+    final fun component7(): kotlin/Double? // com.novage.p2pml.core/ProcessedStream.component7|component7(){}[0]
+    final fun copy(kotlin/String = ..., com.novage.p2pml.core/StreamType = ..., kotlin/Boolean = ..., kotlin/Double = ..., kotlin/Double = ..., kotlin/Int = ..., kotlin/Double? = ...): com.novage.p2pml.core/ProcessedStream // com.novage.p2pml.core/ProcessedStream.copy|copy(kotlin.String;com.novage.p2pml.core.StreamType;kotlin.Boolean;kotlin.Double;kotlin.Double;kotlin.Int;kotlin.Double?){}[0]
+    final fun equals(kotlin/Any?): kotlin/Boolean // com.novage.p2pml.core/ProcessedStream.equals|equals(kotlin.Any?){}[0]
+    final fun hashCode(): kotlin/Int // com.novage.p2pml.core/ProcessedStream.hashCode|hashCode(){}[0]
+    final fun toString(): kotlin/String // com.novage.p2pml.core/ProcessedStream.toString|toString(){}[0]
+}
+
+final class com.novage.p2pml.core/RequestByteRange { // com.novage.p2pml.core/RequestByteRange|null[0]
+    constructor <init>(kotlin/Long, kotlin/Long?) // com.novage.p2pml.core/RequestByteRange.<init>|<init>(kotlin.Long;kotlin.Long?){}[0]
+
+    final val end // com.novage.p2pml.core/RequestByteRange.end|{}end[0]
+        final fun <get-end>(): kotlin/Long? // com.novage.p2pml.core/RequestByteRange.end.<get-end>|<get-end>(){}[0]
+    final val start // com.novage.p2pml.core/RequestByteRange.start|{}start[0]
+        final fun <get-start>(): kotlin/Long // com.novage.p2pml.core/RequestByteRange.start.<get-start>|<get-start>(){}[0]
+
+    final fun component1(): kotlin/Long // com.novage.p2pml.core/RequestByteRange.component1|component1(){}[0]
+    final fun component2(): kotlin/Long? // com.novage.p2pml.core/RequestByteRange.component2|component2(){}[0]
+    final fun copy(kotlin/Long = ..., kotlin/Long? = ...): com.novage.p2pml.core/RequestByteRange // com.novage.p2pml.core/RequestByteRange.copy|copy(kotlin.Long;kotlin.Long?){}[0]
+    final fun equals(kotlin/Any?): kotlin/Boolean // com.novage.p2pml.core/RequestByteRange.equals|equals(kotlin.Any?){}[0]
+    final fun hashCode(): kotlin/Int // com.novage.p2pml.core/RequestByteRange.hashCode|hashCode(){}[0]
+    final fun toString(): kotlin/String // com.novage.p2pml.core/RequestByteRange.toString|toString(){}[0]
+}
+
+final class com.novage.p2pml.core/RtcConfig { // com.novage.p2pml.core/RtcConfig|null[0]
+    constructor <init>(kotlin.collections/List<com.novage.p2pml.core/IceServer>) // com.novage.p2pml.core/RtcConfig.<init>|<init>(kotlin.collections.List<com.novage.p2pml.core.IceServer>){}[0]
+
+    final val iceServers // com.novage.p2pml.core/RtcConfig.iceServers|{}iceServers[0]
+        final fun <get-iceServers>(): kotlin.collections/List<com.novage.p2pml.core/IceServer> // com.novage.p2pml.core/RtcConfig.iceServers.<get-iceServers>|<get-iceServers>(){}[0]
+}
+
+final class com.novage.p2pml.core/Segment { // com.novage.p2pml.core/Segment|null[0]
+    constructor <init>(kotlin/String, kotlin/Long, kotlin/String, com.novage.p2pml.core/ByteRange?, kotlin/Double, kotlin/Double) // com.novage.p2pml.core/Segment.<init>|<init>(kotlin.String;kotlin.Long;kotlin.String;com.novage.p2pml.core.ByteRange?;kotlin.Double;kotlin.Double){}[0]
+
+    final val byteRange // com.novage.p2pml.core/Segment.byteRange|{}byteRange[0]
+        final fun <get-byteRange>(): com.novage.p2pml.core/ByteRange? // com.novage.p2pml.core/Segment.byteRange.<get-byteRange>|<get-byteRange>(){}[0]
+    final val endTime // com.novage.p2pml.core/Segment.endTime|{}endTime[0]
+        final fun <get-endTime>(): kotlin/Double // com.novage.p2pml.core/Segment.endTime.<get-endTime>|<get-endTime>(){}[0]
+    final val externalId // com.novage.p2pml.core/Segment.externalId|{}externalId[0]
+        final fun <get-externalId>(): kotlin/Long // com.novage.p2pml.core/Segment.externalId.<get-externalId>|<get-externalId>(){}[0]
+    final val runtimeId // com.novage.p2pml.core/Segment.runtimeId|{}runtimeId[0]
+        final fun <get-runtimeId>(): kotlin/String // com.novage.p2pml.core/Segment.runtimeId.<get-runtimeId>|<get-runtimeId>(){}[0]
+    final val startTime // com.novage.p2pml.core/Segment.startTime|{}startTime[0]
+        final fun <get-startTime>(): kotlin/Double // com.novage.p2pml.core/Segment.startTime.<get-startTime>|<get-startTime>(){}[0]
+    final val url // com.novage.p2pml.core/Segment.url|{}url[0]
+        final fun <get-url>(): kotlin/String // com.novage.p2pml.core/Segment.url.<get-url>|<get-url>(){}[0]
+
+    final fun component1(): kotlin/String // com.novage.p2pml.core/Segment.component1|component1(){}[0]
+    final fun component2(): kotlin/Long // com.novage.p2pml.core/Segment.component2|component2(){}[0]
+    final fun component3(): kotlin/String // com.novage.p2pml.core/Segment.component3|component3(){}[0]
+    final fun component4(): com.novage.p2pml.core/ByteRange? // com.novage.p2pml.core/Segment.component4|component4(){}[0]
+    final fun component5(): kotlin/Double // com.novage.p2pml.core/Segment.component5|component5(){}[0]
+    final fun component6(): kotlin/Double // com.novage.p2pml.core/Segment.component6|component6(){}[0]
+    final fun copy(kotlin/String = ..., kotlin/Long = ..., kotlin/String = ..., com.novage.p2pml.core/ByteRange? = ..., kotlin/Double = ..., kotlin/Double = ...): com.novage.p2pml.core/Segment // com.novage.p2pml.core/Segment.copy|copy(kotlin.String;kotlin.Long;kotlin.String;com.novage.p2pml.core.ByteRange?;kotlin.Double;kotlin.Double){}[0]
+    final fun equals(kotlin/Any?): kotlin/Boolean // com.novage.p2pml.core/Segment.equals|equals(kotlin.Any?){}[0]
+    final fun hashCode(): kotlin/Int // com.novage.p2pml.core/Segment.hashCode|hashCode(){}[0]
+    final fun toString(): kotlin/String // com.novage.p2pml.core/Segment.toString|toString(){}[0]
+}
+
+final class com.novage.p2pml.core/SegmentAbortDetails { // com.novage.p2pml.core/SegmentAbortDetails|null[0]
+    constructor <init>(com.novage.p2pml.core/Segment, com.novage.p2pml.core/DownloadSource?, kotlin/String?, kotlin/String, com.novage.p2pml.core/StreamType) // com.novage.p2pml.core/SegmentAbortDetails.<init>|<init>(com.novage.p2pml.core.Segment;com.novage.p2pml.core.DownloadSource?;kotlin.String?;kotlin.String;com.novage.p2pml.core.StreamType){}[0]
+
+    final val downloadSource // com.novage.p2pml.core/SegmentAbortDetails.downloadSource|{}downloadSource[0]
+        final fun <get-downloadSource>(): com.novage.p2pml.core/DownloadSource? // com.novage.p2pml.core/SegmentAbortDetails.downloadSource.<get-downloadSource>|<get-downloadSource>(){}[0]
+    final val infoHash // com.novage.p2pml.core/SegmentAbortDetails.infoHash|{}infoHash[0]
+        final fun <get-infoHash>(): kotlin/String // com.novage.p2pml.core/SegmentAbortDetails.infoHash.<get-infoHash>|<get-infoHash>(){}[0]
+    final val peerId // com.novage.p2pml.core/SegmentAbortDetails.peerId|{}peerId[0]
+        final fun <get-peerId>(): kotlin/String? // com.novage.p2pml.core/SegmentAbortDetails.peerId.<get-peerId>|<get-peerId>(){}[0]
+    final val segment // com.novage.p2pml.core/SegmentAbortDetails.segment|{}segment[0]
+        final fun <get-segment>(): com.novage.p2pml.core/Segment // com.novage.p2pml.core/SegmentAbortDetails.segment.<get-segment>|<get-segment>(){}[0]
+    final val streamType // com.novage.p2pml.core/SegmentAbortDetails.streamType|{}streamType[0]
+        final fun <get-streamType>(): com.novage.p2pml.core/StreamType // com.novage.p2pml.core/SegmentAbortDetails.streamType.<get-streamType>|<get-streamType>(){}[0]
+
+    final fun component1(): com.novage.p2pml.core/Segment // com.novage.p2pml.core/SegmentAbortDetails.component1|component1(){}[0]
+    final fun component2(): com.novage.p2pml.core/DownloadSource? // com.novage.p2pml.core/SegmentAbortDetails.component2|component2(){}[0]
+    final fun component3(): kotlin/String? // com.novage.p2pml.core/SegmentAbortDetails.component3|component3(){}[0]
+    final fun component4(): kotlin/String // com.novage.p2pml.core/SegmentAbortDetails.component4|component4(){}[0]
+    final fun component5(): com.novage.p2pml.core/StreamType // com.novage.p2pml.core/SegmentAbortDetails.component5|component5(){}[0]
+    final fun copy(com.novage.p2pml.core/Segment = ..., com.novage.p2pml.core/DownloadSource? = ..., kotlin/String? = ..., kotlin/String = ..., com.novage.p2pml.core/StreamType = ...): com.novage.p2pml.core/SegmentAbortDetails // com.novage.p2pml.core/SegmentAbortDetails.copy|copy(com.novage.p2pml.core.Segment;com.novage.p2pml.core.DownloadSource?;kotlin.String?;kotlin.String;com.novage.p2pml.core.StreamType){}[0]
+    final fun equals(kotlin/Any?): kotlin/Boolean // com.novage.p2pml.core/SegmentAbortDetails.equals|equals(kotlin.Any?){}[0]
+    final fun hashCode(): kotlin/Int // com.novage.p2pml.core/SegmentAbortDetails.hashCode|hashCode(){}[0]
+    final fun toString(): kotlin/String // com.novage.p2pml.core/SegmentAbortDetails.toString|toString(){}[0]
+}
+
+final class com.novage.p2pml.core/SegmentErrorDetails { // com.novage.p2pml.core/SegmentErrorDetails|null[0]
+    constructor <init>(com.novage.p2pml.core/Segment, com.novage.p2pml.core/DownloadSource, kotlin/String?, kotlin/String, com.novage.p2pml.core/StreamType, com.novage.p2pml.core/EventError) // com.novage.p2pml.core/SegmentErrorDetails.<init>|<init>(com.novage.p2pml.core.Segment;com.novage.p2pml.core.DownloadSource;kotlin.String?;kotlin.String;com.novage.p2pml.core.StreamType;com.novage.p2pml.core.EventError){}[0]
+
+    final val downloadSource // com.novage.p2pml.core/SegmentErrorDetails.downloadSource|{}downloadSource[0]
+        final fun <get-downloadSource>(): com.novage.p2pml.core/DownloadSource // com.novage.p2pml.core/SegmentErrorDetails.downloadSource.<get-downloadSource>|<get-downloadSource>(){}[0]
+    final val error // com.novage.p2pml.core/SegmentErrorDetails.error|{}error[0]
+        final fun <get-error>(): com.novage.p2pml.core/EventError // com.novage.p2pml.core/SegmentErrorDetails.error.<get-error>|<get-error>(){}[0]
+    final val infoHash // com.novage.p2pml.core/SegmentErrorDetails.infoHash|{}infoHash[0]
+        final fun <get-infoHash>(): kotlin/String // com.novage.p2pml.core/SegmentErrorDetails.infoHash.<get-infoHash>|<get-infoHash>(){}[0]
+    final val peerId // com.novage.p2pml.core/SegmentErrorDetails.peerId|{}peerId[0]
+        final fun <get-peerId>(): kotlin/String? // com.novage.p2pml.core/SegmentErrorDetails.peerId.<get-peerId>|<get-peerId>(){}[0]
+    final val segment // com.novage.p2pml.core/SegmentErrorDetails.segment|{}segment[0]
+        final fun <get-segment>(): com.novage.p2pml.core/Segment // com.novage.p2pml.core/SegmentErrorDetails.segment.<get-segment>|<get-segment>(){}[0]
+    final val streamType // com.novage.p2pml.core/SegmentErrorDetails.streamType|{}streamType[0]
+        final fun <get-streamType>(): com.novage.p2pml.core/StreamType // com.novage.p2pml.core/SegmentErrorDetails.streamType.<get-streamType>|<get-streamType>(){}[0]
+
+    final fun component1(): com.novage.p2pml.core/Segment // com.novage.p2pml.core/SegmentErrorDetails.component1|component1(){}[0]
+    final fun component2(): com.novage.p2pml.core/DownloadSource // com.novage.p2pml.core/SegmentErrorDetails.component2|component2(){}[0]
+    final fun component3(): kotlin/String? // com.novage.p2pml.core/SegmentErrorDetails.component3|component3(){}[0]
+    final fun component4(): kotlin/String // com.novage.p2pml.core/SegmentErrorDetails.component4|component4(){}[0]
+    final fun component5(): com.novage.p2pml.core/StreamType // com.novage.p2pml.core/SegmentErrorDetails.component5|component5(){}[0]
+    final fun component6(): com.novage.p2pml.core/EventError // com.novage.p2pml.core/SegmentErrorDetails.component6|component6(){}[0]
+    final fun copy(com.novage.p2pml.core/Segment = ..., com.novage.p2pml.core/DownloadSource = ..., kotlin/String? = ..., kotlin/String = ..., com.novage.p2pml.core/StreamType = ..., com.novage.p2pml.core/EventError = ...): com.novage.p2pml.core/SegmentErrorDetails // com.novage.p2pml.core/SegmentErrorDetails.copy|copy(com.novage.p2pml.core.Segment;com.novage.p2pml.core.DownloadSource;kotlin.String?;kotlin.String;com.novage.p2pml.core.StreamType;com.novage.p2pml.core.EventError){}[0]
+    final fun equals(kotlin/Any?): kotlin/Boolean // com.novage.p2pml.core/SegmentErrorDetails.equals|equals(kotlin.Any?){}[0]
+    final fun hashCode(): kotlin/Int // com.novage.p2pml.core/SegmentErrorDetails.hashCode|hashCode(){}[0]
+    final fun toString(): kotlin/String // com.novage.p2pml.core/SegmentErrorDetails.toString|toString(){}[0]
+}
+
+final class com.novage.p2pml.core/SegmentFilterContext { // com.novage.p2pml.core/SegmentFilterContext|null[0]
+    constructor <init>(com.novage.p2pml.core/StreamType, kotlin/String, kotlin/String, com.novage.p2pml.core/ByteRange?, kotlin/Double, kotlin/Double, com.novage.p2pml.core/HlsSegmentMarkers?, com.novage.p2pml.core/DashSegmentMarkers?) // com.novage.p2pml.core/SegmentFilterContext.<init>|<init>(com.novage.p2pml.core.StreamType;kotlin.String;kotlin.String;com.novage.p2pml.core.ByteRange?;kotlin.Double;kotlin.Double;com.novage.p2pml.core.HlsSegmentMarkers?;com.novage.p2pml.core.DashSegmentMarkers?){}[0]
+
+    final val byteRange // com.novage.p2pml.core/SegmentFilterContext.byteRange|{}byteRange[0]
+        final fun <get-byteRange>(): com.novage.p2pml.core/ByteRange? // com.novage.p2pml.core/SegmentFilterContext.byteRange.<get-byteRange>|<get-byteRange>(){}[0]
+    final val dash // com.novage.p2pml.core/SegmentFilterContext.dash|{}dash[0]
+        final fun <get-dash>(): com.novage.p2pml.core/DashSegmentMarkers? // com.novage.p2pml.core/SegmentFilterContext.dash.<get-dash>|<get-dash>(){}[0]
+    final val endTime // com.novage.p2pml.core/SegmentFilterContext.endTime|{}endTime[0]
+        final fun <get-endTime>(): kotlin/Double // com.novage.p2pml.core/SegmentFilterContext.endTime.<get-endTime>|<get-endTime>(){}[0]
+    final val hls // com.novage.p2pml.core/SegmentFilterContext.hls|{}hls[0]
+        final fun <get-hls>(): com.novage.p2pml.core/HlsSegmentMarkers? // com.novage.p2pml.core/SegmentFilterContext.hls.<get-hls>|<get-hls>(){}[0]
+    final val runtimeId // com.novage.p2pml.core/SegmentFilterContext.runtimeId|{}runtimeId[0]
+        final fun <get-runtimeId>(): kotlin/String // com.novage.p2pml.core/SegmentFilterContext.runtimeId.<get-runtimeId>|<get-runtimeId>(){}[0]
+    final val startTime // com.novage.p2pml.core/SegmentFilterContext.startTime|{}startTime[0]
+        final fun <get-startTime>(): kotlin/Double // com.novage.p2pml.core/SegmentFilterContext.startTime.<get-startTime>|<get-startTime>(){}[0]
+    final val streamType // com.novage.p2pml.core/SegmentFilterContext.streamType|{}streamType[0]
+        final fun <get-streamType>(): com.novage.p2pml.core/StreamType // com.novage.p2pml.core/SegmentFilterContext.streamType.<get-streamType>|<get-streamType>(){}[0]
+    final val url // com.novage.p2pml.core/SegmentFilterContext.url|{}url[0]
+        final fun <get-url>(): kotlin/String // com.novage.p2pml.core/SegmentFilterContext.url.<get-url>|<get-url>(){}[0]
+
+    final fun component1(): com.novage.p2pml.core/StreamType // com.novage.p2pml.core/SegmentFilterContext.component1|component1(){}[0]
+    final fun component2(): kotlin/String // com.novage.p2pml.core/SegmentFilterContext.component2|component2(){}[0]
+    final fun component3(): kotlin/String // com.novage.p2pml.core/SegmentFilterContext.component3|component3(){}[0]
+    final fun component4(): com.novage.p2pml.core/ByteRange? // com.novage.p2pml.core/SegmentFilterContext.component4|component4(){}[0]
+    final fun component5(): kotlin/Double // com.novage.p2pml.core/SegmentFilterContext.component5|component5(){}[0]
+    final fun component6(): kotlin/Double // com.novage.p2pml.core/SegmentFilterContext.component6|component6(){}[0]
+    final fun component7(): com.novage.p2pml.core/HlsSegmentMarkers? // com.novage.p2pml.core/SegmentFilterContext.component7|component7(){}[0]
+    final fun component8(): com.novage.p2pml.core/DashSegmentMarkers? // com.novage.p2pml.core/SegmentFilterContext.component8|component8(){}[0]
+    final fun copy(com.novage.p2pml.core/StreamType = ..., kotlin/String = ..., kotlin/String = ..., com.novage.p2pml.core/ByteRange? = ..., kotlin/Double = ..., kotlin/Double = ..., com.novage.p2pml.core/HlsSegmentMarkers? = ..., com.novage.p2pml.core/DashSegmentMarkers? = ...): com.novage.p2pml.core/SegmentFilterContext // com.novage.p2pml.core/SegmentFilterContext.copy|copy(com.novage.p2pml.core.StreamType;kotlin.String;kotlin.String;com.novage.p2pml.core.ByteRange?;kotlin.Double;kotlin.Double;com.novage.p2pml.core.HlsSegmentMarkers?;com.novage.p2pml.core.DashSegmentMarkers?){}[0]
+    final fun equals(kotlin/Any?): kotlin/Boolean // com.novage.p2pml.core/SegmentFilterContext.equals|equals(kotlin.Any?){}[0]
+    final fun hashCode(): kotlin/Int // com.novage.p2pml.core/SegmentFilterContext.hashCode|hashCode(){}[0]
+    final fun toString(): kotlin/String // com.novage.p2pml.core/SegmentFilterContext.toString|toString(){}[0]
+}
+
+final class com.novage.p2pml.core/SegmentLoadDetails { // com.novage.p2pml.core/SegmentLoadDetails|null[0]
+    constructor <init>(com.novage.p2pml.core/Segment, com.novage.p2pml.core/DownloadSource, kotlin/String?, kotlin/String, com.novage.p2pml.core/StreamType, kotlin/Long) // com.novage.p2pml.core/SegmentLoadDetails.<init>|<init>(com.novage.p2pml.core.Segment;com.novage.p2pml.core.DownloadSource;kotlin.String?;kotlin.String;com.novage.p2pml.core.StreamType;kotlin.Long){}[0]
+
+    final val bytesLength // com.novage.p2pml.core/SegmentLoadDetails.bytesLength|{}bytesLength[0]
+        final fun <get-bytesLength>(): kotlin/Long // com.novage.p2pml.core/SegmentLoadDetails.bytesLength.<get-bytesLength>|<get-bytesLength>(){}[0]
+    final val downloadSource // com.novage.p2pml.core/SegmentLoadDetails.downloadSource|{}downloadSource[0]
+        final fun <get-downloadSource>(): com.novage.p2pml.core/DownloadSource // com.novage.p2pml.core/SegmentLoadDetails.downloadSource.<get-downloadSource>|<get-downloadSource>(){}[0]
+    final val infoHash // com.novage.p2pml.core/SegmentLoadDetails.infoHash|{}infoHash[0]
+        final fun <get-infoHash>(): kotlin/String // com.novage.p2pml.core/SegmentLoadDetails.infoHash.<get-infoHash>|<get-infoHash>(){}[0]
+    final val peerId // com.novage.p2pml.core/SegmentLoadDetails.peerId|{}peerId[0]
+        final fun <get-peerId>(): kotlin/String? // com.novage.p2pml.core/SegmentLoadDetails.peerId.<get-peerId>|<get-peerId>(){}[0]
+    final val segment // com.novage.p2pml.core/SegmentLoadDetails.segment|{}segment[0]
+        final fun <get-segment>(): com.novage.p2pml.core/Segment // com.novage.p2pml.core/SegmentLoadDetails.segment.<get-segment>|<get-segment>(){}[0]
+    final val streamType // com.novage.p2pml.core/SegmentLoadDetails.streamType|{}streamType[0]
+        final fun <get-streamType>(): com.novage.p2pml.core/StreamType // com.novage.p2pml.core/SegmentLoadDetails.streamType.<get-streamType>|<get-streamType>(){}[0]
+
+    final fun component1(): com.novage.p2pml.core/Segment // com.novage.p2pml.core/SegmentLoadDetails.component1|component1(){}[0]
+    final fun component2(): com.novage.p2pml.core/DownloadSource // com.novage.p2pml.core/SegmentLoadDetails.component2|component2(){}[0]
+    final fun component3(): kotlin/String? // com.novage.p2pml.core/SegmentLoadDetails.component3|component3(){}[0]
+    final fun component4(): kotlin/String // com.novage.p2pml.core/SegmentLoadDetails.component4|component4(){}[0]
+    final fun component5(): com.novage.p2pml.core/StreamType // com.novage.p2pml.core/SegmentLoadDetails.component5|component5(){}[0]
+    final fun component6(): kotlin/Long // com.novage.p2pml.core/SegmentLoadDetails.component6|component6(){}[0]
+    final fun copy(com.novage.p2pml.core/Segment = ..., com.novage.p2pml.core/DownloadSource = ..., kotlin/String? = ..., kotlin/String = ..., com.novage.p2pml.core/StreamType = ..., kotlin/Long = ...): com.novage.p2pml.core/SegmentLoadDetails // com.novage.p2pml.core/SegmentLoadDetails.copy|copy(com.novage.p2pml.core.Segment;com.novage.p2pml.core.DownloadSource;kotlin.String?;kotlin.String;com.novage.p2pml.core.StreamType;kotlin.Long){}[0]
+    final fun equals(kotlin/Any?): kotlin/Boolean // com.novage.p2pml.core/SegmentLoadDetails.equals|equals(kotlin.Any?){}[0]
+    final fun hashCode(): kotlin/Int // com.novage.p2pml.core/SegmentLoadDetails.hashCode|hashCode(){}[0]
+    final fun toString(): kotlin/String // com.novage.p2pml.core/SegmentLoadDetails.toString|toString(){}[0]
+}
+
+final class com.novage.p2pml.core/SegmentRegistryMissDetails { // com.novage.p2pml.core/SegmentRegistryMissDetails|null[0]
+    constructor <init>(kotlin/String, com.novage.p2pml.core/ByteRange?) // com.novage.p2pml.core/SegmentRegistryMissDetails.<init>|<init>(kotlin.String;com.novage.p2pml.core.ByteRange?){}[0]
+
+    final val byteRange // com.novage.p2pml.core/SegmentRegistryMissDetails.byteRange|{}byteRange[0]
+        final fun <get-byteRange>(): com.novage.p2pml.core/ByteRange? // com.novage.p2pml.core/SegmentRegistryMissDetails.byteRange.<get-byteRange>|<get-byteRange>(){}[0]
+    final val url // com.novage.p2pml.core/SegmentRegistryMissDetails.url|{}url[0]
+        final fun <get-url>(): kotlin/String // com.novage.p2pml.core/SegmentRegistryMissDetails.url.<get-url>|<get-url>(){}[0]
+
+    final fun component1(): kotlin/String // com.novage.p2pml.core/SegmentRegistryMissDetails.component1|component1(){}[0]
+    final fun component2(): com.novage.p2pml.core/ByteRange? // com.novage.p2pml.core/SegmentRegistryMissDetails.component2|component2(){}[0]
+    final fun copy(kotlin/String = ..., com.novage.p2pml.core/ByteRange? = ...): com.novage.p2pml.core/SegmentRegistryMissDetails // com.novage.p2pml.core/SegmentRegistryMissDetails.copy|copy(kotlin.String;com.novage.p2pml.core.ByteRange?){}[0]
+    final fun equals(kotlin/Any?): kotlin/Boolean // com.novage.p2pml.core/SegmentRegistryMissDetails.equals|equals(kotlin.Any?){}[0]
+    final fun hashCode(): kotlin/Int // com.novage.p2pml.core/SegmentRegistryMissDetails.hashCode|hashCode(){}[0]
+    final fun toString(): kotlin/String // com.novage.p2pml.core/SegmentRegistryMissDetails.toString|toString(){}[0]
+}
+
+final class com.novage.p2pml.core/SegmentResponse { // com.novage.p2pml.core/SegmentResponse|null[0]
+    constructor <init>(kotlin/ByteArray, kotlin/Double, com.novage.p2pml.core/StreamType) // com.novage.p2pml.core/SegmentResponse.<init>|<init>(kotlin.ByteArray;kotlin.Double;com.novage.p2pml.core.StreamType){}[0]
+
+    final val bandwidth // com.novage.p2pml.core/SegmentResponse.bandwidth|{}bandwidth[0]
+        final fun <get-bandwidth>(): kotlin/Double // com.novage.p2pml.core/SegmentResponse.bandwidth.<get-bandwidth>|<get-bandwidth>(){}[0]
+    final val data // com.novage.p2pml.core/SegmentResponse.data|{}data[0]
+        final fun <get-data>(): kotlin/ByteArray // com.novage.p2pml.core/SegmentResponse.data.<get-data>|<get-data>(){}[0]
+    final val streamType // com.novage.p2pml.core/SegmentResponse.streamType|{}streamType[0]
+        final fun <get-streamType>(): com.novage.p2pml.core/StreamType // com.novage.p2pml.core/SegmentResponse.streamType.<get-streamType>|<get-streamType>(){}[0]
+}
+
+final class com.novage.p2pml.core/SegmentStartDetails { // com.novage.p2pml.core/SegmentStartDetails|null[0]
+    constructor <init>(com.novage.p2pml.core/Segment, com.novage.p2pml.core/DownloadSource, kotlin/String?, kotlin/String, com.novage.p2pml.core/StreamType) // com.novage.p2pml.core/SegmentStartDetails.<init>|<init>(com.novage.p2pml.core.Segment;com.novage.p2pml.core.DownloadSource;kotlin.String?;kotlin.String;com.novage.p2pml.core.StreamType){}[0]
+
+    final val downloadSource // com.novage.p2pml.core/SegmentStartDetails.downloadSource|{}downloadSource[0]
+        final fun <get-downloadSource>(): com.novage.p2pml.core/DownloadSource // com.novage.p2pml.core/SegmentStartDetails.downloadSource.<get-downloadSource>|<get-downloadSource>(){}[0]
+    final val infoHash // com.novage.p2pml.core/SegmentStartDetails.infoHash|{}infoHash[0]
+        final fun <get-infoHash>(): kotlin/String // com.novage.p2pml.core/SegmentStartDetails.infoHash.<get-infoHash>|<get-infoHash>(){}[0]
+    final val peerId // com.novage.p2pml.core/SegmentStartDetails.peerId|{}peerId[0]
+        final fun <get-peerId>(): kotlin/String? // com.novage.p2pml.core/SegmentStartDetails.peerId.<get-peerId>|<get-peerId>(){}[0]
+    final val segment // com.novage.p2pml.core/SegmentStartDetails.segment|{}segment[0]
+        final fun <get-segment>(): com.novage.p2pml.core/Segment // com.novage.p2pml.core/SegmentStartDetails.segment.<get-segment>|<get-segment>(){}[0]
+    final val streamType // com.novage.p2pml.core/SegmentStartDetails.streamType|{}streamType[0]
+        final fun <get-streamType>(): com.novage.p2pml.core/StreamType // com.novage.p2pml.core/SegmentStartDetails.streamType.<get-streamType>|<get-streamType>(){}[0]
+
+    final fun component1(): com.novage.p2pml.core/Segment // com.novage.p2pml.core/SegmentStartDetails.component1|component1(){}[0]
+    final fun component2(): com.novage.p2pml.core/DownloadSource // com.novage.p2pml.core/SegmentStartDetails.component2|component2(){}[0]
+    final fun component3(): kotlin/String? // com.novage.p2pml.core/SegmentStartDetails.component3|component3(){}[0]
+    final fun component4(): kotlin/String // com.novage.p2pml.core/SegmentStartDetails.component4|component4(){}[0]
+    final fun component5(): com.novage.p2pml.core/StreamType // com.novage.p2pml.core/SegmentStartDetails.component5|component5(){}[0]
+    final fun copy(com.novage.p2pml.core/Segment = ..., com.novage.p2pml.core/DownloadSource = ..., kotlin/String? = ..., kotlin/String = ..., com.novage.p2pml.core/StreamType = ...): com.novage.p2pml.core/SegmentStartDetails // com.novage.p2pml.core/SegmentStartDetails.copy|copy(com.novage.p2pml.core.Segment;com.novage.p2pml.core.DownloadSource;kotlin.String?;kotlin.String;com.novage.p2pml.core.StreamType){}[0]
+    final fun equals(kotlin/Any?): kotlin/Boolean // com.novage.p2pml.core/SegmentStartDetails.equals|equals(kotlin.Any?){}[0]
+    final fun hashCode(): kotlin/Int // com.novage.p2pml.core/SegmentStartDetails.hashCode|hashCode(){}[0]
+    final fun toString(): kotlin/String // com.novage.p2pml.core/SegmentStartDetails.toString|toString(){}[0]
+}
+
+final class com.novage.p2pml.core/Stream { // com.novage.p2pml.core/Stream|null[0]
+    constructor <init>(kotlin/String, com.novage.p2pml.core/StreamType, com.novage.p2pml.core/StreamProperties, kotlin/String, kotlin/String, kotlin/String, kotlin/String) // com.novage.p2pml.core/Stream.<init>|<init>(kotlin.String;com.novage.p2pml.core.StreamType;com.novage.p2pml.core.StreamProperties;kotlin.String;kotlin.String;kotlin.String;kotlin.String){}[0]
+
+    final val infoHash // com.novage.p2pml.core/Stream.infoHash|{}infoHash[0]
+        final fun <get-infoHash>(): kotlin/String // com.novage.p2pml.core/Stream.infoHash.<get-infoHash>|<get-infoHash>(){}[0]
+    final val properties // com.novage.p2pml.core/Stream.properties|{}properties[0]
+        final fun <get-properties>(): com.novage.p2pml.core/StreamProperties // com.novage.p2pml.core/Stream.properties.<get-properties>|<get-properties>(){}[0]
+    final val runtimeId // com.novage.p2pml.core/Stream.runtimeId|{}runtimeId[0]
+        final fun <get-runtimeId>(): kotlin/String // com.novage.p2pml.core/Stream.runtimeId.<get-runtimeId>|<get-runtimeId>(){}[0]
+    final val streamId // com.novage.p2pml.core/Stream.streamId|{}streamId[0]
+        final fun <get-streamId>(): kotlin/String // com.novage.p2pml.core/Stream.streamId.<get-streamId>|<get-streamId>(){}[0]
+    final val streamSwarmId // com.novage.p2pml.core/Stream.streamSwarmId|{}streamSwarmId[0]
+        final fun <get-streamSwarmId>(): kotlin/String // com.novage.p2pml.core/Stream.streamSwarmId.<get-streamSwarmId>|<get-streamSwarmId>(){}[0]
+    final val swarmId // com.novage.p2pml.core/Stream.swarmId|{}swarmId[0]
+        final fun <get-swarmId>(): kotlin/String // com.novage.p2pml.core/Stream.swarmId.<get-swarmId>|<get-swarmId>(){}[0]
+    final val type // com.novage.p2pml.core/Stream.type|{}type[0]
+        final fun <get-type>(): com.novage.p2pml.core/StreamType // com.novage.p2pml.core/Stream.type.<get-type>|<get-type>(){}[0]
+
+    final fun component1(): kotlin/String // com.novage.p2pml.core/Stream.component1|component1(){}[0]
+    final fun component2(): com.novage.p2pml.core/StreamType // com.novage.p2pml.core/Stream.component2|component2(){}[0]
+    final fun component3(): com.novage.p2pml.core/StreamProperties // com.novage.p2pml.core/Stream.component3|component3(){}[0]
+    final fun component4(): kotlin/String // com.novage.p2pml.core/Stream.component4|component4(){}[0]
+    final fun component5(): kotlin/String // com.novage.p2pml.core/Stream.component5|component5(){}[0]
+    final fun component6(): kotlin/String // com.novage.p2pml.core/Stream.component6|component6(){}[0]
+    final fun component7(): kotlin/String // com.novage.p2pml.core/Stream.component7|component7(){}[0]
+    final fun copy(kotlin/String = ..., com.novage.p2pml.core/StreamType = ..., com.novage.p2pml.core/StreamProperties = ..., kotlin/String = ..., kotlin/String = ..., kotlin/String = ..., kotlin/String = ...): com.novage.p2pml.core/Stream // com.novage.p2pml.core/Stream.copy|copy(kotlin.String;com.novage.p2pml.core.StreamType;com.novage.p2pml.core.StreamProperties;kotlin.String;kotlin.String;kotlin.String;kotlin.String){}[0]
+    final fun equals(kotlin/Any?): kotlin/Boolean // com.novage.p2pml.core/Stream.equals|equals(kotlin.Any?){}[0]
+    final fun hashCode(): kotlin/Int // com.novage.p2pml.core/Stream.hashCode|hashCode(){}[0]
+    final fun toString(): kotlin/String // com.novage.p2pml.core/Stream.toString|toString(){}[0]
+}
+
+final class com.novage.p2pml.core/StreamAddedDetails { // com.novage.p2pml.core/StreamAddedDetails|null[0]
+    constructor <init>(com.novage.p2pml.core/Stream) // com.novage.p2pml.core/StreamAddedDetails.<init>|<init>(com.novage.p2pml.core.Stream){}[0]
+
+    final val stream // com.novage.p2pml.core/StreamAddedDetails.stream|{}stream[0]
+        final fun <get-stream>(): com.novage.p2pml.core/Stream // com.novage.p2pml.core/StreamAddedDetails.stream.<get-stream>|<get-stream>(){}[0]
+
+    final fun component1(): com.novage.p2pml.core/Stream // com.novage.p2pml.core/StreamAddedDetails.component1|component1(){}[0]
+    final fun copy(com.novage.p2pml.core/Stream = ...): com.novage.p2pml.core/StreamAddedDetails // com.novage.p2pml.core/StreamAddedDetails.copy|copy(com.novage.p2pml.core.Stream){}[0]
+    final fun equals(kotlin/Any?): kotlin/Boolean // com.novage.p2pml.core/StreamAddedDetails.equals|equals(kotlin.Any?){}[0]
+    final fun hashCode(): kotlin/Int // com.novage.p2pml.core/StreamAddedDetails.hashCode|hashCode(){}[0]
+    final fun toString(): kotlin/String // com.novage.p2pml.core/StreamAddedDetails.toString|toString(){}[0]
+}
+
+final class com.novage.p2pml.core/StreamIdBuilderContext { // com.novage.p2pml.core/StreamIdBuilderContext|null[0]
+    constructor <init>(kotlin/String, kotlin/String, com.novage.p2pml.core/StreamType, com.novage.p2pml.core/StreamProperties, kotlin/String, kotlin/Int?, com.novage.p2pml.core/ManifestInfo?) // com.novage.p2pml.core/StreamIdBuilderContext.<init>|<init>(kotlin.String;kotlin.String;com.novage.p2pml.core.StreamType;com.novage.p2pml.core.StreamProperties;kotlin.String;kotlin.Int?;com.novage.p2pml.core.ManifestInfo?){}[0]
+
+    final val defaultStreamId // com.novage.p2pml.core/StreamIdBuilderContext.defaultStreamId|{}defaultStreamId[0]
+        final fun <get-defaultStreamId>(): kotlin/String // com.novage.p2pml.core/StreamIdBuilderContext.defaultStreamId.<get-defaultStreamId>|<get-defaultStreamId>(){}[0]
+    final val index // com.novage.p2pml.core/StreamIdBuilderContext.index|{}index[0]
+        final fun <get-index>(): kotlin/Int? // com.novage.p2pml.core/StreamIdBuilderContext.index.<get-index>|<get-index>(){}[0]
+    final val manifest // com.novage.p2pml.core/StreamIdBuilderContext.manifest|{}manifest[0]
+        final fun <get-manifest>(): com.novage.p2pml.core/ManifestInfo? // com.novage.p2pml.core/StreamIdBuilderContext.manifest.<get-manifest>|<get-manifest>(){}[0]
+    final val properties // com.novage.p2pml.core/StreamIdBuilderContext.properties|{}properties[0]
+        final fun <get-properties>(): com.novage.p2pml.core/StreamProperties // com.novage.p2pml.core/StreamIdBuilderContext.properties.<get-properties>|<get-properties>(){}[0]
+    final val runtimeId // com.novage.p2pml.core/StreamIdBuilderContext.runtimeId|{}runtimeId[0]
+        final fun <get-runtimeId>(): kotlin/String // com.novage.p2pml.core/StreamIdBuilderContext.runtimeId.<get-runtimeId>|<get-runtimeId>(){}[0]
+    final val streamType // com.novage.p2pml.core/StreamIdBuilderContext.streamType|{}streamType[0]
+        final fun <get-streamType>(): com.novage.p2pml.core/StreamType // com.novage.p2pml.core/StreamIdBuilderContext.streamType.<get-streamType>|<get-streamType>(){}[0]
+    final val swarmId // com.novage.p2pml.core/StreamIdBuilderContext.swarmId|{}swarmId[0]
+        final fun <get-swarmId>(): kotlin/String // com.novage.p2pml.core/StreamIdBuilderContext.swarmId.<get-swarmId>|<get-swarmId>(){}[0]
+
+    final fun component1(): kotlin/String // com.novage.p2pml.core/StreamIdBuilderContext.component1|component1(){}[0]
+    final fun component2(): kotlin/String // com.novage.p2pml.core/StreamIdBuilderContext.component2|component2(){}[0]
+    final fun component3(): com.novage.p2pml.core/StreamType // com.novage.p2pml.core/StreamIdBuilderContext.component3|component3(){}[0]
+    final fun component4(): com.novage.p2pml.core/StreamProperties // com.novage.p2pml.core/StreamIdBuilderContext.component4|component4(){}[0]
+    final fun component5(): kotlin/String // com.novage.p2pml.core/StreamIdBuilderContext.component5|component5(){}[0]
+    final fun component6(): kotlin/Int? // com.novage.p2pml.core/StreamIdBuilderContext.component6|component6(){}[0]
+    final fun component7(): com.novage.p2pml.core/ManifestInfo? // com.novage.p2pml.core/StreamIdBuilderContext.component7|component7(){}[0]
+    final fun copy(kotlin/String = ..., kotlin/String = ..., com.novage.p2pml.core/StreamType = ..., com.novage.p2pml.core/StreamProperties = ..., kotlin/String = ..., kotlin/Int? = ..., com.novage.p2pml.core/ManifestInfo? = ...): com.novage.p2pml.core/StreamIdBuilderContext // com.novage.p2pml.core/StreamIdBuilderContext.copy|copy(kotlin.String;kotlin.String;com.novage.p2pml.core.StreamType;com.novage.p2pml.core.StreamProperties;kotlin.String;kotlin.Int?;com.novage.p2pml.core.ManifestInfo?){}[0]
+    final fun equals(kotlin/Any?): kotlin/Boolean // com.novage.p2pml.core/StreamIdBuilderContext.equals|equals(kotlin.Any?){}[0]
+    final fun hashCode(): kotlin/Int // com.novage.p2pml.core/StreamIdBuilderContext.hashCode|hashCode(){}[0]
+    final fun toString(): kotlin/String // com.novage.p2pml.core/StreamIdBuilderContext.toString|toString(){}[0]
+}
+
+final class com.novage.p2pml.core/StreamProperties { // com.novage.p2pml.core/StreamProperties|null[0]
+    constructor <init>(kotlin/Double?, kotlin/String?, kotlin/Int?, kotlin/Int?, kotlin/String?, kotlin/String?, kotlin/String?, kotlin/String?, kotlin/String?) // com.novage.p2pml.core/StreamProperties.<init>|<init>(kotlin.Double?;kotlin.String?;kotlin.Int?;kotlin.Int?;kotlin.String?;kotlin.String?;kotlin.String?;kotlin.String?;kotlin.String?){}[0]
+
+    final val bitrate // com.novage.p2pml.core/StreamProperties.bitrate|{}bitrate[0]
+        final fun <get-bitrate>(): kotlin/Double? // com.novage.p2pml.core/StreamProperties.bitrate.<get-bitrate>|<get-bitrate>(){}[0]
+    final val channels // com.novage.p2pml.core/StreamProperties.channels|{}channels[0]
+        final fun <get-channels>(): kotlin/String? // com.novage.p2pml.core/StreamProperties.channels.<get-channels>|<get-channels>(){}[0]
+    final val codecs // com.novage.p2pml.core/StreamProperties.codecs|{}codecs[0]
+        final fun <get-codecs>(): kotlin/String? // com.novage.p2pml.core/StreamProperties.codecs.<get-codecs>|<get-codecs>(){}[0]
+    final val frameRate // com.novage.p2pml.core/StreamProperties.frameRate|{}frameRate[0]
+        final fun <get-frameRate>(): kotlin/String? // com.novage.p2pml.core/StreamProperties.frameRate.<get-frameRate>|<get-frameRate>(){}[0]
+    final val height // com.novage.p2pml.core/StreamProperties.height|{}height[0]
+        final fun <get-height>(): kotlin/Int? // com.novage.p2pml.core/StreamProperties.height.<get-height>|<get-height>(){}[0]
+    final val language // com.novage.p2pml.core/StreamProperties.language|{}language[0]
+        final fun <get-language>(): kotlin/String? // com.novage.p2pml.core/StreamProperties.language.<get-language>|<get-language>(){}[0]
+    final val name // com.novage.p2pml.core/StreamProperties.name|{}name[0]
+        final fun <get-name>(): kotlin/String? // com.novage.p2pml.core/StreamProperties.name.<get-name>|<get-name>(){}[0]
+    final val videoRange // com.novage.p2pml.core/StreamProperties.videoRange|{}videoRange[0]
+        final fun <get-videoRange>(): kotlin/String? // com.novage.p2pml.core/StreamProperties.videoRange.<get-videoRange>|<get-videoRange>(){}[0]
+    final val width // com.novage.p2pml.core/StreamProperties.width|{}width[0]
+        final fun <get-width>(): kotlin/Int? // com.novage.p2pml.core/StreamProperties.width.<get-width>|<get-width>(){}[0]
+
+    final fun component1(): kotlin/Double? // com.novage.p2pml.core/StreamProperties.component1|component1(){}[0]
+    final fun component2(): kotlin/String? // com.novage.p2pml.core/StreamProperties.component2|component2(){}[0]
+    final fun component3(): kotlin/Int? // com.novage.p2pml.core/StreamProperties.component3|component3(){}[0]
+    final fun component4(): kotlin/Int? // com.novage.p2pml.core/StreamProperties.component4|component4(){}[0]
+    final fun component5(): kotlin/String? // com.novage.p2pml.core/StreamProperties.component5|component5(){}[0]
+    final fun component6(): kotlin/String? // com.novage.p2pml.core/StreamProperties.component6|component6(){}[0]
+    final fun component7(): kotlin/String? // com.novage.p2pml.core/StreamProperties.component7|component7(){}[0]
+    final fun component8(): kotlin/String? // com.novage.p2pml.core/StreamProperties.component8|component8(){}[0]
+    final fun component9(): kotlin/String? // com.novage.p2pml.core/StreamProperties.component9|component9(){}[0]
+    final fun copy(kotlin/Double? = ..., kotlin/String? = ..., kotlin/Int? = ..., kotlin/Int? = ..., kotlin/String? = ..., kotlin/String? = ..., kotlin/String? = ..., kotlin/String? = ..., kotlin/String? = ...): com.novage.p2pml.core/StreamProperties // com.novage.p2pml.core/StreamProperties.copy|copy(kotlin.Double?;kotlin.String?;kotlin.Int?;kotlin.Int?;kotlin.String?;kotlin.String?;kotlin.String?;kotlin.String?;kotlin.String?){}[0]
+    final fun equals(kotlin/Any?): kotlin/Boolean // com.novage.p2pml.core/StreamProperties.equals|equals(kotlin.Any?){}[0]
+    final fun hashCode(): kotlin/Int // com.novage.p2pml.core/StreamProperties.hashCode|hashCode(){}[0]
+    final fun toString(): kotlin/String // com.novage.p2pml.core/StreamProperties.toString|toString(){}[0]
+}
+
+final class com.novage.p2pml.core/StreamRegistrationErrorDetails { // com.novage.p2pml.core/StreamRegistrationErrorDetails|null[0]
+    constructor <init>(kotlin/String, com.novage.p2pml.core/StreamType, com.novage.p2pml.core/StreamProperties, com.novage.p2pml.core/EventError) // com.novage.p2pml.core/StreamRegistrationErrorDetails.<init>|<init>(kotlin.String;com.novage.p2pml.core.StreamType;com.novage.p2pml.core.StreamProperties;com.novage.p2pml.core.EventError){}[0]
+
+    final val error // com.novage.p2pml.core/StreamRegistrationErrorDetails.error|{}error[0]
+        final fun <get-error>(): com.novage.p2pml.core/EventError // com.novage.p2pml.core/StreamRegistrationErrorDetails.error.<get-error>|<get-error>(){}[0]
+    final val properties // com.novage.p2pml.core/StreamRegistrationErrorDetails.properties|{}properties[0]
+        final fun <get-properties>(): com.novage.p2pml.core/StreamProperties // com.novage.p2pml.core/StreamRegistrationErrorDetails.properties.<get-properties>|<get-properties>(){}[0]
+    final val runtimeId // com.novage.p2pml.core/StreamRegistrationErrorDetails.runtimeId|{}runtimeId[0]
+        final fun <get-runtimeId>(): kotlin/String // com.novage.p2pml.core/StreamRegistrationErrorDetails.runtimeId.<get-runtimeId>|<get-runtimeId>(){}[0]
+    final val streamType // com.novage.p2pml.core/StreamRegistrationErrorDetails.streamType|{}streamType[0]
+        final fun <get-streamType>(): com.novage.p2pml.core/StreamType // com.novage.p2pml.core/StreamRegistrationErrorDetails.streamType.<get-streamType>|<get-streamType>(){}[0]
+
+    final fun component1(): kotlin/String // com.novage.p2pml.core/StreamRegistrationErrorDetails.component1|component1(){}[0]
+    final fun component2(): com.novage.p2pml.core/StreamType // com.novage.p2pml.core/StreamRegistrationErrorDetails.component2|component2(){}[0]
+    final fun component3(): com.novage.p2pml.core/StreamProperties // com.novage.p2pml.core/StreamRegistrationErrorDetails.component3|component3(){}[0]
+    final fun component4(): com.novage.p2pml.core/EventError // com.novage.p2pml.core/StreamRegistrationErrorDetails.component4|component4(){}[0]
+    final fun copy(kotlin/String = ..., com.novage.p2pml.core/StreamType = ..., com.novage.p2pml.core/StreamProperties = ..., com.novage.p2pml.core/EventError = ...): com.novage.p2pml.core/StreamRegistrationErrorDetails // com.novage.p2pml.core/StreamRegistrationErrorDetails.copy|copy(kotlin.String;com.novage.p2pml.core.StreamType;com.novage.p2pml.core.StreamProperties;com.novage.p2pml.core.EventError){}[0]
+    final fun equals(kotlin/Any?): kotlin/Boolean // com.novage.p2pml.core/StreamRegistrationErrorDetails.equals|equals(kotlin.Any?){}[0]
+    final fun hashCode(): kotlin/Int // com.novage.p2pml.core/StreamRegistrationErrorDetails.hashCode|hashCode(){}[0]
+    final fun toString(): kotlin/String // com.novage.p2pml.core/StreamRegistrationErrorDetails.toString|toString(){}[0]
+}
+
+final class com.novage.p2pml.core/SwarmIdContext { // com.novage.p2pml.core/SwarmIdContext|null[0]
+    constructor <init>(kotlin/String, kotlin/String) // com.novage.p2pml.core/SwarmIdContext.<init>|<init>(kotlin.String;kotlin.String){}[0]
+
+    final val manifestUrl // com.novage.p2pml.core/SwarmIdContext.manifestUrl|{}manifestUrl[0]
+        final fun <get-manifestUrl>(): kotlin/String // com.novage.p2pml.core/SwarmIdContext.manifestUrl.<get-manifestUrl>|<get-manifestUrl>(){}[0]
+    final val requestedUrl // com.novage.p2pml.core/SwarmIdContext.requestedUrl|{}requestedUrl[0]
+        final fun <get-requestedUrl>(): kotlin/String // com.novage.p2pml.core/SwarmIdContext.requestedUrl.<get-requestedUrl>|<get-requestedUrl>(){}[0]
+
+    final fun component1(): kotlin/String // com.novage.p2pml.core/SwarmIdContext.component1|component1(){}[0]
+    final fun component2(): kotlin/String // com.novage.p2pml.core/SwarmIdContext.component2|component2(){}[0]
+    final fun copy(kotlin/String = ..., kotlin/String = ...): com.novage.p2pml.core/SwarmIdContext // com.novage.p2pml.core/SwarmIdContext.copy|copy(kotlin.String;kotlin.String){}[0]
+    final fun equals(kotlin/Any?): kotlin/Boolean // com.novage.p2pml.core/SwarmIdContext.equals|equals(kotlin.Any?){}[0]
+    final fun hashCode(): kotlin/Int // com.novage.p2pml.core/SwarmIdContext.hashCode|hashCode(){}[0]
+    final fun toString(): kotlin/String // com.novage.p2pml.core/SwarmIdContext.toString|toString(){}[0]
+}
+
+final class com.novage.p2pml.core/SwiftResult { // com.novage.p2pml.core/SwiftResult|null[0]
+    constructor <init>(kotlin/Any?, kotlin/String?) // com.novage.p2pml.core/SwiftResult.<init>|<init>(kotlin.Any?;kotlin.String?){}[0]
+}
+
+final class com.novage.p2pml.core/TrackerErrorDetails { // com.novage.p2pml.core/TrackerErrorDetails|null[0]
+    constructor <init>(kotlin/String, kotlin/String, com.novage.p2pml.core/StreamType, com.novage.p2pml.core/EventError) // com.novage.p2pml.core/TrackerErrorDetails.<init>|<init>(kotlin.String;kotlin.String;com.novage.p2pml.core.StreamType;com.novage.p2pml.core.EventError){}[0]
+
+    final val error // com.novage.p2pml.core/TrackerErrorDetails.error|{}error[0]
+        final fun <get-error>(): com.novage.p2pml.core/EventError // com.novage.p2pml.core/TrackerErrorDetails.error.<get-error>|<get-error>(){}[0]
+    final val infoHash // com.novage.p2pml.core/TrackerErrorDetails.infoHash|{}infoHash[0]
+        final fun <get-infoHash>(): kotlin/String // com.novage.p2pml.core/TrackerErrorDetails.infoHash.<get-infoHash>|<get-infoHash>(){}[0]
+    final val streamType // com.novage.p2pml.core/TrackerErrorDetails.streamType|{}streamType[0]
+        final fun <get-streamType>(): com.novage.p2pml.core/StreamType // com.novage.p2pml.core/TrackerErrorDetails.streamType.<get-streamType>|<get-streamType>(){}[0]
+    final val trackerUrl // com.novage.p2pml.core/TrackerErrorDetails.trackerUrl|{}trackerUrl[0]
+        final fun <get-trackerUrl>(): kotlin/String // com.novage.p2pml.core/TrackerErrorDetails.trackerUrl.<get-trackerUrl>|<get-trackerUrl>(){}[0]
+
+    final fun component1(): kotlin/String // com.novage.p2pml.core/TrackerErrorDetails.component1|component1(){}[0]
+    final fun component2(): kotlin/String // com.novage.p2pml.core/TrackerErrorDetails.component2|component2(){}[0]
+    final fun component3(): com.novage.p2pml.core/StreamType // com.novage.p2pml.core/TrackerErrorDetails.component3|component3(){}[0]
+    final fun component4(): com.novage.p2pml.core/EventError // com.novage.p2pml.core/TrackerErrorDetails.component4|component4(){}[0]
+    final fun copy(kotlin/String = ..., kotlin/String = ..., com.novage.p2pml.core/StreamType = ..., com.novage.p2pml.core/EventError = ...): com.novage.p2pml.core/TrackerErrorDetails // com.novage.p2pml.core/TrackerErrorDetails.copy|copy(kotlin.String;kotlin.String;com.novage.p2pml.core.StreamType;com.novage.p2pml.core.EventError){}[0]
+    final fun equals(kotlin/Any?): kotlin/Boolean // com.novage.p2pml.core/TrackerErrorDetails.equals|equals(kotlin.Any?){}[0]
+    final fun hashCode(): kotlin/Int // com.novage.p2pml.core/TrackerErrorDetails.hashCode|hashCode(){}[0]
+    final fun toString(): kotlin/String // com.novage.p2pml.core/TrackerErrorDetails.toString|toString(){}[0]
+}
+
+final class com.novage.p2pml.core/TrackerWarningDetails { // com.novage.p2pml.core/TrackerWarningDetails|null[0]
+    constructor <init>(kotlin/String, kotlin/String, com.novage.p2pml.core/StreamType, com.novage.p2pml.core/EventError) // com.novage.p2pml.core/TrackerWarningDetails.<init>|<init>(kotlin.String;kotlin.String;com.novage.p2pml.core.StreamType;com.novage.p2pml.core.EventError){}[0]
+
+    final val infoHash // com.novage.p2pml.core/TrackerWarningDetails.infoHash|{}infoHash[0]
+        final fun <get-infoHash>(): kotlin/String // com.novage.p2pml.core/TrackerWarningDetails.infoHash.<get-infoHash>|<get-infoHash>(){}[0]
+    final val streamType // com.novage.p2pml.core/TrackerWarningDetails.streamType|{}streamType[0]
+        final fun <get-streamType>(): com.novage.p2pml.core/StreamType // com.novage.p2pml.core/TrackerWarningDetails.streamType.<get-streamType>|<get-streamType>(){}[0]
+    final val trackerUrl // com.novage.p2pml.core/TrackerWarningDetails.trackerUrl|{}trackerUrl[0]
+        final fun <get-trackerUrl>(): kotlin/String // com.novage.p2pml.core/TrackerWarningDetails.trackerUrl.<get-trackerUrl>|<get-trackerUrl>(){}[0]
+    final val warning // com.novage.p2pml.core/TrackerWarningDetails.warning|{}warning[0]
+        final fun <get-warning>(): com.novage.p2pml.core/EventError // com.novage.p2pml.core/TrackerWarningDetails.warning.<get-warning>|<get-warning>(){}[0]
+
+    final fun component1(): kotlin/String // com.novage.p2pml.core/TrackerWarningDetails.component1|component1(){}[0]
+    final fun component2(): kotlin/String // com.novage.p2pml.core/TrackerWarningDetails.component2|component2(){}[0]
+    final fun component3(): com.novage.p2pml.core/StreamType // com.novage.p2pml.core/TrackerWarningDetails.component3|component3(){}[0]
+    final fun component4(): com.novage.p2pml.core/EventError // com.novage.p2pml.core/TrackerWarningDetails.component4|component4(){}[0]
+    final fun copy(kotlin/String = ..., kotlin/String = ..., com.novage.p2pml.core/StreamType = ..., com.novage.p2pml.core/EventError = ...): com.novage.p2pml.core/TrackerWarningDetails // com.novage.p2pml.core/TrackerWarningDetails.copy|copy(kotlin.String;kotlin.String;com.novage.p2pml.core.StreamType;com.novage.p2pml.core.EventError){}[0]
+    final fun equals(kotlin/Any?): kotlin/Boolean // com.novage.p2pml.core/TrackerWarningDetails.equals|equals(kotlin.Any?){}[0]
+    final fun hashCode(): kotlin/Int // com.novage.p2pml.core/TrackerWarningDetails.hashCode|hashCode(){}[0]
+    final fun toString(): kotlin/String // com.novage.p2pml.core/TrackerWarningDetails.toString|toString(){}[0]
+}
+
+open class com.novage.p2pml.core/DynamicStreamConfig { // com.novage.p2pml.core/DynamicStreamConfig|null[0]
+    constructor <init>() // com.novage.p2pml.core/DynamicStreamConfig.<init>|<init>(){}[0]
+
+    final var httpDownloadInitialTimeoutMs // com.novage.p2pml.core/DynamicStreamConfig.httpDownloadInitialTimeoutMs|{}httpDownloadInitialTimeoutMs[0]
+        final fun <get-httpDownloadInitialTimeoutMs>(): kotlin/Long? // com.novage.p2pml.core/DynamicStreamConfig.httpDownloadInitialTimeoutMs.<get-httpDownloadInitialTimeoutMs>|<get-httpDownloadInitialTimeoutMs>(){}[0]
+        final fun <set-httpDownloadInitialTimeoutMs>(kotlin/Long?) // com.novage.p2pml.core/DynamicStreamConfig.httpDownloadInitialTimeoutMs.<set-httpDownloadInitialTimeoutMs>|<set-httpDownloadInitialTimeoutMs>(kotlin.Long?){}[0]
+    final var httpDownloadTimeWindow // com.novage.p2pml.core/DynamicStreamConfig.httpDownloadTimeWindow|{}httpDownloadTimeWindow[0]
+        final fun <get-httpDownloadTimeWindow>(): kotlin/Double? // com.novage.p2pml.core/DynamicStreamConfig.httpDownloadTimeWindow.<get-httpDownloadTimeWindow>|<get-httpDownloadTimeWindow>(){}[0]
+        final fun <set-httpDownloadTimeWindow>(kotlin/Double?) // com.novage.p2pml.core/DynamicStreamConfig.httpDownloadTimeWindow.<set-httpDownloadTimeWindow>|<set-httpDownloadTimeWindow>(kotlin.Double?){}[0]
+    final var httpErrorRetries // com.novage.p2pml.core/DynamicStreamConfig.httpErrorRetries|{}httpErrorRetries[0]
+        final fun <get-httpErrorRetries>(): kotlin/Int? // com.novage.p2pml.core/DynamicStreamConfig.httpErrorRetries.<get-httpErrorRetries>|<get-httpErrorRetries>(){}[0]
+        final fun <set-httpErrorRetries>(kotlin/Int?) // com.novage.p2pml.core/DynamicStreamConfig.httpErrorRetries.<set-httpErrorRetries>|<set-httpErrorRetries>(kotlin.Int?){}[0]
+    final var httpFirstByteTimeoutMs // com.novage.p2pml.core/DynamicStreamConfig.httpFirstByteTimeoutMs|{}httpFirstByteTimeoutMs[0]
+        final fun <get-httpFirstByteTimeoutMs>(): kotlin/Long? // com.novage.p2pml.core/DynamicStreamConfig.httpFirstByteTimeoutMs.<get-httpFirstByteTimeoutMs>|<get-httpFirstByteTimeoutMs>(){}[0]
+        final fun <set-httpFirstByteTimeoutMs>(kotlin/Long?) // com.novage.p2pml.core/DynamicStreamConfig.httpFirstByteTimeoutMs.<set-httpFirstByteTimeoutMs>|<set-httpFirstByteTimeoutMs>(kotlin.Long?){}[0]
+    final var httpNotReceivingBytesTimeoutMs // com.novage.p2pml.core/DynamicStreamConfig.httpNotReceivingBytesTimeoutMs|{}httpNotReceivingBytesTimeoutMs[0]
+        final fun <get-httpNotReceivingBytesTimeoutMs>(): kotlin/Long? // com.novage.p2pml.core/DynamicStreamConfig.httpNotReceivingBytesTimeoutMs.<get-httpNotReceivingBytesTimeoutMs>|<get-httpNotReceivingBytesTimeoutMs>(){}[0]
+        final fun <set-httpNotReceivingBytesTimeoutMs>(kotlin/Long?) // com.novage.p2pml.core/DynamicStreamConfig.httpNotReceivingBytesTimeoutMs.<set-httpNotReceivingBytesTimeoutMs>|<set-httpNotReceivingBytesTimeoutMs>(kotlin.Long?){}[0]
+    final var httpRequestSetup // com.novage.p2pml.core/DynamicStreamConfig.httpRequestSetup|{}httpRequestSetup[0]
+        final fun <get-httpRequestSetup>(): com.novage.p2pml.core/HttpRequestSetup? // com.novage.p2pml.core/DynamicStreamConfig.httpRequestSetup.<get-httpRequestSetup>|<get-httpRequestSetup>(){}[0]
+        final fun <set-httpRequestSetup>(com.novage.p2pml.core/HttpRequestSetup?) // com.novage.p2pml.core/DynamicStreamConfig.httpRequestSetup.<set-httpRequestSetup>|<set-httpRequestSetup>(com.novage.p2pml.core.HttpRequestSetup?){}[0]
+    final var isP2PDisabled // com.novage.p2pml.core/DynamicStreamConfig.isP2PDisabled|{}isP2PDisabled[0]
+        final fun <get-isP2PDisabled>(): kotlin/Boolean? // com.novage.p2pml.core/DynamicStreamConfig.isP2PDisabled.<get-isP2PDisabled>|<get-isP2PDisabled>(){}[0]
+        final fun <set-isP2PDisabled>(kotlin/Boolean?) // com.novage.p2pml.core/DynamicStreamConfig.isP2PDisabled.<set-isP2PDisabled>|<set-isP2PDisabled>(kotlin.Boolean?){}[0]
+    final var isP2PUploadDisabled // com.novage.p2pml.core/DynamicStreamConfig.isP2PUploadDisabled|{}isP2PUploadDisabled[0]
+        final fun <get-isP2PUploadDisabled>(): kotlin/Boolean? // com.novage.p2pml.core/DynamicStreamConfig.isP2PUploadDisabled.<get-isP2PUploadDisabled>|<get-isP2PUploadDisabled>(){}[0]
+        final fun <set-isP2PUploadDisabled>(kotlin/Boolean?) // com.novage.p2pml.core/DynamicStreamConfig.isP2PUploadDisabled.<set-isP2PUploadDisabled>|<set-isP2PUploadDisabled>(kotlin.Boolean?){}[0]
+    final var p2pChurnCleanupIntervalMs // com.novage.p2pml.core/DynamicStreamConfig.p2pChurnCleanupIntervalMs|{}p2pChurnCleanupIntervalMs[0]
+        final fun <get-p2pChurnCleanupIntervalMs>(): kotlin/Long? // com.novage.p2pml.core/DynamicStreamConfig.p2pChurnCleanupIntervalMs.<get-p2pChurnCleanupIntervalMs>|<get-p2pChurnCleanupIntervalMs>(){}[0]
+        final fun <set-p2pChurnCleanupIntervalMs>(kotlin/Long?) // com.novage.p2pml.core/DynamicStreamConfig.p2pChurnCleanupIntervalMs.<set-p2pChurnCleanupIntervalMs>|<set-p2pChurnCleanupIntervalMs>(kotlin.Long?){}[0]
+    final var p2pChurnGracePeriodMs // com.novage.p2pml.core/DynamicStreamConfig.p2pChurnGracePeriodMs|{}p2pChurnGracePeriodMs[0]
+        final fun <get-p2pChurnGracePeriodMs>(): kotlin/Long? // com.novage.p2pml.core/DynamicStreamConfig.p2pChurnGracePeriodMs.<get-p2pChurnGracePeriodMs>|<get-p2pChurnGracePeriodMs>(){}[0]
+        final fun <set-p2pChurnGracePeriodMs>(kotlin/Long?) // com.novage.p2pml.core/DynamicStreamConfig.p2pChurnGracePeriodMs.<set-p2pChurnGracePeriodMs>|<set-p2pChurnGracePeriodMs>(kotlin.Long?){}[0]
+    final var p2pChurnMaxPeersMultiplier // com.novage.p2pml.core/DynamicStreamConfig.p2pChurnMaxPeersMultiplier|{}p2pChurnMaxPeersMultiplier[0]
+        final fun <get-p2pChurnMaxPeersMultiplier>(): kotlin/Double? // com.novage.p2pml.core/DynamicStreamConfig.p2pChurnMaxPeersMultiplier.<get-p2pChurnMaxPeersMultiplier>|<get-p2pChurnMaxPeersMultiplier>(){}[0]
+        final fun <set-p2pChurnMaxPeersMultiplier>(kotlin/Double?) // com.novage.p2pml.core/DynamicStreamConfig.p2pChurnMaxPeersMultiplier.<set-p2pChurnMaxPeersMultiplier>|<set-p2pChurnMaxPeersMultiplier>(kotlin.Double?){}[0]
+    final var p2pDownloadTimeWindow // com.novage.p2pml.core/DynamicStreamConfig.p2pDownloadTimeWindow|{}p2pDownloadTimeWindow[0]
+        final fun <get-p2pDownloadTimeWindow>(): kotlin/Double? // com.novage.p2pml.core/DynamicStreamConfig.p2pDownloadTimeWindow.<get-p2pDownloadTimeWindow>|<get-p2pDownloadTimeWindow>(){}[0]
+        final fun <set-p2pDownloadTimeWindow>(kotlin/Double?) // com.novage.p2pml.core/DynamicStreamConfig.p2pDownloadTimeWindow.<set-p2pDownloadTimeWindow>|<set-p2pDownloadTimeWindow>(kotlin.Double?){}[0]
+    final var p2pErrorRetries // com.novage.p2pml.core/DynamicStreamConfig.p2pErrorRetries|{}p2pErrorRetries[0]
+        final fun <get-p2pErrorRetries>(): kotlin/Int? // com.novage.p2pml.core/DynamicStreamConfig.p2pErrorRetries.<get-p2pErrorRetries>|<get-p2pErrorRetries>(){}[0]
+        final fun <set-p2pErrorRetries>(kotlin/Int?) // com.novage.p2pml.core/DynamicStreamConfig.p2pErrorRetries.<set-p2pErrorRetries>|<set-p2pErrorRetries>(kotlin.Int?){}[0]
+    final var p2pInactiveLoaderDestroyTimeoutMs // com.novage.p2pml.core/DynamicStreamConfig.p2pInactiveLoaderDestroyTimeoutMs|{}p2pInactiveLoaderDestroyTimeoutMs[0]
+        final fun <get-p2pInactiveLoaderDestroyTimeoutMs>(): kotlin/Long? // com.novage.p2pml.core/DynamicStreamConfig.p2pInactiveLoaderDestroyTimeoutMs.<get-p2pInactiveLoaderDestroyTimeoutMs>|<get-p2pInactiveLoaderDestroyTimeoutMs>(){}[0]
+        final fun <set-p2pInactiveLoaderDestroyTimeoutMs>(kotlin/Long?) // com.novage.p2pml.core/DynamicStreamConfig.p2pInactiveLoaderDestroyTimeoutMs.<set-p2pInactiveLoaderDestroyTimeoutMs>|<set-p2pInactiveLoaderDestroyTimeoutMs>(kotlin.Long?){}[0]
+    final var p2pMaxPeers // com.novage.p2pml.core/DynamicStreamConfig.p2pMaxPeers|{}p2pMaxPeers[0]
+        final fun <get-p2pMaxPeers>(): kotlin/Int? // com.novage.p2pml.core/DynamicStreamConfig.p2pMaxPeers.<get-p2pMaxPeers>|<get-p2pMaxPeers>(){}[0]
+        final fun <set-p2pMaxPeers>(kotlin/Int?) // com.novage.p2pml.core/DynamicStreamConfig.p2pMaxPeers.<set-p2pMaxPeers>|<set-p2pMaxPeers>(kotlin.Int?){}[0]
+    final var p2pNotReceivingBytesTimeoutMs // com.novage.p2pml.core/DynamicStreamConfig.p2pNotReceivingBytesTimeoutMs|{}p2pNotReceivingBytesTimeoutMs[0]
+        final fun <get-p2pNotReceivingBytesTimeoutMs>(): kotlin/Long? // com.novage.p2pml.core/DynamicStreamConfig.p2pNotReceivingBytesTimeoutMs.<get-p2pNotReceivingBytesTimeoutMs>|<get-p2pNotReceivingBytesTimeoutMs>(){}[0]
+        final fun <set-p2pNotReceivingBytesTimeoutMs>(kotlin/Long?) // com.novage.p2pml.core/DynamicStreamConfig.p2pNotReceivingBytesTimeoutMs.<set-p2pNotReceivingBytesTimeoutMs>|<set-p2pNotReceivingBytesTimeoutMs>(kotlin.Long?){}[0]
+    final var rtcConfig // com.novage.p2pml.core/DynamicStreamConfig.rtcConfig|{}rtcConfig[0]
+        final fun <get-rtcConfig>(): com.novage.p2pml.core/RtcConfig? // com.novage.p2pml.core/DynamicStreamConfig.rtcConfig.<get-rtcConfig>|<get-rtcConfig>(){}[0]
+        final fun <set-rtcConfig>(com.novage.p2pml.core/RtcConfig?) // com.novage.p2pml.core/DynamicStreamConfig.rtcConfig.<set-rtcConfig>|<set-rtcConfig>(com.novage.p2pml.core.RtcConfig?){}[0]
+    final var simultaneousHttpDownloads // com.novage.p2pml.core/DynamicStreamConfig.simultaneousHttpDownloads|{}simultaneousHttpDownloads[0]
+        final fun <get-simultaneousHttpDownloads>(): kotlin/Int? // com.novage.p2pml.core/DynamicStreamConfig.simultaneousHttpDownloads.<get-simultaneousHttpDownloads>|<get-simultaneousHttpDownloads>(){}[0]
+        final fun <set-simultaneousHttpDownloads>(kotlin/Int?) // com.novage.p2pml.core/DynamicStreamConfig.simultaneousHttpDownloads.<set-simultaneousHttpDownloads>|<set-simultaneousHttpDownloads>(kotlin.Int?){}[0]
+    final var simultaneousP2PDownloads // com.novage.p2pml.core/DynamicStreamConfig.simultaneousP2PDownloads|{}simultaneousP2PDownloads[0]
+        final fun <get-simultaneousP2PDownloads>(): kotlin/Int? // com.novage.p2pml.core/DynamicStreamConfig.simultaneousP2PDownloads.<get-simultaneousP2PDownloads>|<get-simultaneousP2PDownloads>(){}[0]
+        final fun <set-simultaneousP2PDownloads>(kotlin/Int?) // com.novage.p2pml.core/DynamicStreamConfig.simultaneousP2PDownloads.<set-simultaneousP2PDownloads>|<set-simultaneousP2PDownloads>(kotlin.Int?){}[0]
+    final var urgentBufferThreshold // com.novage.p2pml.core/DynamicStreamConfig.urgentBufferThreshold|{}urgentBufferThreshold[0]
+        final fun <get-urgentBufferThreshold>(): kotlin/Double? // com.novage.p2pml.core/DynamicStreamConfig.urgentBufferThreshold.<get-urgentBufferThreshold>|<get-urgentBufferThreshold>(){}[0]
+        final fun <set-urgentBufferThreshold>(kotlin/Double?) // com.novage.p2pml.core/DynamicStreamConfig.urgentBufferThreshold.<set-urgentBufferThreshold>|<set-urgentBufferThreshold>(kotlin.Double?){}[0]
+    final var validateP2PSegment // com.novage.p2pml.core/DynamicStreamConfig.validateP2PSegment|{}validateP2PSegment[0]
+        final fun <get-validateP2PSegment>(): com.novage.p2pml.core/P2PSegmentValidator? // com.novage.p2pml.core/DynamicStreamConfig.validateP2PSegment.<get-validateP2PSegment>|<get-validateP2PSegment>(){}[0]
+        final fun <set-validateP2PSegment>(com.novage.p2pml.core/P2PSegmentValidator?) // com.novage.p2pml.core/DynamicStreamConfig.validateP2PSegment.<set-validateP2PSegment>|<set-validateP2PSegment>(com.novage.p2pml.core.P2PSegmentValidator?){}[0]
+    final var webRtcConnectionTimeoutMs // com.novage.p2pml.core/DynamicStreamConfig.webRtcConnectionTimeoutMs|{}webRtcConnectionTimeoutMs[0]
+        final fun <get-webRtcConnectionTimeoutMs>(): kotlin/Long? // com.novage.p2pml.core/DynamicStreamConfig.webRtcConnectionTimeoutMs.<get-webRtcConnectionTimeoutMs>|<get-webRtcConnectionTimeoutMs>(){}[0]
+        final fun <set-webRtcConnectionTimeoutMs>(kotlin/Long?) // com.novage.p2pml.core/DynamicStreamConfig.webRtcConnectionTimeoutMs.<set-webRtcConnectionTimeoutMs>|<set-webRtcConnectionTimeoutMs>(kotlin.Long?){}[0]
+    final var webRtcIceGatheringTimeoutMs // com.novage.p2pml.core/DynamicStreamConfig.webRtcIceGatheringTimeoutMs|{}webRtcIceGatheringTimeoutMs[0]
+        final fun <get-webRtcIceGatheringTimeoutMs>(): kotlin/Long? // com.novage.p2pml.core/DynamicStreamConfig.webRtcIceGatheringTimeoutMs.<get-webRtcIceGatheringTimeoutMs>|<get-webRtcIceGatheringTimeoutMs>(){}[0]
+        final fun <set-webRtcIceGatheringTimeoutMs>(kotlin/Long?) // com.novage.p2pml.core/DynamicStreamConfig.webRtcIceGatheringTimeoutMs.<set-webRtcIceGatheringTimeoutMs>|<set-webRtcIceGatheringTimeoutMs>(kotlin.Long?){}[0]
+    final var webRtcMaxMessageSize // com.novage.p2pml.core/DynamicStreamConfig.webRtcMaxMessageSize|{}webRtcMaxMessageSize[0]
+        final fun <get-webRtcMaxMessageSize>(): kotlin/Int? // com.novage.p2pml.core/DynamicStreamConfig.webRtcMaxMessageSize.<get-webRtcMaxMessageSize>|<get-webRtcMaxMessageSize>(){}[0]
+        final fun <set-webRtcMaxMessageSize>(kotlin/Int?) // com.novage.p2pml.core/DynamicStreamConfig.webRtcMaxMessageSize.<set-webRtcMaxMessageSize>|<set-webRtcMaxMessageSize>(kotlin.Int?){}[0]
+    final var webRtcOfferTimeoutMs // com.novage.p2pml.core/DynamicStreamConfig.webRtcOfferTimeoutMs|{}webRtcOfferTimeoutMs[0]
+        final fun <get-webRtcOfferTimeoutMs>(): kotlin/Long? // com.novage.p2pml.core/DynamicStreamConfig.webRtcOfferTimeoutMs.<get-webRtcOfferTimeoutMs>|<get-webRtcOfferTimeoutMs>(){}[0]
+        final fun <set-webRtcOfferTimeoutMs>(kotlin/Long?) // com.novage.p2pml.core/DynamicStreamConfig.webRtcOfferTimeoutMs.<set-webRtcOfferTimeoutMs>|<set-webRtcOfferTimeoutMs>(kotlin.Long?){}[0]
+    final var webRtcOffersCount // com.novage.p2pml.core/DynamicStreamConfig.webRtcOffersCount|{}webRtcOffersCount[0]
+        final fun <get-webRtcOffersCount>(): kotlin/Int? // com.novage.p2pml.core/DynamicStreamConfig.webRtcOffersCount.<get-webRtcOffersCount>|<get-webRtcOffersCount>(){}[0]
+        final fun <set-webRtcOffersCount>(kotlin/Int?) // com.novage.p2pml.core/DynamicStreamConfig.webRtcOffersCount.<set-webRtcOffersCount>|<set-webRtcOffersCount>(kotlin.Int?){}[0]
+}
+
+open class com.novage.p2pml.core/StreamConfig : com.novage.p2pml.core/DynamicStreamConfig { // com.novage.p2pml.core/StreamConfig|null[0]
+    constructor <init>() // com.novage.p2pml.core/StreamConfig.<init>|<init>(){}[0]
+
+    final var announceTrackers // com.novage.p2pml.core/StreamConfig.announceTrackers|{}announceTrackers[0]
+        final fun <get-announceTrackers>(): kotlin.collections/List<kotlin/String>? // com.novage.p2pml.core/StreamConfig.announceTrackers.<get-announceTrackers>|<get-announceTrackers>(){}[0]
+        final fun <set-announceTrackers>(kotlin.collections/List<kotlin/String>?) // com.novage.p2pml.core/StreamConfig.announceTrackers.<set-announceTrackers>|<set-announceTrackers>(kotlin.collections.List<kotlin.String>?){}[0]
+    final var segmentFilter // com.novage.p2pml.core/StreamConfig.segmentFilter|{}segmentFilter[0]
+        final fun <get-segmentFilter>(): com.novage.p2pml.core/SegmentFilter? // com.novage.p2pml.core/StreamConfig.segmentFilter.<get-segmentFilter>|<get-segmentFilter>(){}[0]
+        final fun <set-segmentFilter>(com.novage.p2pml.core/SegmentFilter?) // com.novage.p2pml.core/StreamConfig.segmentFilter.<set-segmentFilter>|<set-segmentFilter>(com.novage.p2pml.core.SegmentFilter?){}[0]
+    final var streamIdBuilder // com.novage.p2pml.core/StreamConfig.streamIdBuilder|{}streamIdBuilder[0]
+        final fun <get-streamIdBuilder>(): com.novage.p2pml.core/StreamIdBuilder? // com.novage.p2pml.core/StreamConfig.streamIdBuilder.<get-streamIdBuilder>|<get-streamIdBuilder>(){}[0]
+        final fun <set-streamIdBuilder>(com.novage.p2pml.core/StreamIdBuilder?) // com.novage.p2pml.core/StreamConfig.streamIdBuilder.<set-streamIdBuilder>|<set-streamIdBuilder>(com.novage.p2pml.core.StreamIdBuilder?){}[0]
+    final var swarmId // com.novage.p2pml.core/StreamConfig.swarmId|{}swarmId[0]
+        final fun <get-swarmId>(): kotlin/String? // com.novage.p2pml.core/StreamConfig.swarmId.<get-swarmId>|<get-swarmId>(){}[0]
+        final fun <set-swarmId>(kotlin/String?) // com.novage.p2pml.core/StreamConfig.swarmId.<set-swarmId>|<set-swarmId>(kotlin.String?){}[0]
+    final var swarmIdFunction // com.novage.p2pml.core/StreamConfig.swarmIdFunction|{}swarmIdFunction[0]
+        final fun <get-swarmIdFunction>(): com.novage.p2pml.core/SwarmIdFunction? // com.novage.p2pml.core/StreamConfig.swarmIdFunction.<get-swarmIdFunction>|<get-swarmIdFunction>(){}[0]
+        final fun <set-swarmIdFunction>(com.novage.p2pml.core/SwarmIdFunction?) // com.novage.p2pml.core/StreamConfig.swarmIdFunction.<set-swarmIdFunction>|<set-swarmIdFunction>(com.novage.p2pml.core.SwarmIdFunction?){}[0]
+}
+
+sealed class <#A: kotlin/Any?> com.novage.p2pml.core/CoreEvent { // com.novage.p2pml.core/CoreEvent|null[0]
+    final object OnChunkDownloaded : com.novage.p2pml.core/CoreEvent<com.novage.p2pml.core/ChunkDownloadedDetails> { // com.novage.p2pml.core/CoreEvent.OnChunkDownloaded|null[0]
+        final fun equals(kotlin/Any?): kotlin/Boolean // com.novage.p2pml.core/CoreEvent.OnChunkDownloaded.equals|equals(kotlin.Any?){}[0]
+        final fun hashCode(): kotlin/Int // com.novage.p2pml.core/CoreEvent.OnChunkDownloaded.hashCode|hashCode(){}[0]
+        final fun toString(): kotlin/String // com.novage.p2pml.core/CoreEvent.OnChunkDownloaded.toString|toString(){}[0]
+    }
+
+    final object OnChunkUploaded : com.novage.p2pml.core/CoreEvent<com.novage.p2pml.core/ChunkUploadedDetails> { // com.novage.p2pml.core/CoreEvent.OnChunkUploaded|null[0]
+        final fun equals(kotlin/Any?): kotlin/Boolean // com.novage.p2pml.core/CoreEvent.OnChunkUploaded.equals|equals(kotlin.Any?){}[0]
+        final fun hashCode(): kotlin/Int // com.novage.p2pml.core/CoreEvent.OnChunkUploaded.hashCode|hashCode(){}[0]
+        final fun toString(): kotlin/String // com.novage.p2pml.core/CoreEvent.OnChunkUploaded.toString|toString(){}[0]
+    }
+
+    final object OnPeerClose : com.novage.p2pml.core/CoreEvent<com.novage.p2pml.core/PeerDetails> { // com.novage.p2pml.core/CoreEvent.OnPeerClose|null[0]
+        final fun equals(kotlin/Any?): kotlin/Boolean // com.novage.p2pml.core/CoreEvent.OnPeerClose.equals|equals(kotlin.Any?){}[0]
+        final fun hashCode(): kotlin/Int // com.novage.p2pml.core/CoreEvent.OnPeerClose.hashCode|hashCode(){}[0]
+        final fun toString(): kotlin/String // com.novage.p2pml.core/CoreEvent.OnPeerClose.toString|toString(){}[0]
+    }
+
+    final object OnPeerConnect : com.novage.p2pml.core/CoreEvent<com.novage.p2pml.core/PeerDetails> { // com.novage.p2pml.core/CoreEvent.OnPeerConnect|null[0]
+        final fun equals(kotlin/Any?): kotlin/Boolean // com.novage.p2pml.core/CoreEvent.OnPeerConnect.equals|equals(kotlin.Any?){}[0]
+        final fun hashCode(): kotlin/Int // com.novage.p2pml.core/CoreEvent.OnPeerConnect.hashCode|hashCode(){}[0]
+        final fun toString(): kotlin/String // com.novage.p2pml.core/CoreEvent.OnPeerConnect.toString|toString(){}[0]
+    }
+
+    final object OnPeerConnectError : com.novage.p2pml.core/CoreEvent<com.novage.p2pml.core/PeerConnectErrorDetails> { // com.novage.p2pml.core/CoreEvent.OnPeerConnectError|null[0]
+        final fun equals(kotlin/Any?): kotlin/Boolean // com.novage.p2pml.core/CoreEvent.OnPeerConnectError.equals|equals(kotlin.Any?){}[0]
+        final fun hashCode(): kotlin/Int // com.novage.p2pml.core/CoreEvent.OnPeerConnectError.hashCode|hashCode(){}[0]
+        final fun toString(): kotlin/String // com.novage.p2pml.core/CoreEvent.OnPeerConnectError.toString|toString(){}[0]
+    }
+
+    final object OnPeerError : com.novage.p2pml.core/CoreEvent<com.novage.p2pml.core/PeerErrorDetails> { // com.novage.p2pml.core/CoreEvent.OnPeerError|null[0]
+        final fun equals(kotlin/Any?): kotlin/Boolean // com.novage.p2pml.core/CoreEvent.OnPeerError.equals|equals(kotlin.Any?){}[0]
+        final fun hashCode(): kotlin/Int // com.novage.p2pml.core/CoreEvent.OnPeerError.hashCode|hashCode(){}[0]
+        final fun toString(): kotlin/String // com.novage.p2pml.core/CoreEvent.OnPeerError.toString|toString(){}[0]
+    }
+
+    final object OnPeerWarning : com.novage.p2pml.core/CoreEvent<com.novage.p2pml.core/PeerWarningDetails> { // com.novage.p2pml.core/CoreEvent.OnPeerWarning|null[0]
+        final fun equals(kotlin/Any?): kotlin/Boolean // com.novage.p2pml.core/CoreEvent.OnPeerWarning.equals|equals(kotlin.Any?){}[0]
+        final fun hashCode(): kotlin/Int // com.novage.p2pml.core/CoreEvent.OnPeerWarning.hashCode|hashCode(){}[0]
+        final fun toString(): kotlin/String // com.novage.p2pml.core/CoreEvent.OnPeerWarning.toString|toString(){}[0]
+    }
+
+    final object OnSegmentAbort : com.novage.p2pml.core/CoreEvent<com.novage.p2pml.core/SegmentAbortDetails> { // com.novage.p2pml.core/CoreEvent.OnSegmentAbort|null[0]
+        final fun equals(kotlin/Any?): kotlin/Boolean // com.novage.p2pml.core/CoreEvent.OnSegmentAbort.equals|equals(kotlin.Any?){}[0]
+        final fun hashCode(): kotlin/Int // com.novage.p2pml.core/CoreEvent.OnSegmentAbort.hashCode|hashCode(){}[0]
+        final fun toString(): kotlin/String // com.novage.p2pml.core/CoreEvent.OnSegmentAbort.toString|toString(){}[0]
+    }
+
+    final object OnSegmentError : com.novage.p2pml.core/CoreEvent<com.novage.p2pml.core/SegmentErrorDetails> { // com.novage.p2pml.core/CoreEvent.OnSegmentError|null[0]
+        final fun equals(kotlin/Any?): kotlin/Boolean // com.novage.p2pml.core/CoreEvent.OnSegmentError.equals|equals(kotlin.Any?){}[0]
+        final fun hashCode(): kotlin/Int // com.novage.p2pml.core/CoreEvent.OnSegmentError.hashCode|hashCode(){}[0]
+        final fun toString(): kotlin/String // com.novage.p2pml.core/CoreEvent.OnSegmentError.toString|toString(){}[0]
+    }
+
+    final object OnSegmentLoaded : com.novage.p2pml.core/CoreEvent<com.novage.p2pml.core/SegmentLoadDetails> { // com.novage.p2pml.core/CoreEvent.OnSegmentLoaded|null[0]
+        final fun equals(kotlin/Any?): kotlin/Boolean // com.novage.p2pml.core/CoreEvent.OnSegmentLoaded.equals|equals(kotlin.Any?){}[0]
+        final fun hashCode(): kotlin/Int // com.novage.p2pml.core/CoreEvent.OnSegmentLoaded.hashCode|hashCode(){}[0]
+        final fun toString(): kotlin/String // com.novage.p2pml.core/CoreEvent.OnSegmentLoaded.toString|toString(){}[0]
+    }
+
+    final object OnSegmentRegistryMiss : com.novage.p2pml.core/CoreEvent<com.novage.p2pml.core/SegmentRegistryMissDetails> { // com.novage.p2pml.core/CoreEvent.OnSegmentRegistryMiss|null[0]
+        final fun equals(kotlin/Any?): kotlin/Boolean // com.novage.p2pml.core/CoreEvent.OnSegmentRegistryMiss.equals|equals(kotlin.Any?){}[0]
+        final fun hashCode(): kotlin/Int // com.novage.p2pml.core/CoreEvent.OnSegmentRegistryMiss.hashCode|hashCode(){}[0]
+        final fun toString(): kotlin/String // com.novage.p2pml.core/CoreEvent.OnSegmentRegistryMiss.toString|toString(){}[0]
+    }
+
+    final object OnSegmentStart : com.novage.p2pml.core/CoreEvent<com.novage.p2pml.core/SegmentStartDetails> { // com.novage.p2pml.core/CoreEvent.OnSegmentStart|null[0]
+        final fun equals(kotlin/Any?): kotlin/Boolean // com.novage.p2pml.core/CoreEvent.OnSegmentStart.equals|equals(kotlin.Any?){}[0]
+        final fun hashCode(): kotlin/Int // com.novage.p2pml.core/CoreEvent.OnSegmentStart.hashCode|hashCode(){}[0]
+        final fun toString(): kotlin/String // com.novage.p2pml.core/CoreEvent.OnSegmentStart.toString|toString(){}[0]
+    }
+
+    final object OnStreamAdded : com.novage.p2pml.core/CoreEvent<com.novage.p2pml.core/StreamAddedDetails> { // com.novage.p2pml.core/CoreEvent.OnStreamAdded|null[0]
+        final fun equals(kotlin/Any?): kotlin/Boolean // com.novage.p2pml.core/CoreEvent.OnStreamAdded.equals|equals(kotlin.Any?){}[0]
+        final fun hashCode(): kotlin/Int // com.novage.p2pml.core/CoreEvent.OnStreamAdded.hashCode|hashCode(){}[0]
+        final fun toString(): kotlin/String // com.novage.p2pml.core/CoreEvent.OnStreamAdded.toString|toString(){}[0]
+    }
+
+    final object OnStreamRegistrationError : com.novage.p2pml.core/CoreEvent<com.novage.p2pml.core/StreamRegistrationErrorDetails> { // com.novage.p2pml.core/CoreEvent.OnStreamRegistrationError|null[0]
+        final fun equals(kotlin/Any?): kotlin/Boolean // com.novage.p2pml.core/CoreEvent.OnStreamRegistrationError.equals|equals(kotlin.Any?){}[0]
+        final fun hashCode(): kotlin/Int // com.novage.p2pml.core/CoreEvent.OnStreamRegistrationError.hashCode|hashCode(){}[0]
+        final fun toString(): kotlin/String // com.novage.p2pml.core/CoreEvent.OnStreamRegistrationError.toString|toString(){}[0]
+    }
+
+    final object OnTrackerError : com.novage.p2pml.core/CoreEvent<com.novage.p2pml.core/TrackerErrorDetails> { // com.novage.p2pml.core/CoreEvent.OnTrackerError|null[0]
+        final fun equals(kotlin/Any?): kotlin/Boolean // com.novage.p2pml.core/CoreEvent.OnTrackerError.equals|equals(kotlin.Any?){}[0]
+        final fun hashCode(): kotlin/Int // com.novage.p2pml.core/CoreEvent.OnTrackerError.hashCode|hashCode(){}[0]
+        final fun toString(): kotlin/String // com.novage.p2pml.core/CoreEvent.OnTrackerError.toString|toString(){}[0]
+    }
+
+    final object OnTrackerWarning : com.novage.p2pml.core/CoreEvent<com.novage.p2pml.core/TrackerWarningDetails> { // com.novage.p2pml.core/CoreEvent.OnTrackerWarning|null[0]
+        final fun equals(kotlin/Any?): kotlin/Boolean // com.novage.p2pml.core/CoreEvent.OnTrackerWarning.equals|equals(kotlin.Any?){}[0]
+        final fun hashCode(): kotlin/Int // com.novage.p2pml.core/CoreEvent.OnTrackerWarning.hashCode|hashCode(){}[0]
+        final fun toString(): kotlin/String // com.novage.p2pml.core/CoreEvent.OnTrackerWarning.toString|toString(){}[0]
+    }
+}
+
+final object com.novage.p2pml.core/P2pMediaLoader { // com.novage.p2pml.core/P2pMediaLoader|null[0]
+    final val version // com.novage.p2pml.core/P2pMediaLoader.version|{}version[0]
+        final fun <get-version>(): kotlin/String // com.novage.p2pml.core/P2pMediaLoader.version.<get-version>|<get-version>(){}[0]
+}
+
+final val com.novage.p2pml.core/nsData // com.novage.p2pml.core/nsData|@com.novage.p2pml.core.P2PSegmentContext{}nsData[0]
+    final fun (com.novage.p2pml.core/P2PSegmentContext).<get-nsData>(): platform.Foundation/NSData // com.novage.p2pml.core/nsData.<get-nsData>|<get-nsData>@com.novage.p2pml.core.P2PSegmentContext(){}[0]
+
+final fun (com.novage.p2pml.core/Core).com.novage.p2pml.core/addEventListener(com.novage.p2pml.core/AnyEventListener) // com.novage.p2pml.core/addEventListener|addEventListener@com.novage.p2pml.core.Core(com.novage.p2pml.core.AnyEventListener){}[0]
+final fun (com.novage.p2pml.core/Core).com.novage.p2pml.core/removeEventListener(com.novage.p2pml.core/AnyEventListener) // com.novage.p2pml.core/removeEventListener|removeEventListener@com.novage.p2pml.core.Core(com.novage.p2pml.core.AnyEventListener){}[0]
+final fun com.novage.p2pml.core/httpRequestSetup(kotlin/Function1<com.novage.p2pml.core/HttpRequestSetupContext, com.novage.p2pml.core/SwiftResult>): com.novage.p2pml.core/HttpRequestSetup // com.novage.p2pml.core/httpRequestSetup|httpRequestSetup(kotlin.Function1<com.novage.p2pml.core.HttpRequestSetupContext,com.novage.p2pml.core.SwiftResult>){}[0]
+final fun com.novage.p2pml.core/p2pSegmentValidator(kotlin/Function1<com.novage.p2pml.core/P2PSegmentContext, com.novage.p2pml.core/SwiftResult>): com.novage.p2pml.core/P2PSegmentValidator // com.novage.p2pml.core/p2pSegmentValidator|p2pSegmentValidator(kotlin.Function1<com.novage.p2pml.core.P2PSegmentContext,com.novage.p2pml.core.SwiftResult>){}[0]

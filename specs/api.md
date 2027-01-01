@@ -257,6 +257,12 @@ The function setting `customSegmentStorageFactory` is not in the API
   engine forwards an event from JS only while it has a listener: an event that
   no app listens to costs nothing. With no core, nothing calls a listener.
 
+## Changes of the API
+
+`core/api` and `proxy/api` have the public API of these modules in text files, for Android and for the
+Apple targets. `check` fails when the code has another one, so an API does not change by accident, and
+a review shows each change.
+
 ## Media3
 
 `Media3P2PEngine` (`:media3`) is the player's engine for Media3, as
