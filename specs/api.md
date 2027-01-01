@@ -4,6 +4,10 @@ The library's API is the one of the web library, P2P Media Loader, with the
 same names, shapes and meanings, so that its documentation and its users'
 knowledge carry over. Where Kotlin must differ from JS, this spec says so.
 
+**The names stay the web library's, also where the style of a platform differs:** in Swift,
+`swarmId` and not `swarmID`, and `getConfig()` and not a property; in Kotlin, `CoreRequestError` for
+an exception. One guide then fits all platforms. "In Swift" below gives the few exceptions.
+
 ## Modules and packages
 
 As the web library has a package for its core and one for each player
@@ -262,6 +266,18 @@ The function setting `customSegmentStorageFactory` is not in the API
 `core/api` and `proxy/api` have the public API of these modules in text files, for Android and for the
 Apple targets. `check` fails when the code has another one, so an API does not change by accident, and
 a review shows each change.
+
+Most `data class`es are objects that the library makes and an app reads: the details of the events,
+the streams, what a function of the settings gets, and `ProcessedManifest`. For these:
+
+- **The fields stay.** A new one goes at the end, because `component1()` and the next ones follow the
+  order.
+- **The constructor and `copy()` can change in any version,** because a new field changes them. They
+  are public so that an app can make the objects in its tests. `:proxy` and the tests in Swift make
+  some too, and Kotlin's `internal` ends at a module.
+
+An app makes an `HttpRequest`, a `PlaybackState` or a `ByteRange` itself. When one of them gets a new
+field, its old constructor stays.
 
 ## Media3
 

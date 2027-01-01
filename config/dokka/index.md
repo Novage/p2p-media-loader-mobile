@@ -16,6 +16,10 @@ and the guides below.
 The settings and the events are the same for each player. They are in
 `p2p-media-loader-core`: start with `CoreConfig` and `CoreEvent`.
 
+The library makes the objects that an event or a function of the settings gives you. Read their
+fields, but do not call their constructor or `copy()`, except in your tests: a new version can add a
+field, which changes both.
+
 Guides:
 
 - [Media3](https://github.com/Novage/p2p-media-loader-native/blob/v1.0.0-beta.1/guides/media3.md)

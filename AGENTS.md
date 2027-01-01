@@ -159,6 +159,8 @@ symlink needs `core.symlinks=true`.
 
 ## Things that are deliberate, not oversights
 
+- **The names of the API are the web library's,** also where the style of Swift or Kotlin
+  differs, such as `swarmId` in Swift. See [`specs/api.md`](specs/api.md).
 - **The local server rewrites as little of a manifest as it can:** only the
   absolute URLs that the core needs. A URL that it does not rewrite, such as
   one for subtitles, goes to the origin: this costs P2P for that request, not
