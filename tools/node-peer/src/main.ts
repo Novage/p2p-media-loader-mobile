@@ -4,6 +4,7 @@ import { basename } from "node:path";
 import { parseArgs } from "node:util";
 import { cleanup } from "node-datachannel";
 import { formatSummary, play } from "./headless-player.ts";
+import "./idle-error.ts";
 import { BUNDLE, loadCore } from "./load-core.ts";
 import { recordGlobals } from "./record-globals.ts";
 
